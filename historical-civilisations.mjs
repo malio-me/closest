@@ -859,20 +859,32 @@ export function eraCivilisationSociety(s,seed,era,land,h){
 // not era labels. No treaty or shipment exists until ordinary actions commit.
 // Only public, ordinary land routes are considered by this genesis example;
 // contextual authors may use the existing owners for other routes and goods.
-export function eraCommercialBatches(s,seed,prefixes,h){
+export function eraCommercialBatches(s,seed,prefixes,h,era){
  const {batch,fact,person,career}=h,out=[];
  const districts=prefixes.map(prefix=>{const settlement=prefix+'-civilian-capital',market=settlement+'-market',loc=s.civilianSettlements[settlement].location;return {prefix,settlement,market,loc,org:prefix+'-authority',leader:prefix+'-leader',buy:s.targets[market+'-buy'].goods,sell:s.targets[market+'-sell'].goods,world:s.worldScopes[regionAt(s,loc)]?.parent};});
  const publicRoads=Object.fromEntries(Object.entries(s.targets).filter(([,t])=>t.travel&&!t.secret&&!t.travel.concealed&&!t.travel.knowledge&&!t.travel.rift&&!t.dimensionalGateAccess&&!t.treatyAccess&&!t.beastUtility&&!t.wildlifeInstinct&&!t.affiliation));
  const roadState={...s,targets:publicRoads};
- for(const [i,dest] of districts.entries()){
-  const food=dest.sell.item,commodity=s.goods.items[food].name;
-  const candidates=districts.filter(src=>src!==dest&&src.world===dest.world&&src.buy.item===food&&dest.sell.item===food&&src.buy.quantity===dest.sell.quantity&&src.buy.price<dest.sell.price&&(s.goods.stocks[src.market][food]??0)>=src.buy.quantity&&s.economy.balances[dest.market]>=dest.sell.price).sort((a,b)=>a.buy.price-b.buy.price||a.prefix.localeCompare(b.prefix));
+ const plans=districts.map((dest,i)=>({key:'era-commerce-'+(i+1),dest,food:dest.sell.item,candidates:districts.filter(src=>src!==dest&&src.world===dest.world&&src.buy.item===dest.sell.item&&src.buy.quantity===dest.sell.quantity&&src.buy.price<dest.sell.price&&(s.goods.stocks[src.market][dest.sell.item]??0)>=src.buy.quantity&&s.economy.balances[dest.market]>=dest.sell.price).sort((a,b)=>a.buy.price-b.buy.price||a.prefix.localeCompare(b.prefix))}));
+ const seen=new Set();
+ for(const x of era?.industryTrade??[]){
+  if(!record(x)||Object.keys(x).some(k=>!['id','source','destination','item','quantity','buyPrice','sellPrice','retailPrice'].includes(k))||!identifier(x.id)||x.id.length>16||seen.has(x.id)||!identifier(x.source)||!identifier(x.destination)||!label(x.item,80)||!s.goods.items[x.item]||!int(x.quantity,1,10000)||!int(x.buyPrice,1,1000000)||!int(x.sellPrice,x.buyPrice+1,1000000)||!int(x.retailPrice,x.sellPrice+1,1000000))throw Error('invalid industrial distribution charter');
+  const src=districts.find(d=>d.prefix==='era-polity-'+x.source),dest=districts.find(d=>d.prefix==='era-polity-'+x.destination);
+  if(!src||!dest||src===dest||src.world!==dest.world)throw Error('invalid industrial trade geography');
+  // A published quote may precede production, but it must refer to a real
+  // industry outlet at the actual source market. No opening stock is created.
+  const outlet=Object.values(s.targets).find(t=>t.location===src.loc&&t.runic?.kind==='enterprise-sell'&&t.runic.other===src.market&&t.runic.item===x.item&&t.runic.price*x.quantity<x.buyPrice*t.runic.amount);
+  if(!outlet)throw Error('industrial trade requires a real source outlet');
+  const quote=(market,kind,price)=>({kind,vendor:market,item:x.item,quantity:x.quantity,price,cost:0,seconds:60,dc:0,uses:400});
+  plans.push({key:'era-industry-'+x.id,food:x.item,candidates:[{...src,buy:quote(src.market,'buy',x.buyPrice)}],dest:{...dest,sell:quote(dest.market,'sell',x.sellPrice)},retail:quote(dest.market,'buy',x.retailPrice)});seen.add(x.id);
+ }
+ for(const [i,plan] of plans.entries()){
+  const {key,dest,food,candidates,retail}=plan,commodity=s.goods.items[food].name;
   if(!candidates.length)continue;
-  const key='era-commerce-'+(i+1),id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i),name=populationName(rng);
+  const id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i),name=populationName(rng);
   // A real two-way public path is required. The ordinary movement planner
   // remains authoritative at runtime, including collapse and changing access.
   const src=candidates.find(src=>{const traveler={...s.actors[dest.leader],location:src.loc};const reverse={...traveler,location:dest.loc};return routeToward(roadState,traveler,dest.loc).length&&routeToward(roadState,reverse,src.loc).length;});
-  if(!src)continue;
+  if(!src){if(retail)throw Error('industrial trade requires a public two-way route');continue;}
   const b=batch(),terms='Mutual permission for the receiving authority’s registered merchants to buy '+commodity+' at '+s.world.entities[src.loc].name+' and sell it at '+s.world.entities[dest.loc].name+'. Existing stock, lawful travel and available funds govern every exchange.';
   b.facts[charter]=fact(src.org,'A proposed commercial charter: '+terms+' Either authority can refuse or end the arrangement.');
   const political=(location,org,kind,extra={})=>({location,progress:0,political:{org,kind,treaty:key,seconds:300,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority:95,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
@@ -882,6 +894,7 @@ export function eraCommercialBatches(s,seed,prefixes,h){
   b.worldEventLaws={[key+'-negotiation']:{name:'Commercial charter deliberation',location:dest.loc,fact:charter,duration:7*86400,treaty:key}};
   for(const x of [src,dest])b.targets[key+'-end-'+(x===src?'source':'destination')]={location:x.loc,progress:0,political:{org:x.org,kind:'end-treaty',treaty:key,seconds:300,cost:0,uses:1}};
   for(const [target,x,quote] of [[buy,src,src.buy],[sell,dest,dest.sell]])b.targets[target]={location:x.loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[charter],tradeStudy:{profession:'commerce',skill:'accounting',challenge:40}},treatyAccess:{treaty:key,org:dest.org}};
+  if(retail)b.targets[key+'-retail']={location:dest.loc,progress:0,goods:{...retail,requiresKnowledge:[charter]}};
   const biography=person(b,{id,name,location:src.loc,age:30+drawPopulation(rng,20),story:name+' is a registered resident of '+s.world.entities[dest.loc].name+' working abroad as an independent merchant. A proposed charter may allow trade in '+commodity+'.',traits:[65,80,65,45,70],job:career('commerce',['accounting'],8,8),org:dest.org,share:[charter]});
   b.backgrounds[id].memberships={[dest.org]:{fact:biography,role:'member',standing:1}};
   b.actors[id].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:charter,[sell]:charter},commerce:[{buy,sell,margin:1}]};
