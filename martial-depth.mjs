@@ -38,6 +38,18 @@ export function captureBladeForce(s,a,k,absorbed,capacity){
 export function bladeApplicationParent(s,k){const c=s.martialTechniques?.[k]?.bladeConcept;return c?.shared===true?c.parent:k;}
 export function bladeDeployment(s,m,k){return bladeExpression(m,bladeApplicationParent(s,k));}
 export function bladeExpressions(m){return [m?.personalBlades,...(m?.parallelBlades??[])].filter(Boolean);}
+// Surrounding condensed intent supports ordinary paid kinetic methods.
+// Existing specialised blade applications retain their own costs and effects.
+export function bladeManifestationPresence(s,a,seconds=0){
+ const m=s.martial?.[a];
+ if(s.embodiedAscension!==true||!m?.awake||!s.actors[a]?.living?.health?.hp)return null;
+ const candidates=bladeExpressions(m).filter(b=>b.remaining>0&&b.location===s.actors[a].location&&b.until>s.time&&b.until-s.time>=seconds&&!s.martialTechniques[b.technique]?.bladeConcept&&['developed','mature'].includes(m.depth?.techniques[b.technique]?.bladeDevelopment));
+ const b=candidates.sort((x,y)=>(m.depth.techniques[y.technique].bladeDevelopment==='mature'?1:0)-(m.depth.techniques[x.technique].bladeDevelopment==='mature'?1:0)||x.technique.localeCompare(y.technique))[0];
+ if(!b)return null;
+ const mature=m.depth.techniques[b.technique].bladeDevelopment==='mature';
+ const fullness=Math.min(1,b.remaining/Math.max(1,bladeProfile(m.depth.techniques[b.technique],s.martialTechniques[b.technique]).count));
+ return {foundation:b.technique,stage:mature?'Mature':'Developed',control:Math.ceil((mature?5:3)*fullness),outputPercent:Math.ceil((mature?18:10)*fullness),kineticEvasion:Math.ceil((mature?4:2)*fullness),until:b.until};
+}
 export function bladeExpression(m,k){return bladeExpressions(m).find(b=>b.technique===k);}
 export function bladeOccupied(s,a,b){return b.location===s.actors[a].location&&b.until>s.time&&(b.remaining>0||Object.values(s.actors).some(v=>v.location===b.location&&v.combatHold?.holder===a&&v.combatHold.phase==='bound'&&v.combatHold.until>s.time&&bladeApplicationParent(s,s.targets[v.combatHold.targetId]?.martialUse?.technique)===b.technique));}
 export function bladeControlLimit(s,a){const m=s.martial?.[a],l=s.martialLaws?.[m?.law];if(!m||!l||!s.embodiedAscension)return 1;const parallel=innateMartialGift(s,a,l,'thousandfold-heavenly-meridian');return m.mc01?.embodiment?.includes('manifestation')?(parallel?3:2):parallel&&m.mc01?.embodiment?.includes('intent')?2:1;}
@@ -102,7 +114,8 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
  const mastery=appliedTechniqueBenefit(s,q.actorId,u);const cost=Math.max(1,Math.ceil(architectureTechniqueCost(s.martialLaws[m.law],m,u.application,x.vitalCost*(bladeUses>1&&!x.bladeConcept?.shared?10:1))*(100-mastery.discount)/100));if(m.vital<cost)return {reason:'vital-force'};// Proven application benefits from actual motor coordination, without buying proof or force.
  const aptitude=aptitudeGrade(s,q.actorId,{kind:'study-technique'});const precision={F:0,E:0,D:1,C:2,B:3,A:5,S:8,SS:12}[aptitude]??0;
  const l=s.martialLaws[m.law],inherited=l.aptitudes||l.refinementLaw?martialTraitBonuses(s,q.actorId,l,{kind:'study-technique'}).control:0;
- const result={technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited,...(x.personalBlade?{personalBlade:true,bladeUses,bladeApplication:u.application,...(x.bladeConcept?.form?.kind==='reliquary'&&t.combat?.kind==='strike'?{capturedForce:bladeExpression(m,u.technique).captured}:{})}:{})};
+ const presence=!x.personalBlade&&!u.scope&&['strike','area','guard'].includes(t.combat?.kind)?bladeManifestationPresence(s,q.actorId,t.context.seconds):null;
+ const result={technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited+(presence?.control??0),...(presence?{presence}:{}),...(x.personalBlade?{personalBlade:true,bladeUses,bladeApplication:u.application,...(x.bladeConcept?.form?.kind==='reliquary'&&t.combat?.kind==='strike'?{capturedForce:bladeExpression(m,u.technique).captured}:{})}:{})};
  if(!own(u,'scope'))return result;
  const a=q.actorId,scope=s.worldScopes[u.scope],guard=t.combat?.kind==='guard',force=embodiedCapability(s,a).force;
  if(s.embodiedAscension!==true||!scope||!scopeContains(s,u.scope,t.location)||!s.actors[a].knowledge.includes(scope.fact)||force<=1||!m.mc01?.apex?.completed.includes(u.application))return {reason:'technique-capability'};
@@ -115,4 +128,4 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
  return {...result,cost:paid,geography:{scope:u.scope,regions,guard,output,stamina,...(structural?{annihilation:true}:{})}};
 
 }
-export function applyTechniqueUse(s,q,p){const m=s.martial[q.actorId];m.vital-=p.cost;let personal;if(p.personalBlade){const b=bladeDeployment(s,m,p.technique);b.remaining-=p.bladeUses;if(p.capturedForce)b.captured=0;personal=personalBladeReceipt(s,q.actorId,p.technique,p.bladeApplication);}return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier,...(personal?{personalManifestation:personal}:{}),...(p.capturedForce?{capturedForceSpent:p.capturedForce}:{})};}
+export function applyTechniqueUse(s,q,p){const m=s.martial[q.actorId];m.vital-=p.cost;let personal;if(p.personalBlade){const b=bladeDeployment(s,m,p.technique);b.remaining-=p.bladeUses;if(p.capturedForce)b.captured=0;personal=personalBladeReceipt(s,q.actorId,p.technique,p.bladeApplication);}return {...(p.intent?{intent:p.intent}:{technique:p.technique}),vitalDelta:-p.cost,modifier:p.modifier,...(personal?{personalManifestation:personal}:{}),...(p.presence?{manifestationPresence:p.presence}:{}),...(p.capturedForce?{capturedForceSpent:p.capturedForce}:{})};}

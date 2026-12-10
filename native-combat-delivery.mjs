@@ -1,6 +1,8 @@
 // Combat conversion for explicitly refined native laws. No additional resource
 // owner, generic cultivation rank or unearned inheritance is introduced here.
 import {mcRealm} from './martial-mc01.mjs';
+import {arcaneManifestationPresence} from './arcane-advanced.mjs';
+import {bladeManifestationPresence} from './martial-depth.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {bornSupreme} from './inheritance.mjs';
 const grades={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
@@ -186,7 +188,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
   if((!onlySystem||onlySystem==='martial')&&l?.refinementLaw&&m.awake){
    const anatomy=proofCount(m)*2+Math.floor((m.open?.length??0)/24)+3*(m.mc01?.chambers?.length??0)+(m.mc01?.core?6:0);
    const motor=apt(s,a,'martial','martial-motor-coordination');
-   add('martial',Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200)));
+   add('martial',Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200+(bladeManifestationPresence(s,a)?.kineticEvasion??0))));
   }
   const g=s.transmutation?.[a],law=s.transmutationLaws?.[g?.law];
   if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.strain<law.strain){
@@ -202,7 +204,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
    }))):0;
    // Seeing the opposing spell's weave aids evasion, not passive absorption.
    const stability=Math.min(100,Math.floor(100*m.stability/(l.stability??100)));
-   add('arcane',Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)));
+   add('arcane',Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight+(arcaneManifestationPresence(s,a,m)?.magicalEvasion??0))*stability/100)));
   }
   // A spatial distortion and an ordinary spell share a damage channel,
   // but only actual dimensional delivery exposes a lattice to Spatial Eye.

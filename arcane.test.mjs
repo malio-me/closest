@@ -1365,6 +1365,15 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
  assert.deepEqual(av(s).advanced.personalReleases[one].witnessed,[one]);
  s=fill(s);const expiry=s.arcane.a.advanced.release.until,request=q(s,'develop-lantern'),developed=resolve(s,request,'player');assert.equal(developed.result.success,true,JSON.stringify(developed.result));assert.equal(developed.result.arcaneCultivation.developedApplication.parent,one);assert.equal(developed.state.arcane.a.advanced.release.until,expiry);assert.equal(developed.state.actors.a.mana,s.actors.a.mana-s.arcaneLaws.ac.advanced.integrationCost);assert.deepEqual(resolve(developed.state,request,'player'),developed);s=developed.state;reject(s,'develop-lantern');
  assert.deepEqual(av(s).advanced.personalReleases[one].applications,[two]);
+ // An active foundation also reinforces ordinary independently paid magic.
+ const {prepareArcaneUse}=await import('./arcane.mjs'),{nativeOffense}=await import('./combat-offense.mjs');
+ const ordinaryCast={...releaseTask(two,'illuminate'),arcaneUse:{spell:two,application:'illuminate'},combat:{kind:'strike',scaling:'native',damageKind:'magical',damage:1}};
+ if(av(s).advanced.release.active)s.time=s.arcane.a.advanced.release.until;s=step(fill(s),'mature-release');
+ const activePresenceState=structuredClone(s),expiredPresenceState=structuredClone(s);expiredPresenceState.time=expiredPresenceState.arcane.a.advanced.release.until;
+ const beforeUse=prepareArcaneUse(expiredPresenceState,{actorId:'a'},ordinaryCast),duringUse=prepareArcaneUse(activePresenceState,{actorId:'a'},ordinaryCast);
+ assert.equal(beforeUse.presence,undefined);assert.equal(duringUse.presence.foundation,one);assert.equal(duringUse.cost,beforeUse.cost);
+ const baselinePresence=nativeOffense(expiredPresenceState,'a',ordinaryCast,{arcaneUse:beforeUse}),reinforcedPresence=nativeOffense(activePresenceState,'a',ordinaryCast,{arcaneUse:duringUse});assert.ok(reinforcedPresence.bonus>baselinePresence.bonus);assert.ok(av(activePresenceState).advanced.activePresence);assert.equal(av(expiredPresenceState).advanced.activePresence,undefined);
+ const deadPresence=structuredClone(activePresenceState);deadPresence.actors.a.living.health.hp=0;assert.equal(prepareArcaneUse(deadPresence,{actorId:'a'},ordinaryCast).presence,undefined);
  if(av(s).advanced.release.active)s.time=s.arcane.a.advanced.release.until;s=step(fill(s),'mature-release');
  const light=inspectSpellApplication(s,'a','player','release-light',two);assert.ok(light.ready,JSON.stringify(light));const use=resolve(s,{...q(s,light.targetId,light.intent),inputs:light.inputs},'player');assert.equal(use.result.success,true,JSON.stringify(use.result));assert.equal(use.result.spellUse.personalRelease,one);assert.equal(use.state.actors.a.mana,s.actors.a.mana-light.manaCost);assert.deepEqual(av(use.state).advanced.personalReleases[one].witnessed,[one,two]);validate(use.state);
 });
