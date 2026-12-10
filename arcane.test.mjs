@@ -1407,6 +1407,7 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  reject(s,'personal-world-attach');reject(s,'personal-world-member','arcane-capability','attempt');reject(s,'personal-world-unrelated','arcane-capability','attempt');
  const proof=act(s,'personal-world-root','attempt');assert.equal(proof.result.success,true,JSON.stringify(proof.result));assert.equal(proof.result.spellUse.personalWorld,root);s=proof.state;
  assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root]);const expiry=s.arcane.a.apex.world.until;
+ const worldOptions=nativeProgressionOptions(s,'a','player');assert.ok(worldOptions.some(x=>x.kind==='develop-application'&&x.subject===member&&x.expression?.parent===root));
  const attach=q(s,'personal-world-attach'),developed=resolve(s,attach,'player');assert.equal(developed.result.success,true,JSON.stringify(developed.result));assert.equal(developed.result.arcaneCultivation.developedApplication.form,'world');assert.equal(developed.state.actors.a.mana,s.actors.a.mana-s.arcaneLaws.ac.advanced.integrationCost);assert.equal(developed.state.arcane.a.apex.world.until,expiry);assert.deepEqual(resolve(developed.state,attach,'player'),developed);s=developed.state;reject(s,'personal-world-attach');
  assert.ok(!av(s).spells[root].applications.includes('illuminate'));assert.ok(av(s).spells[member].applications.includes('illuminate'));
  const prepared=inspectSpellApplication(s,'a','player','personal-world-member',member);assert.ok(prepared.ready,JSON.stringify(prepared));const use=q(s,prepared.targetId,prepared.intent),used=resolve(s,{...use,inputs:prepared.inputs},'player');assert.equal(used.result.success,true,JSON.stringify(used.result));assert.equal(used.result.spellUse.personalWorld,root);assert.equal(used.state.actors.a.mana,s.actors.a.mana-prepared.manaCost);s=used.state;
@@ -1421,6 +1422,16 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  const impact={onSuccess:{damage:resistance.resistance+1,damageKind:'magical'}},mitigated=applyIntrinsicDurability(worldOnly,'a',{combatImpact:true},impact,true,resistance);
  assert.equal(mitigated.plan.onSuccess.damage,1);assert.equal(mitigated.report.manifestation.foundation,root);
 
+ // Dismiss the actual personal World without erasing the lineage or
+ // freeing an additional action. Contextual controls use the same owner.
+ const options=nativeProgressionOptions(worldOnly,'a','player'),dismiss=options.find(x=>x.kind==='dismiss-world'&&x.subject===root);assert.ok(dismiss,JSON.stringify(options));
+ const request=q(worldOnly,dismiss.targetId),dismissed=resolve(worldOnly,request,'player');assert.equal(dismissed.result.success,true,JSON.stringify(dismissed.result));assert.equal(dismissed.state.time,worldOnly.time+3);assert.equal(dismissed.state.actors.a.mana,worldOnly.actors.a.mana-dismiss.manaCost);assert.equal(dismiss.manaCost,2);
+ assert.equal(av(dismissed.state).apex.world.active,false);assert.deepEqual(dismissed.state.arcane.a.apex.personalWorlds,s.arcane.a.apex.personalWorlds);assert.deepEqual(resolve(dismissed.state,request,'player'),dismissed);
+ assert.equal(prepareArcaneUse(dismissed.state,{actorId:'a'},ordinary).presence,undefined);
+ reject(dismissed.state,'personal-world-raise');
+ let renewed=step(fill(dismissed.state),'personal-world-domain');
+ const again=nativeProgressionOptions(renewed,'a','player').find(x=>x.kind==='raise-world'&&x.subject===root&&x.expression?.domain===domain);assert.ok(again,JSON.stringify(nativeProgressionOptions(renewed,'a','player')));
+ renewed=step(renewed,again.targetId);assert.equal(av(renewed).apex.world.active,true);assert.deepEqual(renewed.arcane.a.apex.personalWorlds,s.arcane.a.apex.personalWorlds);assert.ok(renewed.arcane.a.apex.world.until>expiry);validate(renewed);
  assert.deepEqual(av(expired).apex.personalWorlds[root].applications,[member]);assert.equal(av(expired).apex.world.active,false);validate(expired);
  const remote=structuredClone(s);remote.actors.a.location='astral';assert.notEqual(prepareArcaneUse(remote,{actorId:'a'},ordinary).presence?.form,'world');
  const corrupt=structuredClone(s);corrupt.arcane.a.apex.personalWorlds[root].applications.push('spell-16');assert.throws(()=>validate(corrupt),/invalid personal World identity/);
