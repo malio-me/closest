@@ -332,6 +332,7 @@ export function actionWindows(r){
   if(r.success===true&&key==='dimensional'&&x.disruptedMark){const d=x.disruptedMark;changes.push(row('Disrupted manifestation',label(d.id)),row('Remaining spatial exchanges',d.remaining),row('Manifestation owner',label(d.owner)));}
   if(r.success===true&&key==='dimensional'&&x.freight){const f=x.freight;changes.push(row('Freight origin',label(f.from)),row('Freight destination',label(f.to)),row('Goods delivered',label(f.item)),row('Amount delivered',f.amount));}
   if(r.success===true&&key==='transmutation'&&x.dispatched){const d=x.dispatched;changes.push(row('Receiving institution',label(d.organisation)),row('Receiving depot',label(d.depot)),row('Goods delivered',label(d.item)),row('Amount delivered',d.amount));}
+  if(r.success===true&&key==='transmutation'&&x.dismissedForm){const d=x.dismissedForm;changes.push(row('Personal form',d.name),row('Reserve organs withdrawn',d.discarded.length),row('Manifestation','Dismissed'));}
   if(r.success===true&&key==='transmutation'&&x.fieldCare){const c=x.fieldCare;changes.push(row('Formation',label(c.unit)),row('Wounded recovered',c.recovered));}
   if(key==='transmutation'&&x.consumed?.item&&num(x.consumed.amount))changes.push(row('Material consumed',x.consumed.amount+' '+label(x.consumed.item)));
   if(key==='runicCultivation'&&Array.isArray(x.consumed))for(const item of x.consumed)if(typeof item==='string')changes.push(row('Material consumed',label(item)));
