@@ -1969,6 +1969,33 @@ test('an individually authored early Arcane projection guides a real remote cast
   assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  }
  severed.time=originalUntil;const rebuilt=step(fill(severed),'puppet');assert.deepEqual(rebuilt.arcane.a.middle.sustained.echo,{x:-14,y:0});assert.equal(rebuilt.arcane.a.middle.personalProjections[id].applications['spell-1'],1);validate(rebuilt);
+ // Coordinating two outlets is earned by real application through both,
+ // not by naming the division or waiting for the next Circle.
+ {
+  const {inspectArcaneManifestation}=await import('./engine.mjs');
+  const design={kind:'coordinate-projection',subject:id,expression:{primary:{x:10,y:0},echo:{x:-5,y:0}}};
+  const unproven={...design,expression:{primary:{x:10,y:0},echo:{x:-10,y:0}}};
+  assert.equal(inspectArcaneManifestation(divided,'a','player',unproven).ready,false);
+  let pair=structuredClone(rebuilt);
+  const task={location:'yard',progress:0,context:{actorId:'a',description:'Warm a disclosed mechanism through the second lantern',dc:1,cost:0,seconds:pair.arcaneSpells[id].seconds,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-pair-heated']},arcaneUse:{spell:id,application:'heat',projection:true,outlet:1,point:{x:-14,y:0}}};
+  const registered=gm(pair,{facts:{'fact-pair-heated':{entityId:'mechanism',text:'The second lantern heats the seal',kind:'fact',discovery:'resolved'}},targets:{'pair-proof':task}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+  pair=registered.state;const proof=resolve(pair,q(pair,'pair-proof','attempt'),'player');assert.ok(proof.result.success,JSON.stringify(proof.result));pair=proof.state;
+  assert.deepEqual(pair.arcane.a.middle.personalProjections[id].outletWitnesses,[0,1]);
+  const cost=2*Math.ceil(mu/3),plan=inspectArcaneManifestation(pair,'a','player',design);assert.ok(plan.ready,JSON.stringify(plan));assert.equal(plan.manaCost,cost);assert.equal(plan.seconds,4);
+  const legacy=structuredClone(pair);delete legacy.arcane.a.middle.personalProjections[id].outletWitnesses;validate(legacy);assert.equal(inspectArcaneManifestation(legacy,'a','player',design).ready,false);
+  const fake=structuredClone(pair);fake.arcane.a.middle.personalProjections[id].outletWitnesses.push(1);assert.throws(()=>validate(fake),/invalid personal Arcane projection/);
+  const dry=structuredClone(pair);dry.actors.a.mana=cost-1;assert.equal(inspectArcaneManifestation(dry,'a','player',design).ready,false);
+  const late=structuredClone(pair);late.time=late.arcane.a.middle.sustained.until-3;assert.equal(inspectArcaneManifestation(late,'a','player',design).ready,false);
+  for(const expression of [{primary:{x:22,y:0},echo:{x:-5,y:0}},{primary:{x:10,y:0},echo:{x:10,y:0}},{primary:{x:0,y:0},echo:{x:-5,y:0}}])assert.equal(inspectArcaneManifestation(pair,'a','player',{...design,expression}).ready,false);
+  const req={...q(pair,plan.targetId,plan.intent),inputs:plan.inputs},moved=resolve(pair,req,'player');assert.ok(moved.result.success,JSON.stringify(moved.result));
+  assert.equal(moved.result.manaDelta,-cost);assert.equal(moved.state.time,pair.time+4);
+  assert.deepEqual(moved.result.arcaneCultivation.coordinatedProjection,{spell:id,...design.expression});
+  assert.deepEqual(moved.state.arcane.a.middle.sustained,{...pair.arcane.a.middle.sustained,projection:design.expression.primary,echo:design.expression.echo});
+  assert.deepEqual(moved.state.arcane.a.middle.personalProjections,pair.arcane.a.middle.personalProjections);
+  assert.deepEqual(moved.state.actors.a.combatCoordinates,pair.actors.a.combatCoordinates);
+  assert.deepEqual(moved.state.actors.b.living.health,pair.actors.b.living.health);
+  assert.deepEqual(resolve(moved.state,req,'player'),moved);validate(moved.state);
+ }
  // The same outlet can perform a known non-combat task at a real
  // authored point. The effect is the existing contextual success fact.
  {
