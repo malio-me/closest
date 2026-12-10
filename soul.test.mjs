@@ -1202,6 +1202,11 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  {
   const branch=structuredClone(s),prior=structuredClone(branch.souls.a.manifestations.personalChoruses),until=branch.souls.a.manifestations.chorus.until;
   reject(branch,'release-bell-d');
+  const available=nativeProgressionOptions(branch,'a','player').filter(x=>x.kind==='release-soul-chorus');
+  const generated=available.find(x=>x.link==='b');assert.ok(generated,JSON.stringify(available));assert.equal(generated.source,'contextual');assert.equal(generated.subject,expression.id);
+  const contextual=act(branch,generated.targetId);assert.ok(contextual.result.success,JSON.stringify(contextual.result));assert.deepEqual(contextual.state.souls.a.manifestations.chorus.links,['c']);validate(contextual.state);
+  assert.equal(available.some(x=>x.link==='d'),false);
+
   const unauthorized=resolve(branch,{...q(branch,'release-bell-c'),actorId:'c'},'c');assert.notEqual(unauthorized.result.status,'committed');
   const request=q(branch,'release-bell-c'),released=resolve(branch,request,'player');assert.ok(released.result.success,JSON.stringify(released.result));
   assert.deepEqual(released.result.soulCultivation.chorusRelease,{id:expression.id,released:['c'],dismissed:false,remaining:1});
