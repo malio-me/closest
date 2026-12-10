@@ -1902,7 +1902,7 @@ test('an individually authored early Arcane projection guides a real remote cast
   duel.actors.b.combatCoordinates.x=25;duel.actors.b.controller='world';
   const health=duel.actors.b.living.health;health.hp=health.maxHp;health.stamina=health.maxStamina;
   duel.actors.b.agency={personality:{ambition:10,diligence:100,caution:80,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
-  duel.world.entities.caster=structuredClone(counter.world.entities.caster);duel.world.facts['fact-caster']=structuredClone(counter.world.facts['fact-caster']);duel.actors.b.knowledge.push('fact-caster');
+  duel.world.entities.caster={...structuredClone(counter.world.entities.caster),revision:duel.revision};duel.world.facts['fact-caster']={...structuredClone(counter.world.facts['fact-caster']),revision:duel.revision};duel.actors.b.knowledge.push('fact-caster');
   validate(duel);assert.equal(combatAwareness(duel,'b').threats.size,0);
   const strike=cast(duel);assert.ok(strike.ready,JSON.stringify(strike));
   const attacked=resolve(duel,{...q(duel,strike.targetId,strike.intent),inputs:strike.inputs},'player');
@@ -1911,7 +1911,7 @@ test('an individually authored early Arcane projection guides a real remote cast
   assert.deepEqual(contact,{spell:id,index:0,point:{x:14,y:0}});assert.ok(duel.actors.b.living.health.hp);
   const stale=structuredClone(duel);stale.arcane.a.middle.sustained.projection.x=15;
   assert.equal(prepareArcane(stale,requestCounter,target).reason,'arcane-capability');
-  const hidden=structuredClone(duel);delete hidden.actors.b.agency.memory.at(-1).projectionContact;
+  const hidden=structuredClone(duel);delete hidden.actors.b.agency.memory.find(e=>e.projectionContact).projectionContact;
   assert.equal(combatAwareness(hidden,'b').threats.get('a')?.projectionContact,undefined);
   const forged=structuredClone(duel);forged.actors.b.agency.memory.find(e=>e.projectionContact).projectionContact.index=1;
   assert.throws(()=>validate(forged),/invalid observed projection contact/);
