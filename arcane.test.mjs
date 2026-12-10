@@ -1838,6 +1838,23 @@ test('an individually authored early Arcane projection guides a real remote cast
   assert.equal(raised.result.arcaneCultivation?.kind,'sustain-spell',JSON.stringify(raised.result));assert.ok(raised.result.success,JSON.stringify(raised.result));assert.equal(raised.state.arcane.a.middle.sustained.spell,id);
   assert.equal(raised.state.arcane.a.middle.personalProjections[id].uses,0);assert.equal(raised.result.manaDelta,-2*av(s).spells[id].mu-duel.arcaneLaws.ac.middle.sustainCost);assert.deepEqual(resolve(raised.state,request,'world'),raised);validate(raised.state);
   const follow=inspectCombatComposition(raised.state,'a','gm',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}});assert.ok(follow.ready,JSON.stringify(follow));
+  // A known opponent subsequently withdraws beyond ordinary magical
+  // reach. Guiding the figure is its own paid turn; no free attack or
+  // hidden repositioning is obtained from the projected geometry.
+  let chase=structuredClone(raised.state);chase.actors.b.combatCoordinates.x=40;
+  chase.time=Math.max(chase.time,chase.actors.a.agency.routine.nextAt);
+  const castOption={arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}};
+  assert.equal(inspectCombatComposition(chase,'a','gm',castOption).ready,false);validate(chase);
+  const guideRequest=nextNpcTurn(chase,'world');assert.ok(guideRequest,JSON.stringify(chase.actors.a.agency));
+  const guided=resolve(chase,guideRequest,'world');assert.equal(guided.result.status,'committed',JSON.stringify(guided.result));
+  assert.equal(guided.result.arcaneCultivation?.kind,'guide-projection',JSON.stringify(guided.result));assert.ok(guided.result.success,JSON.stringify(guided.result));
+  assert.equal(guided.result.manaDelta,-Math.ceil(av(chase).spells[id].mu/3));assert.equal(guided.state.time,chase.time+3);
+  assert.deepEqual(guided.state.actors.a.combatCoordinates,chase.actors.a.combatCoordinates);
+  assert.equal(guided.state.actors.b.living.health.hp,chase.actors.b.living.health.hp);
+  assert.equal(guided.state.arcane.a.middle.sustained.until,chase.arcane.a.middle.sustained.until);
+  assert.deepEqual(guided.state.arcane.a.middle.personalProjections,chase.arcane.a.middle.personalProjections);
+  assert.ok(inspectCombatComposition(guided.state,'a','gm',castOption).ready);
+  assert.deepEqual(resolve(guided.state,guideRequest,'world'),guided);validate(guided.state);
  }
  const expression={mode:'projection',name:'The Lantern Marionette',appearance:'A hollow paper figure lit by a copper flame'};
  const registered=gm(s,{targets:{puppet:t('sustain-spell',{subject:id,expression,seconds:8}),guide:t('guide-projection',{subject:id,expression:{x:14,y:0},seconds:3}),beyond:t('guide-projection',{subject:id,expression:{x:22,y:0},seconds:3})}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
