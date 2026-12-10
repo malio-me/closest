@@ -490,6 +490,29 @@ function contextualTraining(s,actorId){
     if(arc.advanced?.integrated?.includes(subject)){
      if(arc.circle>=12)established('arcane','raise-release',{subject},3);
      if(arc.circle>=14)established('arcane','raise-domain',{subject},3);
+     // An independent practitioner may choose a first personal expression
+     // of their own proven grammar. A peaceful routine never activates it
+     // simply to obtain a label; the tactical planner considers the cost.
+     if(actor.agency?.combatTactics){
+      const propose=(kind,expression)=>{
+       const target={location:actor.location,progress:0,arcane:{law:arc.law,kind,subject,expression,seconds:3,dc:8}};
+       if(!prepareArcane(s,{actorId},target).reason)established('arcane',kind,{subject,expression},3);
+      };
+      if(!arc.advanced.personalReleases?.[subject]){
+       propose('raise-release',{mode:'mantle'});
+       // A deliberate spatial style is an alternative, not a required
+       // upgrade. The caster's own position and studied shape own it.
+       if(actor.agency.personality.caution>actor.agency.personality.ambition&&actor.combatCoordinates?.location===actor.location&&s.arcaneSpells[subject].components.includes('shape')){
+        const distance=Math.min(12,arc.circle),form=(s.arcaneSpells[subject].name+' · twin apertures').slice(0,160);
+        propose('raise-release',{mode:'relay',form,anchors:[{x:distance,y:0},{x:-distance,y:0}]});
+       }
+      }
+      if(!arc.advanced.personalDomains?.[subject]&&arc.circle>=14)for(const secondary of arc.advanced.integrated){
+       if(secondary===subject||!personalArcaneFormula(s,actorId,secondary))continue;
+       const expression={mode:'lattice',secondary},target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'raise-domain',subject,expression,seconds:3,dc:8}};
+       if(!prepareArcane(s,{actorId},target).reason){propose('raise-domain',expression);break;}
+      }
+     }
      for(const [form,records] of [['release',arc.advanced.personalReleases],['domain',arc.advanced.personalDomains]]){
       for(const [parent,x] of Object.entries(records??{})){
        if(parent===subject||x.secondary===subject||!x.witnessed.includes(parent)||x.applications?.includes(subject))continue;
@@ -4050,7 +4073,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
   // Only preparatory personal work competes with other independent growth
   // goals. A costly temporary manifestation is never raised just to idle.
-  else if(x.key==='arcane'&&['refine-spell','integrate-circuit'].includes(x.target.arcane.kind)&&personalArcaneFormula(s,actorId,x.target.arcane.subject)||x.key==='martial'&&['refine-personal-blades','develop-personal-blades','mature-personal-blades'].includes(x.target.martial.kind)&&s.martialTechniques[x.target.martial.subject]?.personalBlade===actorId){
+  else if(x.key==='arcane'&&(['refine-spell','integrate-circuit','develop-application'].includes(x.target.arcane.kind)&&personalArcaneFormula(s,actorId,x.target.arcane.subject)||x.target.arcane.kind==='develop-projection')||x.key==='martial'&&['refine-personal-blades','develop-personal-blades','mature-personal-blades'].includes(x.target.martial.kind)&&s.martialTechniques[x.target.martial.subject]?.personalBlade===actorId){
    const planning={...s,targets:{...s.targets,[id]:x.target}};
    if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-'+x.key},principal).reason)add(x.key,x.target,id,'growth',25);
   }
@@ -4451,6 +4474,25 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
    if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
    if(planned.combat?.kind!=='guard'&&planned.combat?.kind!=='control')continue;
+   consider({goal,planned,traveling:false,q:selected,contextualTarget});
+  }
+ }
+ // A personally funded manifestation must be a real attack alternative,
+ // not merely a reactive preparation that gets stranded behind a ward.
+ // Respect explicit authored encounter boundaries. Compare only ordinary
+ // composed attacks against observed opponents using existing feasibility.
+ if(best&&tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+  const m=s.arcane?.[q.actorId];
+  if(m)for(const option of nativeOptions){
+   const cast=option.arcaneCast,form=cast?.manifestation;
+   if(!cast?.opponent||!form&&!cast.projection)continue;
+   const active=form==='world'||form==='personal'?m.apex?.world:m.advanced?.[form];
+   if(!cast.projection&&!active?.signature)continue;
+   const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
+   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
+   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+   if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
    consider({goal,planned,traveling:false,q:selected,contextualTarget});
   }
  }

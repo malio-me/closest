@@ -1143,6 +1143,26 @@ test('a personally invented proven Arcane formula can be developed into a paid n
  s=prepare(s,'refine-spell');s=prepare(s,'integrate-circuit');assert.ok(!choices(s,'raise-domain'));assert.ok(!choices(s,'raise-world'));s=prepare(s,'raise-release');
  assert.equal(s.arcane.a.advanced.release.spell,subject);assert.ok(av(s).advanced.release.active);assert.ok(!choices(s,'raise-release'));assert.equal(s.arcane.a.circle,12);
  const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.release.until;assert.ok(choices(expired,'raise-release'));
+ // The same attained original formula can become a first personal
+ // manifestation through an independent combat routine, not GM registration.
+ {
+  let duel=fill(structuredClone(expired));
+  duel.actors.a.controller='world';duel.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+  duel.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  duel.actors.b={...structuredClone(relayPeerBody),controller:'defender',combatCoordinates:{location:'yard',x:5,y:0}};duel.arcane.b=structuredClone(relayPeerArcane);
+  duel.world.entities.peer={kind:'person',name:'Known rival',summary:'Local rival',links:[{kind:'actor',id:'b'}],revision:duel.revision};
+  duel.world.facts['fact-npc-peer']={entityId:'peer',kind:'fact',text:'Known rival',discovery:'narrative',revision:duel.revision};duel.actors.a.knowledge.push('fact-npc-peer');
+  duel.targets['npc-manifestation-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing magical strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',repeatable:true}};
+  validate(duel);
+  const probe=resolve(duel,{...q(duel,'npc-manifestation-probe','attempt'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));duel=probe.state;
+  const request=nextNpcTurn(duel,'world');assert.equal(request.actorId,'a');
+  const before=duel.actors.a.mana,raised=resolve(duel,request,'world');assert.equal(raised.result.status,'committed',JSON.stringify(raised.result));
+  assert.equal(raised.result.arcaneCultivation?.kind,'raise-release',JSON.stringify(raised.result));assert.ok(raised.result.success,JSON.stringify(raised.result));assert.equal(raised.state.arcane.a.advanced.release.signature,subject);
+  assert.equal(raised.state.actors.a.mana,before-duel.arcaneLaws.ac.advanced.releaseCost-av(expired).spells[subject].mu);assert.deepEqual(raised.state.arcane.a.advanced.personalReleases[subject].witnessed,[]);assert.deepEqual(resolve(raised.state,request,'world'),raised);validate(raised.state);
+  const {inspectCombatComposition}=await import('./engine.mjs');
+  const follow=inspectCombatComposition(raised.state,'a','gm',{arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'quick',investment:1,manifestation:'release'}});
+  assert.ok(follow.ready,JSON.stringify(follow));
+ }
  {const {inspectSpellApplication}=await import('./engine.mjs');let n=fill(expired);const target={...t('raise-release',{subject}),arcane:{...t('raise-release',{subject}).arcane,expression:{mode:'mantle'}}};
   const reg=gm(n,{targets:{mantle:target,'mantle-work':{...structuredClone(n.targets['cast-13']),progress:0,context:{...structuredClone(n.targets['cast-13'].context),uses:1},arcaneUse:{spell:subject,application:'heat',manifestation:'release'}}}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
   const before=n.actors.a.mana,request=q(n,'mantle');n=host(n,request);assert.equal(n.arcane.a.advanced.release.signature,subject);assert.equal(n.actors.a.mana,before-n.arcaneLaws.ac.advanced.releaseCost-av(n).spells[subject].mu);assert.deepEqual(n.arcane.a.advanced.personalReleases[subject].witnessed,[]);
