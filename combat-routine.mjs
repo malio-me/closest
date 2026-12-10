@@ -13,9 +13,9 @@ export function validCombatRoutine(s,t){
  if(t.godhoodUse&&!['domain','anchor','authority','manifestation','delegated','kingdom','personal-law'].includes(t.godhoodUse.mode))return false;
  // These local timed Arcane applications are renewable, not prepaid one-use
  // permissions. prepareArcaneUse rechecks the actual sustained spell, field,
- // Release or Domain, location, duration and mana for EVERY application.
+ // Release, Domain, local World or Personal Law, location, duration and mana for EVERY application.
  // Remote/astral and constitutional origin access remain excluded.
- if(t.arcaneUse){const p=s.arcaneSpells[t.arcaneUse.spell];if(!p||t.arcaneUse.origin||![undefined,'release','domain'].includes(t.arcaneUse.manifestation))return false;}
+ if(t.arcaneUse){const p=s.arcaneSpells[t.arcaneUse.spell];if(!p||t.arcaneUse.origin||![undefined,'release','domain','world','personal'].includes(t.arcaneUse.manifestation))return false;}
  if(t.runicUse&&['network','array','construct','relay','authority'].some(k=>own(t.runicUse,k)))return false;
  // Spatial authority is a timed personal field, not a consumed permission.
  // authorityApplication rechecks locality, duration, SRU and strain each use.

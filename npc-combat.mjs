@@ -89,6 +89,17 @@ function spatialChange(s,a,c,awareness){
   }));
  }
 
+// Only personally demonstrated manifestations can be volunteered as
+// reactive preparations. Existing native planning still owns their
+// activation, location, duration, expenditure and proof.
+export function arcaneTacticalForm(s,a,t){
+ const p=t.arcane,m=s.arcane?.[a];
+ if(!p||!m||p.law!==m.law||s.embodiedAscension!==true)return null;
+ const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[p.kind];
+ if(!form)return null;
+ const records=form==='world'?m.apex?.personalWorlds:form==='release'?m.advanced?.personalReleases:m.advanced?.personalDomains,x=records?.[p.subject];
+ return x?.witnessed.includes(p.subject)?form:null;
+}
 export function tacticalAdjustment(s,a,g,p,awareness){
  const actor=s.actors[a],n=actor.agency,h=actor.living.health,c=s.targets[g.targetId].combat,traits=n.personality;
  const hurt=Math.floor(100*(h.maxHp-h.hp)/h.maxHp),threat=awareness.threats.size>0;
@@ -112,6 +123,12 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // particularly to a cautious practitioner. Funding and formation time
    // still compete with immediate defence and other goals.
    return matched?65+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
+  }
+  const arcaneForm=arcaneTacticalForm(s,a,s.targets[g.targetId]);
+  if(threat&&arcaneForm){
+   const magical=[...awareness.threats.values()].some(x=>x.kind==='magical');
+   if(!magical&&traits.ambition<=caution)return -100;
+   return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)+(magical&&arcaneForm!=='release'?Math.floor(caution/3):0)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
   }
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].mysticism?.kind==='sanctify'||s.targets[g.targetId].godhood?.kind==='fortify-manifestation')){
    return [...awareness.threats.values()].some(x=>['magical','spiritual'].includes(x.kind))?60+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
@@ -297,7 +314,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
  if(observed.threats.size)for(const [targetId,t] of Object.entries(s.targets)){
   const d=recoveryDefinition(s,a,t);
   const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
-  const arcane=local&&t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical');
+  const arcane=local&&(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical')||!!arcaneTacticalForm(s,a,t));
   const spiritual=local&&t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='spiritual');
   const spatial=local&&t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===s.dimensional?.[a]?.law&&s.dimensional[a].proofs.includes('boundary')&&[...observed.threats.values()].some(x=>['kinetic','magical'].includes(x.kind));
   const genesis=s.transmutation?.[a],g=t.transmutation;

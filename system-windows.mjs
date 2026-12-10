@@ -327,6 +327,7 @@ export function actionWindows(r){
    if(x.inscribedLayer)changes.push(row('Personal World law',x.inscribedLayer.name));
    if(x.overwrittenLayer)changes.push(row('Overwritten circuit',label(x.overwrittenLayer.spell)),row('Affected practitioner',label(x.overwrittenLayer.owner)),row('Original expiry',x.overwrittenLayer.until));
    if(x.domainScreen)changes.push(row('Personal Domain application',x.domainScreen.name));
+   if(x.severedDomainScreen)changes.push(row('Severed Domain boundary',label(x.severedDomainScreen.foundation)),row('Domain owner',label(x.severedDomainScreen.owner)));
    if(x.dividedProjection)changes.push(row('Qualitative transformation',x.dividedProjection.name));
    if(x.severedProjection)changes.push(row('Severed projection',label(x.severedProjection.spell)),row('Projection owner',label(x.severedProjection.owner)));
    if(['ignite','advance-circle'].includes(x.kind))changes.push(row('Attained circle',rank(x.circle)));
