@@ -157,7 +157,7 @@ export function applyReposition(s,q,p,success){
   const b=s.actors[m.beast];b.mana-=m.cost;if(m.staminaCost)b.living.health.stamina-=m.staminaCost;
   b.combatCoordinates={location:b.location,...p.to};delete b.combatGuard;clearGroupMovement(s,m.beast);
  }
- return {kind:'reposition',moved:true,from:p.from,to:p.to,distance:p.distance,arrivedAt:s.time,...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
+ return {kind:'reposition',moved:true,from:p.from,to:p.to,distance:p.distance,arrivedAt:s.time,...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
 }
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
@@ -358,7 +358,7 @@ export function validateCombat(s){
    continue;
   }
   if(c.kind==='reposition'){
-   if(!only(c,['kind','from','to','requires','repeatable','reinforcement'])||!coordinate(c.from)||!coordinate(c.to)||samePoint(c.from,c.to)||(own(c,'reinforcement')?!reinforcementDefinition(t):native.some(k=>own(t,k)))||!int(t.context.cost,t.arcaneUse?0:1)||t.context.dc!==1||t.context.successFacts.length)throw Error('invalid combat reposition');
+   if(!only(c,['kind','from','to','requires','repeatable','reinforcement'])||!coordinate(c.from)||!coordinate(c.to)||samePoint(c.from,c.to)||(own(t.dimensionalUse,'returnMark')?own(c,'reinforcement')||native.filter(k=>own(t,k)).length!==1:own(c,'reinforcement')?!reinforcementDefinition(t):native.some(k=>own(t,k)))||!int(t.context.cost,t.arcaneUse?0:1)||t.context.dc!==1||t.context.successFacts.length)throw Error('invalid combat reposition');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
   if(c.kind==='recover'){
@@ -457,6 +457,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   return {kind:'reinforce',until:s.time+seconds+SUSTAIN_WINDOW,condition:architectureCondition(s,a,'martial'),reinforcement:{...reinforcement,vitalCost:cost}};
  }
  if(c.kind==='reposition'){
+  if(own(t.dimensionalUse,'returnMark')){const x=plans.dimensional?.spatialExchange,old=position(s,a);if(!x||!old||!samePoint(old,x.from)||!samePoint(c.from,x.from)||!samePoint(c.to,x.to)||q.inputs?.mount||activeSurrender(s,a))return {reason:'combat-position-unavailable'};return {kind:'reposition',from:{...x.from},to:{...x.to},distance:distance(x.from,x.to),seconds,staminaCost:1,spatialExchange:x.id};}
   if(!q.inputs?.mount)return prepareReposition(s,a,t,seconds,reinforcement);
   const m=prepareCombatMount(s,q);if(m.reason)return m;
   if(!live(s,m.beast)||activeControl(s,m.beast)||activeRecovery(s,m.beast)||activeSurrender(s,m.beast)||activeSurrender(s,a))return {reason:'mount-combat-capability'};

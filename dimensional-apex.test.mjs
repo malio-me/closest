@@ -238,3 +238,30 @@ test('a personal fold adds a paid persistent alternate Inner World corridor with
  const r=act(s,x);assert.equal(r.alternateCorridor.method,id);assert.equal(s.goods.stocks.a.ore,stock-8);assert.deepEqual(m(s).inner.corridor,old);assert.equal(m(s).inner.alternate.used,false);assert.equal(v(s).attainment.number,17);
  const crossAlt=()=>ax(s,'cross-world-corridor',{rift:'second-rift',anchor:'east'});refill(s);act(s,crossAlt());assert.equal(s.actors.a.location,'east');assert.equal(m(s).inner.alternate.used,true);refill(s);act(s,crossAlt());assert.equal(s.actors.a.location,'inner-entry');refill(s);act(s,cross(s));assert.equal(s.actors.a.location,'far-realm');assert.equal(v(s).attainment.number,17);assert.deepEqual(m(s).inner.corridor,old);validateDimensional(s);
 });
+
+
+test('a personal spatial marker actually exchanges places with its owner through the shared reposition resolver',async()=>{
+ const {currentFixture,resolve,validate,inspectCombatComposition}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const trained=reachMid(extended(true),7);refill(trained);
+ let s={...currentFixture('personal-spatial-mark'),...trained,revision:0,history:{},targets:{}};
+ const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Thread dancer'),...a.living};a.combatCoordinates={location:'east',x:0,y:0};
+ s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
+ for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
+ const expression={id:'silken-knot',owner:'a',name:'Silken Knot',appearance:'An intricate floating red knot with a silver tassel'};
+ const mark=t('manifest-spatial-mark',{subject:'east',expression,seconds:4},'east');
+ const route={location:'east',progress:0,context:{actorId:'a',description:'Cross the courtyard',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:40,y:0},requires:['movement'],repeatable:true}};
+ s.targets={mark,route};validate(s);
+ const req=(n,id,intent,inputs)=>({requestId:'thread-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
+ const start=req(s,'mark','cultivate-dimensional'),made=resolve(s,start,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.ok(made.result.success);assert.deepEqual(resolve(made.state,start,'player'),made);
+ s=made.state;assert.equal(m(s).spatialMark.remaining,3);assert.deepEqual(m(s).spatialMark.point,{x:0,y:0});
+ const choice={spatialExchange:'silken-knot'};assert.equal(inspectCombatComposition(s,'a','player',choice).ready,false);
+ const moved=resolve(s,req(s,'route','attempt'),'player');assert.equal(moved.result.status,'committed',JSON.stringify(moved.result));s=moved.state;
+ assert.equal(s.actors.a.combatCoordinates.x,40);
+ const preview=inspectCombatComposition(s,'a','player',choice);assert.ok(preview.ready,JSON.stringify(preview));
+ const request=req(s,preview.targetId,'attempt',preview.inputs),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);
+ assert.equal(out.result.combat.spatialExchange,'silken-knot');assert.equal(out.state.actors.a.combatCoordinates.x,0);assert.deepEqual(m(out.state).spatialMark.point,{x:40,y:0});assert.equal(m(out.state).spatialMark.remaining,2);assert.equal(m(out.state).personalMarks['silken-knot'].exchanges,1);assert.equal(m(out.state).sru,m(s).sru+out.result.dimensional.sruDelta);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ const expired=structuredClone(out.state);expired.time=m(expired).spatialMark.until;assert.equal(inspectCombatComposition(expired,'a','player',choice).ready,false);
+ const poor=structuredClone(out.state);m(poor).sru=0;assert.equal(inspectCombatComposition(poor,'a','player',choice).ready,false);
+ const next=inspectCombatComposition(out.state,'a','player',choice);assert.ok(next.ready,JSON.stringify(next));const back=resolve(out.state,req(out.state,next.targetId,'attempt',next.inputs),'player');assert.equal(back.result.status,'committed',JSON.stringify(back.result));assert.equal(back.state.actors.a.combatCoordinates.x,40);assert.deepEqual(m(back.state).spatialMark.point,{x:0,y:0});assert.equal(m(back.state).personalMarks['silken-knot'].exchanges,2);validate(back.state);
+});

@@ -63,7 +63,7 @@ import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTran
 import {prepareGateTravel,applyGateTravel,gateView} from './dimensional-infrastructure.mjs';
 import {spatialTravelAllowed} from './dimensional-apex.mjs';
 import {prepareDimensionalWard,applyDimensionalWard} from './dimensional-middle.mjs';
-import {dimensionalIntent,validateDimensional,prepareDimensional,applyDimensional,dimensionalView} from './dimensional.mjs';
+import {dimensionalIntent,validateDimensional,prepareDimensional,spatialMarkDestination,applyDimensional,dimensionalView} from './dimensional.mjs';
 import {prepareNativeSupport,supportReport} from './runic-cross-support.mjs';
 import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
@@ -1684,6 +1684,7 @@ function validComposition(x){
  // Ordinary bodily defence does not need a learned supernatural template.
  if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
+ if(record(x)&&Object.hasOwn(x,'spatialExchange'))return Object.keys(x).length===1&&validId(x.spatialExchange);
  if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique','spell','nativeApplication'].includes(k))&&['technique','spell','nativeApplication'].filter(k=>Object.hasOwn(x.movement,k)).length<=1&&['technique','spell','nativeApplication'].every(k=>!Object.hasOwn(x.movement,k)||validId(x.movement[k]))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
  return record(x)&&Object.keys(x).every(k=>['template','opponent','tempo','investment','spell','technique','inscription'].includes(k))&&['spell','technique','inscription'].filter(k=>Object.hasOwn(x,k)).length<=1&&['spell','technique','inscription'].every(k=>!Object.hasOwn(x,k)||validId(x[k]))&&validId(x.template)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&
   (Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);
@@ -1901,6 +1902,7 @@ function composeCombat(s,a,x,awareness){
   const target={location:actor.location,progress:0,context:{actorId:a,description:x.stance==='brace'?'Brace for impact':'Ready an evasive stance',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'guard',mode:x.stance,requires:['movement'],repeatable:true}};
   return composedTarget(s,a,'ordinary-stance',target);
  }
+ if(x.spatialExchange){const mark=spatialMarkDestination(s,a,x.spatialExchange),m=s.dimensional?.[a];if(!mark)return null;const target={location:actor.location,progress:0,context:{actorId:a,description:'Exchange positions with '+m.personalMarks[mark.id].name,dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[s.dimensionalAnchors[mark.anchor].fact],successFacts:[]},dimensionalUse:{law:m.law,application:'fold',anchor:mark.anchor,returnMark:mark.id},combat:{kind:'reposition',from:mark.from,to:mark.to,requires:['movement','focus'],repeatable:true}};return composedTarget(s,a,'personal-spatial-exchange',target);}
  if(x.movement){
   // Compose a portion of a known, registered local movement corridor.
   // This is not permission to invent a passage through unknown terrain.
