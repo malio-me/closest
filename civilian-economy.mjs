@@ -15,6 +15,7 @@ import {prepareTrade,applyTrade,marketPrice} from './goods.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {ownerAt} from './military-territory.mjs';
 import {facilitiesAt,effectiveFacilityProperty} from './material-creation.mjs';
+import {facilityOwner} from './facility-title.mjs';
 import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
 const owner=(s,c)=>ownerAt(s,c.location)??c.founder;
 // Cross-border civic shipments are explicitly authored finite agreements.
@@ -91,7 +92,7 @@ function productionSupport(s,c){
  const authority=owner(s,c);let bonus=0;
  for(const [key,item] of facilitiesAt(s,c.location)){
   const x=item.creationRecord,d=s.goods.recipes[x.design].creation.facility,p=d.production;
-  if(!p||d.access!=='public'&&x.institution!==authority)continue;
+  if(!p||d.access!=='public'&&facilityOwner(item)!==authority)continue;
   bonus=Math.min(100,bonus+Math.min(100,Math.floor(effectiveFacilityProperty(s,key,p.property)/p.divisor)));
   if(bonus===100)break;
  }

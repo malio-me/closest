@@ -12,11 +12,14 @@ const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const intent=t=>t.profession?.kind??t.goods?.kind;
 function validPolicy(s,owner,policy,institutional){
- if(!record(policy)||Object.keys(policy).some(k=>!['coinReserve','stock','opportunities','commerce'].includes(k))||
+ if(!record(policy)||Object.keys(policy).some(k=>!['coinReserve','stock','opportunities','commerce','sales'].includes(k))||
  !uint(policy.coinReserve)||!record(policy.stock)||!record(policy.opportunities)||!own(s.economy?.balances,owner)||
  Object.entries(policy.stock).some(([k,v])=>!own(s.goods?.items,k)||!uint(v)||!v)||
  Object.entries(policy.opportunities).some(([k,v])=>!own(s.targets,k)||!['work','gather','buy','sell','craft','repair',...(!institutional?['apprentice','qualify','appraise']:[])].includes(intent(s.targets[k]))||typeof v!=='string'||!v.trim()||
  (institutional?s.targets[k].goods?.institution?.id!==owner:!!s.targets[k].goods?.institution)))return false;
+ // Explicit commercial commitments are finite existing sale offers, not
+ // permission to sell communal reserves or a new source of demand.
+ if(policy.sales!==undefined&&(!institutional||!Array.isArray(policy.sales)||policy.sales.length>32||new Set(policy.sales).size!==policy.sales.length||policy.sales.some(k=>{const x=s.targets[k]?.goods;return !own(policy.opportunities,k)||x?.kind!=='sell'||x.creationSupply||x.medicineSupply||!x.price;})))return false;
  if(policy.commerce!==undefined){
   if(institutional||!Array.isArray(policy.commerce)||policy.commerce.length>32||!own(s.goods?.stocks,owner))return false;
   const seen=new Set();
@@ -70,7 +73,15 @@ function policyGoals(s,a,owner,p){
   const output=Object.keys(s.goods.recipes[x.design].outputs)[0],key=x.facility.location+':'+output;
   fixed.set(key,(fixed.get(key)??0)+1);
  }
- const deficit=(k,t)=>Math.max(0,wanted(k)-have(k)-(produced[k]??0)-(fixed.get(t.location+':'+k)??0));
+ // A disclosed, solvent local commercial outlet justifies one additional
+ // sale lot above protected reserves. Workers need not hold treasury office
+ // to produce, but the actual sale still requires that authority.
+ const sales=new Map();
+ for(const targetId of p.sales??[]){const t=s.targets[targetId],x=t.goods;if(t.location!==actor.location||t.secret||t.opportunity||!x.uses||!actor.knowledge.includes(p.opportunities[targetId])||x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k))||prepareTreatyAccess(s,t,a)?.reason)continue;
+  const buyer=s.economy.balances[x.vendor],price=marketPrice(s,x,'local',stockOwner);if(buyer===undefined||buyer<price||!price)continue;
+  sales.set(x.item,Math.max(sales.get(x.item)??0,x.quantity));
+ }
+ const deficit=(k,t)=>Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,wanted(k)+(t.location===actor.location?sales.get(k)??0:0))-have(k)-(produced[k]??0)-(fixed.get(t.location+':'+k)??0));
  const maintenance=t=>{
   const x=t.goods;if(x?.kind!=='repair'||!x.uses||t.location!==actor.location)return false;
   const item=s.goods.items[x.item]?.creationRecord,r=x.repair,condition=equipmentCondition(s,x.item);
@@ -153,7 +164,8 @@ function policyGoals(s,a,owner,p){
    const x=t.goods;
    if(!x.uses)continue;
    if(k==='sell'){
-    if(!cash)continue;
+    const commercial=p.sales?.includes(targetId)&&sales.has(x.item);
+    if(!cash&&!commercial)continue;
     if(x.medicineSupply){
      // The existing trade owner selects a specific eligible dose. Protect
      // both that exact lot and the generic manufactured-output reserve.
@@ -163,7 +175,7 @@ function policyGoals(s,a,owner,p){
      const item=creationSupplyItem(s,x,stockOwner);
      if(!item||have(item)-(required[item]??0)<x.quantity||have(x.item)+(produced[x.item]??0)-(required[x.item]??0)<x.quantity)continue;
     }else if(have(x.item)-(required[x.item]??0)<x.quantity)continue;
-    priority=40+urgency(cashTarget-coins,cashTarget);motive='survival';
+    priority=commercial?65:40+urgency(cashTarget-coins,cashTarget);motive='survival';
    }else if(k==='repair'){
     const r=x.repair;if(!maintenance(t)||have(r.material)-r.quantity<wanted(r.material)||r.tool&&!have(r.tool))continue;
     priority=60;
@@ -173,7 +185,7 @@ function policyGoals(s,a,owner,p){
     if(!missing.length||institutional&&coins-(x.institution.wage??0)<p.coinReserve)continue;
     // Retain explicitly protected reserves, including reusable tools.
     if(Object.entries(r.inputs).some(([k,v])=>have(k)-v<wanted(k)))continue;
-    priority=35+Math.max(...missing.map(k=>urgency(deficit(k,t),wanted(k))));
+    priority=35+Math.max(...missing.map(k=>urgency(deficit(k,t),Math.min(Number.MAX_SAFE_INTEGER,wanted(k)+(sales.get(k)??0)))));
     if(institutional&&x.institution.wage>0&&n.livelihood&&s.economy.balances[a]<n.livelihood.coinReserve)priority+=20;
    }else{
     const missing=supplyDemand(t);if(!missing)continue;
