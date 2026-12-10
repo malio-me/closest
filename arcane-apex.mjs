@@ -49,7 +49,7 @@ export function prepareApex(s,a,l,m,p,metrics){const d=m.apex??{},w=d.world,c=l.
    if(m.circle<16||!d.worldProofs?.length||!authored(s,a,p.subject)||sp.sustained||!previous.every(x=>next.includes(x))||d.personal&&!next.includes(d.personal.application)||!local(s,a,m.advanced?.domain,p.seconds)||!m.advanced.domainProofs?.includes(m.advanced.domain.spell)||!metrics(l,s.arcaneSpells[m.advanced.domain.spell]).applications.every(x=>next.includes(x)))return bad;
   }
   const prior=d.personalWorlds?.[p.subject];
-  if(prior&&!p.expression&&(!local(s,a,m.advanced?.domain,p.seconds)||m.advanced.domain.signature!==prior.domain)&&!(m.circle>=18&&d.bond&&w?.location===location))return bad;
+  if(prior&&(!local(s,a,m.advanced?.domain,p.seconds)||m.advanced.domain.signature!==prior.domain)&&!(m.circle>=18&&d.bond&&w?.location===location))return bad;
   if(p.expression){const domain=p.expression.domain;if(s.embodiedAscension!==true||!worldDesign(s,p)||!worldLineage(s,a,l,m,p.subject,domain,metrics)||prior&&prior.domain!==domain||!prior&&(!local(s,a,m.advanced?.domain,p.seconds)||m.advanced.domain.signature!==domain))return bad;return {cost:c.worldCost+(!prior?metrics(l,sp).mu:0)};}
   return {cost:c.worldCost};
  }
