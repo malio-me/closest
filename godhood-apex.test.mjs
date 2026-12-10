@@ -130,7 +130,7 @@ test('a demonstrated personal existence anchor can replenish its local finite so
 test('a personal divine edict manifests an actual local rule and disarms paid weapon contacts without confiscating goods',async()=>{
  const {withGodhoodIdentity,enrollGodhoodIdentity}=await import('./godhood-identity.mjs');
  const {withGodhoodRefinement}=await import('./godhood-refinement.mjs');
- const {enforceDivineEdict}=await import('./godhood-advanced.mjs');
+ const {enforceDivineEdict,divineEdictPresence}=await import('./godhood-advanced.mjs');
  const s=twelve();s.embodiedAscension=true;s.divineFirmamentLaws.firm=withGodhoodRefinement(withGodhoodIdentity(s.divineFirmamentLaws.firm));for(const who of Object.keys(s.divineFirmaments))enrollGodhoodIdentity(s,who,s.divineFirmamentLaws.firm,{});
  const expression={id:'banquet-peace',name:'The Banquet of Unheld Swords',appearance:'A vast golden banquet table beneath a suspended crown of antlers',channels:['kinetic']};
  const raised=at('manifest-personal-edict',{expression,seconds:4}),dismiss=at('dismiss-personal-edict');
@@ -139,6 +139,8 @@ test('a personal divine edict manifests an actual local rule and disarms paid we
  const unready=structuredClone(s);unready.embodiedAscension=false;assert.equal(plan(unready,raised).reason,'divine-capability');
  const funds=m(s).deu,reserve=m(s).network.balance,p=plan(s,raised);assert.ok(!p.reason,JSON.stringify(p));const out=act(s,raised);assert.equal(out.edict.remaining,4);assert.equal(m(s).deu,funds-p.deu);assert.equal(m(s).network.balance,reserve-100000);assert.equal(plan(s,raised).reason,'divine-capability');
  const weapon={item:'sword'},victim='custodian',attacker='other';
+ const develop=at('develop-personal-edict',{expression:{id:'tithe',name:'Tithe of the Drawn Sword',channel:'kinetic',mode:'levy'},seconds:4}),invoke=at('invoke-personal-edict',{expression:'tithe',seconds:4});assert.equal(plan(s,develop).reason,'divine-capability');assert.equal(divineEdictPresence(s,a).control,3);
+ const learned=structuredClone(s);enforceDivineEdict(learned,attacker,victim,weapon,'kinetic',true);learned.goods.equipment.other={weapon:'sword'};const until=m(learned).edict.until;act(learned,develop);assert.equal(plan(learned,develop).reason,'divine-capability');act(learned,invoke);assert.equal(m(learned).edict.until,until);assert.equal(m(learned).edict.remaining,3);assert.equal(divineEdictPresence(learned,a).control,5);const mana=learned.actors.other.mana,levied=enforceDivineEdict(learned,attacker,victim,weapon,'kinetic',true);assert.equal(levied.application,'tithe');assert.equal(learned.actors.other.mana,mana-levied.manaLost);assert.equal(learned.goods.equipment.other.weapon,'sword');assert.equal(m(learned).personalEdicts[expression.id].applications.tithe.uses,1);validateGodhood(learned);
  assert.equal(enforceDivineEdict(s,attacker,victim,weapon,'kinetic',false),null);assert.equal(enforceDivineEdict(s,attacker,victim,weapon,'magical',true),null);
  const remote=structuredClone(s);remote.actors.other.location='realm';assert.equal(enforceDivineEdict(remote,attacker,victim,weapon,'kinetic',true),null);
  const expired=structuredClone(s);expired.time=m(expired).edict.until;assert.equal(enforceDivineEdict(expired,attacker,victim,weapon,'kinetic',true),null);

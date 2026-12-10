@@ -7,7 +7,7 @@ import {validMysticismIdentityLaw,validMysticismIdentity,enrollMysticismIdentity
 export {withMysticismIdentity,mysticismHeritage} from './mysticism-identity.mjs';
 import {transcendentNames,transcendentPurposes,transcendentKinds,transcendentModes,validTranscendentLaw,validTranscendentActor,validTranscendentTarget,validTranscendentUse,transcendentPetition,prepareTranscendent,applyTranscendent,transcendentView} from './mysticism-transcendent.mjs';
 export {withTranscendentMysticism} from './mysticism-transcendent.mjs';
-import {apexNames,apexPurposes,apexKinds,apexModes,validApexLaw,validApexActor,validateApexWorld,validApexTarget,validApexUse,apexPetition,prepareApex,applyApex,apexView} from './mysticism-apex.mjs';
+import {votivePresence,apexNames,apexPurposes,apexKinds,apexModes,validApexLaw,validApexActor,validateApexWorld,validApexTarget,validApexUse,apexPetition,prepareApex,applyApex,apexView} from './mysticism-apex.mjs';
 export {withApexMysticism} from './mysticism-apex.mjs';
 import {advancedNames,advancedPurposes,advancedKinds,advancedModes,validAdvancedLaw,validAdvancedActor,validAdvancedRequest,validateAdvancedWorld,validAdvancedTarget,validAdvancedUse,advancedPetition,prepareAdvanced,applyAdvanced,advancedView} from './mysticism-advanced.mjs';
 export {withAdvancedMysticism} from './mysticism-advanced.mjs';
@@ -121,6 +121,7 @@ export function prepareMysticism(s,q,t){
   plan.charge=charge;
  }
  if(plan.action.dc!==0)plan.modifier+=mysticIdentityModifier(s,a,l,m,plan.kind,plan.p);
+ if(t.mysticismUse&&t.mysticismUse.mode!=='sanctum'&&(!plan.source||plan.source===a)&&plan.kind!=='use-blessing'){const presence=votivePresence(s,a,plan.action.seconds);if(presence){plan.presence=presence;plan.modifier+=presence.control;}}
  return plan;
 }
 function prepareNativeMysticism(s,q,t){
@@ -165,9 +166,9 @@ export function applyMysticism(s,q,plan,success){
  const earn=(actor,n)=>{const v=mFor(s,actor);if(grade(v)===n-1)v.proofs.push(mysticismNames[n-1]);};
  if(infrastructureKinds.includes(kind))return {kind,success,chargeSpent:plan.charge,...applyInfrastructure(s,q,plan,success)};
  if(mysticIdentityKinds.includes(kind))return {kind,success,chargeSpent:plan.charge,consecration:grade(m),...applyMysticIdentity(s,a,m,plan,success)};
- if(transcendentKinds.includes(kind)||['use-concord','use-theophany'].includes(kind)){const result=applyTranscendent(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...result};}
- if(apexKinds.includes(kind)||['use-incarnation','use-sovereign','use-sanctum'].includes(kind)){const result=applyApex(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...result};}
- if(advancedKinds.includes(kind)||['use-domain','use-mandate'].includes(kind)){const result=applyAdvanced(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...result};}
+ if(transcendentKinds.includes(kind)||['use-concord','use-theophany'].includes(kind)){const result=applyTranscendent(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...(plan.presence?{manifestationPresence:plan.presence}:{}),...result};}
+ if(apexKinds.includes(kind)||['use-incarnation','use-sovereign','use-sanctum'].includes(kind)){const result=applyApex(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...(plan.presence?{manifestationPresence:plan.presence}:{}),...result};}
+ if(advancedKinds.includes(kind)||['use-domain','use-mandate'].includes(kind)){const result=applyAdvanced(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...(plan.presence?{manifestationPresence:plan.presence}:{}),...result};}
  if(middleKinds.includes(kind)||['use-manifestation','use-legate','use-sanctified'].includes(kind)){applyMiddle(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{})};}
  if(kind==='use-blessing'){s.mysticismBlessings[a].status='spent';return {kind,success,modifier:plan.modifier,...(plan.personalBenediction?{chargeSpent:plan.charge,charge:m.charge,...(success?{personalBenediction:structuredClone(plan.personalBenediction)}:{})}:{})};}
  if(!success){const backlash=plan.intensiveCultivation?protectedCultivationLoss(Math.min(m.charge,Math.ceil(cap(s,a,l,m)/20)),plan.cultivationProtection):0;if(backlash)m.charge-=backlash;return {kind,success,chargeSpent:plan.charge+backlash,...(backlash?{backlash:{charge:backlash},charge:m.charge}:{})};}
