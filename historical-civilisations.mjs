@@ -163,11 +163,11 @@ function validTraditionalEconomy(t){
  const j=t.profession,w=t.workshop;
  if(j!==undefined&&(!record(j)||Object.keys(j).some(k=>!['id','skill','cp','reputation'].includes(k))||!identifier(j.id)||!identifier(j.skill)||!int(j.cp,0,1000000)||!int(j.reputation,0,100)))return false;
  if(w!==undefined){
-  if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
-  for(const kind of ['sales','supplies']){
+  if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies','wholesale'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
+  for(const kind of ['sales','supplies','wholesale']){
    const a=w[kind]??[],seen=new Set();
    if(!Array.isArray(a)||a.length>6||!a.every(x=>{
-    if(!record(x)||Object.keys(x).some(k=>!(kind==='sales'?['item','price','quantity','uses']:['item','price','quantity','uses','vendor']).includes(k))||!label(x.item,80)||seen.has(x.item)||!int(x.price,1,1000000)||!int(x.quantity,1,1000)||!int(x.uses,1,1000000)||kind==='supplies'&&!label(x.vendor,80))return false;
+    if(!record(x)||Object.keys(x).some(k=>!(kind==='sales'?['item','price','quantity','uses']:['item','price','quantity','uses','vendor']).includes(k))||!label(x.item,80)||seen.has(x.item)||!int(x.price,1,1000000)||!int(x.quantity,1,1000)||!int(x.uses,1,1000000)||kind!=='sales'&&!label(x.vendor,80))return false;
     seen.add(x.item);return true;
    }))return false;
   }
@@ -579,6 +579,11 @@ export function eraTraditionBatches(s,seed,era,land,h){
     if(!Object.hasOwn(recipe.outputs,x.item)||recipe.creation)throw Error('historical retail requires ordinary recipe output');
     b.targets[org+'-retail-'+(i+1)]={location:loc,progress:0,goods:{kind:'buy',vendor:org,...x,seconds:60,cost:0,dc:0,requiresKnowledge:[info]}};
    }
+   for(const [i,x] of (w.wholesale??[]).entries()){
+    const market=s.world.entities[x.vendor];if(!market?.links.some(k=>k.kind==='entity'&&k.id===loc)||!s.goods.stocks[x.vendor]||!Object.hasOwn(s.economy.balances,x.vendor)||!Object.hasOwn(recipe.outputs,x.item)||recipe.creation)throw Error('invalid local historical wholesale outlet');
+    const id=org+'-wholesale-'+(i+1);b.targets[id]={location:loc,progress:0,goods:{kind:'sell',...x,seconds:60,cost:0,dc:0,institution:{id:org,wage:0},requiresKnowledge:[info]},affiliation:{id:org,roles}};
+    policy.opportunities[id]=info;(policy.sales??=[]).push(id);
+   }
    b.organisations[org].livelihood=policy;
   }
   if(t.civicService){
@@ -872,7 +877,7 @@ export function eraCommercialBatches(s,seed,prefixes,h,era){
   if(!src||!dest||src===dest||src.world!==dest.world)throw Error('invalid industrial trade geography');
   // A published quote may precede production, but it must refer to a real
   // industry outlet at the actual source market. No opening stock is created.
-  const outlet=Object.values(s.targets).find(t=>t.location===src.loc&&t.runic?.kind==='enterprise-sell'&&t.runic.other===src.market&&t.runic.item===x.item&&t.runic.price*x.quantity<x.buyPrice*t.runic.amount);
+  const outlet=Object.values(s.targets).find(t=>t.location===src.loc&&(t.runic?.kind==='enterprise-sell'&&t.runic.other===src.market&&t.runic.item===x.item&&t.runic.price*x.quantity<x.buyPrice*t.runic.amount||t.goods?.kind==='sell'&&t.goods.vendor===src.market&&t.goods.item===x.item&&t.goods.institution&&t.goods.price*x.quantity<x.buyPrice*t.goods.quantity&&s.organisations[t.goods.institution.id]?.livelihood?.sales?.some(k=>s.targets[k]===t)));
   if(!outlet)throw Error('industrial trade requires a real source outlet');
   const quote=(market,kind,price)=>({kind,vendor:market,item:x.item,quantity:x.quantity,price,cost:0,seconds:60,dc:0,uses:400});
   plans.push({key:'era-industry-'+x.id,food:x.item,candidates:[{...src,buy:quote(src.market,'buy',x.buyPrice)}],dest:{...dest,sell:quote(dest.market,'sell',x.sellPrice)},retail:quote(dest.market,'buy',x.retailPrice)});seen.add(x.id);

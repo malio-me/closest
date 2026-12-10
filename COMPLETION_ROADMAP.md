@@ -1,3 +1,7 @@
+## 10 December — downstream production and ordinary wholesale
+
+Extend existing historical workshop generation with optional ordinary wholesale outlets, feeding the already verified institutional livelihood sales policy; same local market account, actual wages, protected reserves and finite trade uses. Permit the same regional industrial charter to originate at an explicitly authorised ordinary wholesale outlet as well as a native enterprise sale. Extend the generated industrial journey through an importing guild that purchases the delivered meal, consumes it using its preserved ordinary recipe, pays its qualified worker and retains the protected finished ration rather than selling it prematurely. No new stock or economic owner; the regional output is a genuine downstream input. Exact regression pending.
+
 ## 10 December — native enterprise target registration repair
 
 Exact 023e72c run 48616922688 completed 345/346, with only generated commercial industry failing at Runic target registration. The native common target field whitelist did not yet admit the new explicit sales term, despite the dedicated enterprise validator already enforcing it. Admit sales solely through the enterprise branch; retain exact enterprise subtype validation and all native requirements. Existing regression exercises full registration and operation, now also regional distribution. No broad relaxation. Exact repaired head pending.
