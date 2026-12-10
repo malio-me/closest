@@ -17,9 +17,10 @@ const eligible=(s,org,a)=>{const r=role(s,org,a);return live(s,a)&&r&&(!r.creden
 const manager=(s,org,a)=>eligible(s,org,a)?.permissions.includes('treasury')===true;
 const worker=(s,d,a)=>eligible(s,d.organisation,a)?.id===d.role;
 const validProcurement=(s,p,d)=>only(p,['role','item','amount','price','maxStock'])&&own(s.organisations[d.organisation].roles,p.role)&&own(s.goods?.items,p.item)&&int(p.amount,1,10000)&&int(p.price,1,MAX)&&int(p.maxStock,p.amount,10000);
-const terms=(s,p)=>own(s.organisations,p.organisation)&&own(s.organisations[p.organisation].roles,p.role)&&own(s.economy?.balances,p.organisation)&&int(p.wage,0,MAX)&&(!own(p,'commissionFee')||int(p.commissionFee,1,MAX))&&(!own(p,'procurement')||validProcurement(s,p.procurement,p));
+const validSales=(s,p,site)=>!own(p,'sales')||Array.isArray(p.sales)&&p.sales.length>0&&p.sales.length<=8&&new Set(p.sales).size===p.sales.length&&p.sales.every(k=>{const x=s.targets?.[k];return typeof k==='string'&&x?.runic?.kind==='enterprise-sell'&&x.runic.subject===site&&!x.secret;});
+const terms=(s,p,site=p.subject)=>validSales(s,p,site)&&own(s.organisations,p.organisation)&&own(s.organisations[p.organisation].roles,p.role)&&own(s.economy?.balances,p.organisation)&&int(p.wage,0,MAX)&&(!own(p,'commissionFee')||int(p.commissionFee,1,MAX))&&(!own(p,'procurement')||validProcurement(s,p.procurement,p));
 const sameProcurement=(d,p)=>!own(d,'procurement')&&!own(p,'procurement')||own(d,'procurement')&&own(p,'procurement')&&['role','item','amount','price','maxStock'].every(k=>d.procurement[k]===p.procurement[k]);
-const sameTerms=(d,p)=>d?.organisation===p.organisation&&d.role===p.role&&d.wage===p.wage&&d.commissionFee===p.commissionFee&&sameProcurement(d,p);
+const sameTerms=(d,p)=>d?.organisation===p.organisation&&d.role===p.role&&d.wage===p.wage&&d.commissionFee===p.commissionFee&&sameProcurement(d,p)&&JSON.stringify(d.sales??null)===JSON.stringify(p.sales??null);
 const supplier=(s,d,a)=>!!d.procurement&&eligible(s,d.organisation,a)?.id===d.procurement.role;
 const active=z=>z?.v.enterprise?.accepted===true;
 const stock=(s,k)=>s.goods?.stocks[k];
@@ -31,11 +32,11 @@ const apps=(l,p)=>p.glyphs.filter(k=>l.glyphs[k].kind==='root').map(k=>l.glyphs[
 const vendor=(s,id,loc)=>own(s.world?.entities,id)&&!own(s.actors,id)&&!own(s.organisations,id)&&!own(s.runicSites,id)&&own(s.goods?.stocks,id)&&own(s.economy?.balances,id)&&s.world.entities[id].links.some(x=>x.kind==='entity'&&x.id===loc);
 export function withRunicEnterprise(l){if(l.maxOrder!==16||l.industry!==true||own(l,'enterprise'))throw Error('invalid Runic enterprise builder');return {...structuredClone(l),enterprise:true};}
 export const enterpriseKinds=['offer-enterprise','accept-enterprise','close-enterprise','enterprise-produce','enterprise-deposit','enterprise-withdraw','enterprise-buy','enterprise-sell','enterprise-freight','enterprise-charge','enterprise-maintain','enterprise-supply'];
-export function validEnterpriseArtifact(s,l,key,v){if(!own(v,'enterprise'))return true;const z=facility(s,key),d=v.enterprise;return !!z&&l.enterprise===true&&!!v.production&&only(d,['organisation','role','wage','accepted','commissionFee','procurement'])&&terms(s,d)&&typeof d.accepted==='boolean'&&own(s.goods?.stocks,key)&&!own(s.actors,key)&&!own(s.organisations,key)&&(d.accepted||!Object.keys(stock(s,key)).length);}
+export function validEnterpriseArtifact(s,l,key,v){if(!own(v,'enterprise'))return true;const z=facility(s,key),d=v.enterprise;return !!z&&l.enterprise===true&&!!v.production&&only(d,['organisation','role','wage','accepted','commissionFee','procurement','sales'])&&terms(s,d,key)&&typeof d.accepted==='boolean'&&own(s.goods?.stocks,key)&&!own(s.actors,key)&&!own(s.organisations,key)&&(d.accepted||!Object.keys(stock(s,key)).length);}
 export function validateEnterpriseTarget(s,l,t){const p=t.runic,k=p.kind,site=s.runicSites?.[p.subject],sp=site&&s.runicPatterns?.[site.pattern],base=['law','kind','seconds','dc','subject'];
  if(!l.enterprise||!site||site.portable||!sp?.core||sp.law!==p.law||site.location!==t.location)throw Error('invalid enterprise site');
  let ok=false;const fields=xs=>only(p,[...base,...xs]),quantity=()=>own(s.goods?.items,p.item)&&int(p.amount,1,10000);
- if(k==='offer-enterprise'||k==='accept-enterprise')ok=fields(['organisation','role','wage','commissionFee','procurement'])&&terms(s,p)&&own(s.goods?.stocks,p.subject)&&!own(s.actors,p.subject)&&!own(s.organisations,p.subject);
+ if(k==='offer-enterprise'||k==='accept-enterprise')ok=fields(['organisation','role','wage','commissionFee','procurement','sales'])&&terms(s,p)&&own(s.goods?.stocks,p.subject)&&!own(s.actors,p.subject)&&!own(s.organisations,p.subject);
  else if(k==='close-enterprise'||k==='enterprise-maintain')ok=fields([]);
  else if(k==='enterprise-charge')ok=fields(['amount'])&&int(p.amount,1,10000);
  else if(k==='enterprise-produce')ok=fields(['other','application','amount'])&&own(s.goods?.recipes,p.other)&&apps(l,sp).includes(p.application)&&int(p.amount,1,4)&&p.seconds>=2*p.amount;
@@ -77,7 +78,7 @@ export function applyEnterprise(s,q,plan,success){const a=q.actorId,p=plan.p,k=p
  if(k==='enterprise-produce'){v.charge-=plan.charge;v.integrity-=plan.wear;const items=applyRecipeBatch(s,a,plan.batch,success,p.subject);if(success)moveMoney(s,plan.org,a,plan.wage);return {...result,organisation:plan.org,recipe:p.other,units:p.amount,items,chargeDelta:-plan.charge,integrityDelta:-plan.wear,coinDelta:success?plan.wage:0};}
  if(k==='enterprise-maintain'){const m=stock(s,p.subject);if(--m[plan.material]===0)delete m[plan.material];if(success)v.integrity+=plan.restore;return {...result,consumed:[plan.material],integrityDelta:success?plan.restore:0};}
  if(!success)return result;
- if(k==='offer-enterprise')v.enterprise={organisation:p.organisation,role:p.role,wage:p.wage,accepted:false,...(own(p,'commissionFee')?{commissionFee:p.commissionFee}:{}),...(p.procurement?{procurement:structuredClone(p.procurement)}:{})};
+ if(k==='offer-enterprise')v.enterprise={organisation:p.organisation,role:p.role,wage:p.wage,accepted:false,...(own(p,'commissionFee')?{commissionFee:p.commissionFee}:{}),...(p.procurement?{procurement:structuredClone(p.procurement)}:{}),...(p.sales?{sales:[...p.sales]}:{})};
  else if(k==='accept-enterprise'){const d=v.enterprise;d.accepted=true;if(d.commissionFee){moveMoney(s,d.organisation,v.owner,d.commissionFee);return {...result,commissionFee:d.commissionFee,payer:d.organisation,payee:v.owner};}}
  else if(k==='close-enterprise')delete v.enterprise;
  else if(k==='enterprise-charge'){v.charge+=p.amount;return {...result,chargeDelta:p.amount};}
@@ -90,8 +91,22 @@ export function enterpriseView(s,a){const entries=Object.keys(s.runicArtifacts??
 // The existing action planner still decides feasibility and consumes costs.
 export function enterpriseRoutineRelevant(s,g,metrics){
  const p=s.targets[g.targetId]?.runic;if(!g.repeat||!p)return true;
- const z=facility(s,p.subject),d=z?.v.enterprise;if(!d?.accepted||!d.procurement)return true;
+ const z=facility(s,p.subject),d=z?.v.enterprise;if(!d?.accepted||!d.procurement&&!d.sales)return true;
  const r=s.goods.recipes[z.v.production.recipe],m=metrics(z.l,z.p),wear=productionWear(s,z.l,z.v,m);
+ if(d.sales){
+  // The agreed local outlets determine demand; existing planners resolve costs.
+  const lots=d.sales.map(k=>s.targets[k]?.runic).filter(x=>x&&own(r.outputs,x.item)&&money(s,x.other,d.organisation,x.price));
+  const needed=lots.some(x=>count(stock(s,p.subject),x.item)<x.amount),batch=z.v.production.maxBatch;
+  if(p.kind==='enterprise-produce')return needed;
+  if(p.kind==='enterprise-charge')return needed&&z.v.charge<m.mu*batch&&z.v.integrity>=wear*batch;
+  if(p.kind==='enterprise-maintain')return needed&&z.v.integrity<2*wear*batch;
+  if(p.kind==='enterprise-buy'){
+   if(!needed)return false;
+   const target=Math.max((r.inputs[p.item]??0)*batch,r.tools[p.item]??0)+(p.item===z.p.material&&z.v.integrity<2*wear*batch?1:0);
+   return count(stock(s,p.subject),p.item)<target;
+  }
+  if(p.kind==='enterprise-sell')return d.sales.includes(g.targetId);
+ }
  if(p.kind==='enterprise-charge')return z.v.charge<m.mu&&z.v.integrity>=wear;
  if(p.kind==='enterprise-maintain')return z.v.integrity<2*wear;
  if(p.kind==='enterprise-buy'){

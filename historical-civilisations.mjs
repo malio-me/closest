@@ -119,13 +119,18 @@ function validRemnants(v){
 }
 // A surviving installation is an actual inscription of a living tradition,
 // not a technology score or a passive regional bonus.
+function validIndustryCommerce(x){
+ if(!record(x)||Object.keys(x).some(k=>!['buys','sales'].includes(k)))return false;
+ const quotes=a=>Array.isArray(a)&&a.length<=8&&a.every(q=>record(q)&&Object.keys(q).every(k=>['vendor','item','amount','price'].includes(k))&&label(q.vendor,80)&&label(q.item,80)&&int(q.amount,1,10000)&&int(q.price,1,1000000));
+ return quotes(x.buys)&&quotes(x.sales)&&x.sales.length>0;
+}
 function validInstallations(t){
  if(t.installations===undefined)return true;
  if(t.system!=='runic'||!Array.isArray(t.installations)||t.installations.length>6)return false;
  const seen=new Set();
  return t.installations.every(x=>{
   if(!record(x)||Object.keys(x).some(k=>!['id','name','history','pattern','application','integrity','charge','repairStock','repairPrice','industry'].includes(k))||!identifier(x.id)||x.id.length>12||seen.has(x.id)||!label(x.name,100)||!label(x.history,1000)||!label(x.pattern,80)||!label(x.application,80)||x.integrity!==undefined&&!int(x.integrity,0,1000000)||x.charge!==undefined&&!int(x.charge,0,1000000)||x.repairStock!==undefined&&!int(x.repairStock,0,1000000)||x.repairPrice!==undefined&&(!int(x.repairPrice,1,1000000)||!x.repairStock))return false;
-  if(x.industry!==undefined){const d=x.industry;if(t.native?.order<13||!record(d)||Object.keys(d).some(k=>!['operator','manager','recipe','batch','wage'].includes(k))||!identifier(d.operator)||!identifier(d.manager)||d.operator===d.manager||!t.members?.some(m=>m.id===d.operator)||!t.members?.some(m=>m.id===d.manager)||!label(d.recipe,80)||!int(d.batch,1,4)||!int(d.wage,0,1000))return false;}
+  if(x.industry!==undefined){const d=x.industry;if(t.native?.order<13||!record(d)||Object.keys(d).some(k=>!['operator','manager','recipe','batch','wage','commerce'].includes(k))||!identifier(d.operator)||!identifier(d.manager)||d.operator===d.manager||!t.members?.some(m=>m.id===d.operator)||!t.members?.some(m=>m.id===d.manager)||!label(d.recipe,80)||!int(d.batch,1,4)||!int(d.wage,0,1000)||d.commerce!==undefined&&!validIndustryCommerce(d.commerce))return false;}
   seen.add(x.id);return true;
  });
 }
@@ -524,7 +529,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.organisations[org].roles.steward??={title:'Industrial steward',rank:1,permissions:['treasury']};
     b.organisations[org].members[manager].role='steward';
     if(!b.targets[org+'-work'].affiliation.roles.includes('steward'))b.targets[org+'-work'].affiliation.roles.push('steward');
-    const terms={organisation:org,role:'member',wage:d.wage},method={other:d.recipe,application:x.application,amount:d.batch};
+    const terms={organisation:org,role:'member',wage:d.wage,...(d.commerce?{sales:d.commerce.sales.map((_,i)=>site+'-sell-'+(i+1))}:{})},method={other:d.recipe,application:x.application,amount:d.batch};
     const action=(kind,extra={},seconds=8)=>({location:loc,progress:0,runic:{law,kind,subject:site,seconds,dc:1,...extra}});
     b.targets[site+'-authorize']=action('authorize-production',method);
     b.targets[site+'-offer']=action('offer-enterprise',terms);
@@ -535,6 +540,16 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.targets[site+'-charge']=action('enterprise-charge',{amount:1});
     for(const [i,item] of [...new Set([...Object.keys(recipe.inputs),...Object.keys(recipe.tools),pattern.material])].entries())b.targets[site+'-deposit-'+(i+1)]=action('enterprise-deposit',{item,amount:1});
     for(const [i,item] of Object.keys(recipe.outputs).entries())b.targets[site+'-withdraw-'+(i+1)]=action('enterprise-withdraw',{item,amount:1});
+    if(d.commerce){
+     // Disclosed market opportunities and independent motives, never accepted agreements or free stock.
+     const duty=(actor,target,priority,repeat)=>{const n=b.actors[actor];if(!n.knowledge.includes(f))n.knowledge.push(f);n.agency.goals.push({id:target,intent:'cultivate-runic',targetId:target,motive:'duty',priority,repeat,done:false,requiresKnowledge:f});};
+     for(const [kind,quotes] of [['buy',d.commerce.buys],['sell',d.commerce.sales]])for(const [i,q] of quotes.entries()){
+      const v=s.world.entities[q.vendor];if(!v?.links.some(k=>k.kind==='entity'&&k.id===loc)||!s.goods.stocks[q.vendor]||!Object.hasOwn(s.economy.balances,q.vendor)||s.actors[q.vendor]||s.organisations[q.vendor]||s.runicSites?.[q.vendor]||!s.goods.items[q.item]||(kind==='sell'?!Object.hasOwn(recipe.outputs,q.item):!Object.hasOwn(recipe.inputs,q.item)&&!Object.hasOwn(recipe.tools,q.item)&&q.item!==pattern.material))throw Error('invalid local historical industry market');
+      const target=site+'-'+kind+'-'+(i+1);b.targets[target]=action('enterprise-'+kind,{other:q.vendor,item:q.item,amount:q.amount,price:q.price});duty(manager,target,kind==='sell'?95:85,true);
+     }
+     duty(mentor,site+'-authorize',98,false);duty(mentor,site+'-offer',97,false);duty(manager,site+'-accept',98,false);
+     duty(operator,site+'-produce',90,true);duty(operator,site+'-charge',85,true);duty(mentor,site+'-maintain',94,true);
+    }
     b.facts[f]=fact(site,x.history+' A completed construct was previously operated by '+b.actors[operator].living.name+'. Its present production and institutional agreement must be authorised separately.');
    }
    if(x.repairStock){
