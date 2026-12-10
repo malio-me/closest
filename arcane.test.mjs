@@ -1167,6 +1167,14 @@ test('a personally invented proven Arcane formula can be developed into a paid n
   const choice=(relay)=>inspectCombatComposition(n,'a','player',{arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'committed',investment:1,manifestation:'release',relay}});assert.equal(choice(1).ready,false);const preview=choice(0);assert.ok(preview.ready,JSON.stringify(preview));
   const request={...q(n,preview.targetId,'attempt'),inputs:preview.inputs},used=host(n,request),receipt=used.history[request.requestId].result;assert.deepEqual(receipt.spellUse.relay,{index:0,origin:{x:24,y:0}});assert.equal(receipt.combat.contact.distance,26);assert.deepEqual(used.actors.a.combatCoordinates,n.actors.a.combatCoordinates);assert.deepEqual(used.arcane.a.advanced.personalReleases[subject].relayWitnesses,[0]);assert.equal(used.actors.a.mana,n.actors.a.mana+receipt.manaDelta);validate(used);
   const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;reject(stale,'lantern-east','arcane-capability','attempt');
+  let renewed=structuredClone(used);renewed.time=renewed.arcane.a.advanced.release.until;renewed=fill(renewed);
+  const generic=gm(renewed,{targets:{'raise-known-lanterns':t('raise-release',{subject})}});assert.equal(generic.result.status,'committed',JSON.stringify(generic.result));renewed=generic.state;
+  const noOrigin=structuredClone(renewed);delete noOrigin.actors.a.combatCoordinates;reject(noOrigin,'raise-known-lanterns');
+  renewed.actors.a.combatCoordinates={location:'yard',x:10,y:2};const reserve=renewed.actors.a.mana;
+  renewed=host(renewed,q(renewed,'raise-known-lanterns'));
+  assert.equal(renewed.actors.a.mana,reserve-renewed.arcaneLaws.ac.advanced.releaseCost-2*av(renewed).spells[subject].mu);
+  assert.equal(av(renewed).advanced.release.signature,subject);assert.deepEqual(av(renewed).advanced.release.anchors,[{x:34,y:2},{x:-2,y:2}]);
+  assert.deepEqual(renewed.arcane.a.advanced.personalReleases[subject].relayWitnesses,[0]);validate(renewed);
  }
  const cast=compose(s);assert.ok(cast.ready,JSON.stringify(cast));assert.equal(compose(s,{investment:2}).ready,false);assert.equal(compose(s,{spell:'spell-13'}).ready,false);
  const stale=structuredClone(s);stale.time=stale.arcane.a.advanced.release.until;assert.equal(compose(stale).ready,false);
@@ -1408,6 +1416,9 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  if(av(s).advanced.domain.active)s.time=s.arcane.a.advanced.domain.until;
  s=step(s,'personal-world-domain');reject(s,'personal-world-raise');
  s=step(s,'personal-world-domain-proof','attempt');
+ const compatibleDomain=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='develop-application'&&x.subject===member&&x.expression?.form==='domain'&&x.expression.parent===domain);
+ assert.ok(compatibleDomain,JSON.stringify(nativeProgressionOptions(s,'a','player')));assert.equal(compatibleDomain.source,'contextual');
+ const domainBranch=step(s,compatibleDomain.targetId);assert.deepEqual(av(domainBranch).advanced.personalDomains[domain].applications,[member]);assert.equal(av(domainBranch).advanced.domain.until,av(s).advanced.domain.until);validate(domainBranch);
  const raise=q(s,'personal-world-raise'),raised=resolve(s,raise,'player');assert.equal(raised.result.success,true,JSON.stringify(raised.result));assert.equal(raised.state.actors.a.mana,s.actors.a.mana-s.arcaneLaws.ac.apex.worldCost-av(s).spells[root].mu);assert.deepEqual(resolve(raised.state,raise,'player'),raised);s=raised.state;
  assert.equal(av(s).apex.world.signature,root);assert.equal(av(s).apex.personalWorlds[root].domain,domain);assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[]);
  reject(s,'personal-world-attach');reject(s,'personal-world-member','arcane-capability','attempt');reject(s,'personal-world-unrelated','arcane-capability','attempt');
