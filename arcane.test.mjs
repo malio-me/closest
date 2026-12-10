@@ -1369,6 +1369,30 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   const p=inspectSpellApplication(s,'a','player',target,spell);assert.ok(p.ready,JSON.stringify(p));const request={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.spellUse.personalDomain,one);assert.equal(out.state.actors.a.mana,s.actors.a.mana-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
  }
  assert.deepEqual(av(s).advanced.personalDomains[one].witnessed,[one,two]);assert.equal(s.arcane.a.circle,15);validate(s);
+ // A mature personally authored light-bearing Domain develops a real
+ // refracting boundary, not another generic resistance multiplier.
+ {
+  const {refractDomainContact}=await import('./arcane-advanced.mjs');
+  let screen=structuredClone(s);screen.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+  screen.actors.b={controller:'defender',location:'yard',mana:10,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Known rival'),combatCoordinates:{location:'yard',x:20,y:0}};
+  screen.actors.c={...structuredClone(screen.actors.b),controller:'friend',living:ordinaryHuman('Protected resident'),combatCoordinates:{location:'yard',x:-10,y:0}};
+  screen.world.entities.c={kind:'person',name:'Protected resident',summary:'Local resident',links:[{kind:'actor',id:'c'}],revision:screen.revision};
+  const expression={name:'Glass Orchard',appearance:'A translucent wall of suspended prismatic leaves',from:{x:5,y:-8},to:{x:5,y:8}};
+  const reg=gm(screen,{targets:{'glass-orchard':t('develop-domain-screen',{subject:one,seconds:6,expression})}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));screen=reg.state;
+  const remaining=screen.arcane.a.advanced.domain.until;
+  const old=screen.actors.a.mana;screen=step(screen,'glass-orchard');assert.equal(screen.actors.a.mana,old-screen.arcaneLaws.ac.advanced.integrationCost-av(screen).spells[one].mu);assert.equal(screen.arcane.a.advanced.domain.until,remaining);reject(screen,'glass-orchard');
+  const impact={onSuccess:{damage:100,damageKind:'magical'}},mana=screen.actors.a.mana;
+  const result=refractDomainContact(screen,'b','c',null,impact);assert.equal(result.physical.onSuccess.damage,60);assert.equal(result.screens[0].absorbed,40);assert.equal(screen.actors.a.mana,mana-80);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,1);
+  const mastered=refractDomainContact(screen,'b','c',null,impact);assert.equal(mastered.physical.onSuccess.damage,40);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,2);
+  const around=structuredClone(screen);around.actors.b.combatCoordinates.y=50;assert.deepEqual(refractDomainContact(around,'b','c',null,impact),{physical:impact});
+  assert.deepEqual(refractDomainContact(screen,'a','c',null,impact),{physical:impact});
+  const dry=structuredClone(screen);dry.actors.a.mana=10;assert.equal(refractDomainContact(dry,'b','c',null,impact).physical.onSuccess.damage,95);assert.equal(dry.actors.a.mana,0);
+  const mundane={onSuccess:{damage:100,damageKind:'kinetic'}};assert.deepEqual(refractDomainContact(screen,'b','c',null,mundane),{physical:mundane});
+  const dead=structuredClone(screen);dead.actors.a.living.health.hp=0;assert.deepEqual(refractDomainContact(dead,'b','c',null,impact),{physical:impact});
+  const stale=structuredClone(screen);stale.time=remaining+1;assert.deepEqual(refractDomainContact(stale,'b','c',null,impact),{physical:impact});validate(screen);
+  screen.time=remaining;screen=step(fill(screen),'lattice-domain');assert.equal(screen.arcane.a.advanced.domain.screenOrigin,undefined);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,2);
+  screen=step(screen,'glass-orchard');assert.equal(refractDomainContact(screen,'b','c',null,impact).physical.onSuccess.damage,40);validate(screen);
+ }
  const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.domain.until;assert.equal(av(expired).advanced.domain.active,false);assert.deepEqual(av(expired).advanced.personalDomains[one].witnessed,[one,two]);validate(expired);
  s=expired;
  const releaseTask=(spell,application)=>({...task(spell,application),arcaneUse:{spell,application,manifestation:'release'}});
