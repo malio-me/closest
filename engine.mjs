@@ -477,6 +477,10 @@ function contextualTraining(s,actorId){
    // A personal proven formula should not require a separately scripted
    // academy target to be refined, integrated and expressed. The existing
    // Arcane law still checks complexity, anatomy, time, costs and location.
+   for(const [parent,x] of Object.entries(arc.middle?.personalProjections??{}))if(x.division){
+    const expression={outlet:1},target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'restore-projection-outlet',subject:parent,expression,seconds:6,dc:8}};
+    if(!prepareArcane(s,{actorId},target).reason)established('arcane','restore-projection-outlet',{subject:parent,expression},6);
+   }
    for(const [parent,x] of Object.entries(arc.middle?.personalProjections??{}))if(x.uses>0){
     for(const subject of Object.keys(arc.spells)){
      if(subject===parent||!arc.spells[subject].proven||Object.hasOwn(x.applications??{},subject))continue;
@@ -1100,7 +1104,7 @@ export function inspectOriginalFormula(s,actorId,principal,formula){
 // A manifestation design is a proposed native action, not a registered
 // power grant. The player/GM chooses only the identity and geometry;
 // the existing native validators and transaction derive all mechanics.
-const arcaneExpressionSeconds={'sustain-spell':8,'guide-projection':3,'divide-projection':8,'develop-projection':6,'sever-projection':3,'raise-release':3,'raise-domain':3,'raise-world':3,'develop-application':3,'develop-domain-screen':6,'sever-domain-screen':6,'sever-release-outlet':6,'restore-release-outlet':6,'inscribe-world-layer':6,'overwrite-world-layer':6,'resist-world-layer':6,'forge-personal-law':8,'fracture-terrain':12,'reconstruct-terrain':12,'annihilate-world':12,'mature-manifestation':8};
+const arcaneExpressionSeconds={'sustain-spell':8,'guide-projection':3,'divide-projection':8,'develop-projection':6,'sever-projection':3,'restore-projection-outlet':6,'raise-release':3,'raise-domain':3,'raise-world':3,'develop-application':3,'develop-domain-screen':6,'sever-domain-screen':6,'sever-release-outlet':6,'restore-release-outlet':6,'inscribe-world-layer':6,'overwrite-world-layer':6,'resist-world-layer':6,'forge-personal-law':8,'fracture-terrain':12,'reconstruct-terrain':12,'annihilate-world':12,'mature-manifestation':8};
 function validArcaneExpression(x){
  return record(x)&&Object.keys(x).length===3&&Object.keys(x).every(k=>['kind','subject','expression'].includes(k))&&Object.hasOwn(arcaneExpressionSeconds,x.kind)&&validId(x.subject)&&record(x.expression)&&JSON.stringify(x.expression).length<=1500;
 }
