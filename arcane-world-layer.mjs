@@ -8,7 +8,7 @@ export function arcaneLayer(s,a,form,spell,seconds=0){
  return candidates.find(v=>v?.spell===spell&&v.until>s.time&&v.until-s.time>=seconds&&(v.location===actor.location||form==='release'&&m.advanced?.personalReleases?.[v.signature]?.mobile===true))??null;
 }
 export function arcaneLayerSuppressed(s,a,form,v){
- if(s.embodiedAscension!==true||!v)return false;
+ if(s.embodiedAscension!==true||!v||v.until<=s.time)return false;
  const target=s.actors[a];
  return Object.entries(s.arcane??{}).some(([owner,m])=>{
   const w=m.apex?.world,x=w?.overwritten,actor=s.actors[owner];

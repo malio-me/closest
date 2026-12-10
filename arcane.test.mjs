@@ -1482,6 +1482,26 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
   const dismissed=nativeProgressionOptions(n,'a','player').find(x=>x.kind==='dismiss-world'&&x.subject===root);assert.ok(dismissed);n=step(n,dismissed.targetId);
   assert.ok(!prepareArcaneUse(n,{actorId:'b'},spellTask).reason);assert.deepEqual(n.arcane.b.middle.sustained,original);assert.equal(n.arcane.a.apex.personalWorlds[root].layerLaw.uses,1);validate(n);
   n.time=original.until;assert.equal(prepareArcaneUse(n,{actorId:'b'},spellTask).reason,'arcane-capability');
+  // The same conceptual mechanism must suppress actual combat authority,
+  // not simply remove the ability to cast. Use an independently earned
+  // advanced fixture and the real domain contest reader.
+  const {localAuthorities}=await import('./combat-domains.mjs');
+  const {prepareAdvanced}=await import('./arcane-advanced.mjs');
+  const battle=structuredClone(s);battle.actors.b={...structuredClone(peerBody),controller:'defender'};battle.arcane.b=structuredClone(peerArcane);
+  const bm=battle.arcane.b,law=battle.arcaneLaws.ac;
+  bm.advanced.domain={spell:'spell-15',location:'yard',until:battle.time+30};
+  const base=bm.advanced.domain.until;
+  assert.ok(localAuthorities(battle,'b','yard',2,'magical').some(x=>x.form==='arcane-domain'));
+  battle.arcane.a.apex.personalWorlds[root].layerLaw={name:'Sealed Domain',appearance:'Script across the horizon',essence:'flame',form:'domain',uses:1};
+  battle.arcane.a.apex.world.overwritten={owner:'b',spell:'spell-15',form:'domain',until:base};
+  assert.ok(arcaneLayerSuppressed(battle,'b','domain',bm.advanced.domain));
+  assert.ok(!localAuthorities(battle,'b','yard',2,'magical').some(x=>x.form==='arcane-domain'));
+  assert.equal(prepareAdvanced(battle,'b',law,bm,t('raise-domain',{subject:'spell-15'}).arcane,(_l,p)=>({complexity:p.components.reduce((n,k)=>n+law.principles[k].complexity,0),mu:1})).reason,'arcane-capability');
+  battle.arcane.a.apex.world.until=battle.time;
+  assert.ok(localAuthorities(battle,'b','yard',2,'magical').some(x=>x.form==='arcane-domain'));
+  assert.equal(bm.advanced.domain.until,base);
+  battle.time=base;assert.equal(arcaneLayerSuppressed(battle,'b','domain',bm.advanced.domain),false);
+
  }
  const worldOnly=structuredClone(s);worldOnly.time=Math.max(s.time,s.arcane.a.advanced.domain.until);assert.ok(worldOnly.time<expiry);
  const expired=structuredClone(worldOnly);expired.time=expiry;const ordinary={...task(member,'illuminate','world'),arcaneUse:{spell:member,application:'illuminate'}};
@@ -1565,6 +1585,15 @@ test('an individually authored early Arcane projection guides a real remote cast
  severed.world.entities.caster=structuredClone(counter.world.entities.caster);severed.world.facts['fact-caster']=structuredClone(counter.world.facts['fact-caster']);severed.actors.b.knowledge.push('fact-caster');
  const echoTarget=t('sever-projection',{subject:id,expression:{owner:'a',point:{x:-7,y:0}},seconds:3}),echoPlan=prepareArcane(severed,requestCounter,echoTarget);assert.ok(!echoPlan.reason,JSON.stringify(echoPlan));severed.actors.b.mana-=echoPlan.action.cost;severed.time+=echoPlan.action.seconds;applyArcane(severed,requestCounter,echoPlan,true);assert.equal(severed.arcane.a.middle.sustained.echo,null);assert.equal(severed.arcane.a.middle.sustained.until,originalUntil);assert.equal(severed.arcane.a.middle.personalProjections[id].division.name,dividedDesign.name);validate(severed);
  severed.time=originalUntil;const rebuilt=step(fill(severed),'puppet');assert.deepEqual(rebuilt.arcane.a.middle.sustained.echo,{x:-14,y:0});assert.equal(rebuilt.arcane.a.middle.personalProjections[id].applications['spell-1'],1);validate(rebuilt);
+ // The same outlet can perform a known non-combat task at a real
+ // authored point. The effect is the existing contextual success fact.
+ {
+  let work=structuredClone(hit.state);
+  const task=(x,fact)=>({location:'yard',progress:0,context:{actorId:'a',description:'Heat a distant sealed mechanism',dc:1,cost:0,seconds:work.arcaneSpells[id].seconds,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[fact]},arcaneUse:{spell:id,application:'heat',projection:true,point:{x,y:0}}});
+  const reg=gm(work,{facts:{'fact-projected-opened':{entityId:'mechanism',text:'The remote seal opens',kind:'fact',discovery:'resolved'},'fact-projected-far':{entityId:'mechanism',text:'A farther seal opens',kind:'fact',discovery:'resolved'}},targets:{'projected-work':task(40,'fact-projected-opened'),'projected-too-far':task(50,'fact-projected-far')}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));work=reg.state;
+  reject(work,'projected-too-far','arcane-capability','attempt');
+  const before=work.actors.a.mana,req=q(work,'projected-work','attempt'),result=resolve(work,req,'player');assert.ok(result.result.success,JSON.stringify(result.result));assert.equal(result.result.spellUse.personalProjection,id);assert.ok(result.state.actors.a.knowledge.includes('fact-projected-opened'));assert.equal(result.state.actors.a.mana,before+result.result.spellUse.manaDelta);assert.deepEqual(result.state.actors.a.combatCoordinates,work.actors.a.combatCoordinates);assert.equal(result.state.arcane.a.middle.personalProjections[id].uses,2);assert.deepEqual(resolve(result.state,req,'player'),result);validate(result.state);
+ }
  const broken=structuredClone(hit.state);broken.actors.a.combatCoordinates.x=-10;assert.equal(cast(broken).ready,false);
  const expired=structuredClone(hit.state);expired.time=expiry;assert.equal(cast(expired).ready,false);assert.equal(av(expired).intermediate.projections[0].active,false);assert.equal(expired.arcane.a.middle.personalProjections[id].uses,1);
 });

@@ -1,3 +1,4 @@
+import {arcaneLayerSuppressed} from './arcane-world-layer.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {covenantFieldPressure} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
@@ -18,7 +19,7 @@ export function localAuthorities(s,a,loc,seconds,kind){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law],w=m?.apex?.world,d=m?.advanced?.domain;
   if(l?.refinementLaw&&m.stability>0){
    if(m.circle>=15&&timed(s,w,seconds)&&w.location===loc)add('arcane','arcane-world',scale(l.apex?.worldBonus,m.stability,l.stability)/2);
-   else if(m.circle>=14&&timed(s,d,seconds)&&d.location===loc){const signature=m.advanced?.personalDomains?.[d.signature],witnessed=signature?.witnessed??[];const personal=s.embodiedAscension===true&&witnessed.includes(d.signature)?Math.min(6,2+witnessed.length)*m.stability/l.stability:0;add('arcane','arcane-domain',scale(l.advanced?.domainBonus,m.stability,l.stability)/2,personal);}
+   else if(m.circle>=14&&timed(s,d,seconds)&&d.location===loc&&!arcaneLayerSuppressed(s,a,'domain',d)){const signature=m.advanced?.personalDomains?.[d.signature],witnessed=signature?.witnessed??[];const personal=s.embodiedAscension===true&&witnessed.includes(d.signature)?Math.min(6,2+witnessed.length)*m.stability/l.stability:0;add('arcane','arcane-domain',scale(l.advanced?.domainBonus,m.stability,l.stability)/2,personal);}
   }
  }
  if(kind==='spiritual'){
