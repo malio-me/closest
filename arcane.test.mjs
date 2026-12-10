@@ -134,7 +134,7 @@ test('evolved Astral Heart renews an exact funded sustained circuit without recr
  const reg=gm(s,{targets:{'renew-sustained':t('renew-manifestation',{subject:'sustained',source:'spell-8'})}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
  const original=structuredClone(s.arcane.a.middle.sustained);s.time=original.until-10;
  const before=s.actors.a.mana,request=q(s,'renew-sustained'),out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));
- const v=out.state.arcane.a.middle.sustained;assert.equal(v.until,original.until+30);assert.deepEqual({...v,until:original.until},original);assert.equal(out.state.actors.a.mana,before-8);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ const v=out.state.arcane.a.middle.sustained;assert.equal(v.until,Math.min(out.state.time+s.arcaneLaws.ac.middle.sustainDuration,original.until+30));assert.ok(v.until>original.until);assert.deepEqual({...v,until:original.until},original);assert.equal(out.state.actors.a.mana,before-8);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  const expired=structuredClone(s);expired.time=original.until;reject(expired,'renew-sustained');
 });
 test('Heavenly Circuit Concordance transmits compatible refinement between proven spells, not mastery',()=>{const k='heavens-perfect-circuit';let s=evolveBoth(evolutionReady(k,8));s=step(s,'refine-7');const r=gm(s,{targets:{transfer:t('transmit-circuit',{source:'spell-7',subject:'spell-1'}),unproven:t('transmit-circuit',{source:'spell-7',subject:'spell-9'})}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;reject(s,'unproven');const v=av(s).mana;s=step(s,'transfer');assert.equal(av(s).mana,v-6);assert.ok(av(s).intermediate.refined.includes('spell-1'));assert.equal(act(s,'cast','attempt').result.manaDelta,-1);reject(s,'transfer');assert.equal(av(s).circle.number,8);});
@@ -1357,7 +1357,7 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
 
 
 test('an original Lattice Domain is actually raised, funded and witnessed through both personal formulas in the shared resolver',async()=>{
- const {inspectOriginalFormula,inspectSpellApplication}=await import('./engine.mjs');
+ const {inspectOriginalFormula,inspectSpellApplication,inspectArcaneManifestation}=await import('./engine.mjs');
  let s=advancedReady(15,currentApexSetup());s=step(advancedProof(s,15),'circle-15');s=step(fill(s),'study-vigor');s=fill(s);
  const screenPeerBody=structuredClone(s.actors.a),screenPeerArcane=structuredClone(s.arcane.a);
  const base=s.arcaneSpells['spell-15'].components;
@@ -1370,11 +1370,23 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
  const task=(spell,application)=>({...structuredClone(s.targets['cast-15']),progress:0,context:{...structuredClone(s.targets['cast-15'].context),uses:1},arcaneUse:{spell,application,manifestation:'domain'}});
  const reg=gm(s,{targets:{'refine-lattice-one':t('refine-spell',{subject:one}),'integrate-lattice-one':t('integrate-circuit',{subject:one}),'refine-lattice-two':t('refine-spell',{subject:two}),'integrate-lattice-two':t('integrate-circuit',{subject:two}),'lattice-domain':t('raise-domain',{subject:one,expression:{mode:'lattice',secondary:two}}),'lattice-heat':task(one,'heat'),'lattice-light':task(two,'illuminate'),'lattice-foreign':task('spell-15','heat')}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'lattice-domain');
+ const design={kind:'raise-domain',subject:one,expression:{mode:'lattice',secondary:two}};
+ assert.equal(inspectArcaneManifestation(s,'a','player',design).ready,false);
  for(const k of ['refine-lattice-one','integrate-lattice-one','refine-lattice-two','integrate-lattice-two'])s=step(fill(s),k);
  if(av(s).advanced.domain.active)s.time=s.arcane.a.advanced.domain.until;s=fill(s);
- const before=s.actors.a.mana,activation=q(s,'lattice-domain'),raised=resolve(s,activation,'player');assert.equal(raised.result.success,true,JSON.stringify(raised.result));
+ const before=s.actors.a.mana,initial=JSON.stringify(s),preview=inspectArcaneManifestation(s,'a','player',design);
+ assert.ok(preview.ready,JSON.stringify(preview));assert.equal(JSON.stringify(s),initial);assert.equal(s.targets[preview.targetId],undefined);
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...design,manaCost:0}).ready,false);
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...design,expression:{mode:'lattice',secondary:one}}).ready,false);
+ const snapshot={text:JSON.stringify(s),revision:'fixture'};
+ const {inspectManifestation}=await import('./gameplay.mjs');assert.deepEqual(inspectManifestation(snapshot,s.campaignId,'player','a',design),preview);
+ const activation={...q(s,preview.targetId,preview.intent),inputs:preview.inputs};
+ const tampered={...activation,inputs:{arcaneExpression:{...design,expression:{mode:'lattice',secondary:'spell-15'}}}};
+ assert.equal(resolve(s,tampered,'player').result.status,'rejected');
+ const raised=resolve(s,activation,'player');assert.equal(raised.result.success,true,JSON.stringify(raised.result));
  assert.equal(raised.state.actors.a.mana,before-s.arcaneLaws.ac.advanced.domainCost-av(s).spells[one].mu-av(s).spells[two].mu);
  assert.deepEqual(resolve(raised.state,activation,'player'),raised);s=raised.state;assert.deepEqual(av(s).advanced.personalDomains[one].witnessed,[]);reject(s,'lattice-domain');
+ assert.equal(resolve(s,q(s,preview.targetId),'player').result.reason,'manifestation-design-capability');
  assert.equal(inspectSpellApplication(s,'a','player','lattice-foreign','spell-15').ready,false);
  for(const [target,spell] of [['lattice-heat',one],['lattice-light',two]]){
   const p=inspectSpellApplication(s,'a','player',target,spell);assert.ok(p.ready,JSON.stringify(p));const request={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,request,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.spellUse.personalDomain,one);assert.equal(out.state.actors.a.mana,s.actors.a.mana-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
@@ -1391,7 +1403,10 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   const expression={name:'Glass Orchard',appearance:'A translucent wall of suspended prismatic leaves',from:{x:5,y:-8},to:{x:5,y:8}};
   const reg=gm(screen,{targets:{'glass-orchard':t('develop-domain-screen',{subject:one,seconds:6,expression})}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));screen=reg.state;
   const remaining=screen.arcane.a.advanced.domain.until;
-  const old=screen.actors.a.mana;screen=step(screen,'glass-orchard');assert.equal(screen.actors.a.mana,old-screen.arcaneLaws.ac.advanced.integrationCost-av(screen).spells[one].mu);assert.equal(screen.arcane.a.advanced.domain.until,remaining);reject(screen,'glass-orchard');
+  const old=screen.actors.a.mana,screenDesign={kind:'develop-domain-screen',subject:one,expression};
+  const beforeDesign=JSON.stringify(screen),p=inspectArcaneManifestation(screen,'a','player',screenDesign);assert.ok(p.ready,JSON.stringify(p));assert.equal(JSON.stringify(screen),beforeDesign);
+  const screenRequest={...q(screen,p.targetId,p.intent),inputs:p.inputs},deployed=resolve(screen,screenRequest,'player');assert.ok(deployed.result.success,JSON.stringify(deployed.result));assert.deepEqual(resolve(deployed.state,screenRequest,'player'),deployed);screen=deployed.state;
+  assert.equal(screen.actors.a.mana,old-screen.arcaneLaws.ac.advanced.integrationCost-av(screen).spells[one].mu);assert.equal(screen.arcane.a.advanced.domain.until,remaining);reject(screen,'glass-orchard');
   const impact={onSuccess:{damage:100,damageKind:'magical'}},mana=screen.actors.a.mana;
   const result=refractDomainContact(screen,'b','c',null,impact);assert.equal(result.physical.onSuccess.damage,60);assert.equal(result.screens[0].absorbed,40);assert.equal(screen.actors.a.mana,mana-80);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,1);
   const mastered=refractDomainContact(screen,'b','c',null,impact);assert.equal(mastered.physical.onSuccess.damage,40);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,2);
