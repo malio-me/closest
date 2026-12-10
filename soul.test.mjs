@@ -1135,3 +1135,25 @@ test('an earned personal Soul expression evolves into a pure astral method witho
  const moved=structuredClone(s);moved.actors.a.location='yard';assert.equal(inspectSoulMethodApplication(moved,'a','player','remote-detail',branch.methodId).ready,false);
  apply(preview);assert.ok(s.actors.a.knowledge.includes('fact-remote-detail'));assert.equal(s.actors.a.location,'astral');assert.equal(rank(s),17);assert.equal(view(s,'a','player').personalSoulExpressions.find(x=>x.id===branch.methodId).stage,'Evolved');
 });
+
+
+test('an individually shaped Soul chorus links actual contacts and shares finite spiritual pressure without duplicate bodily harm',async()=>{
+ const {soulAfter,prepareSoulAccess}=await import('./soul.mjs');const {soulContactPressure}=await import('./soul-refinement.mjs');
+ let s=domain(2);s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;s=fill(s);
+ for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']])if(!sv(s).manifestations[form].active)s=step(s,kind);
+ s=fill(s);for(const id of ['b','c','d']){s.actors[id]={...structuredClone(s.actors.a),controller:id};s.souls[id]=structuredClone(s.souls.a);}
+ const expression={id:'hollow-bells',owner:'a',name:'Chorus of Hollow Bells',appearance:'Three bronze funeral bells trailing pale cords'};
+ const strike=id=>({location:'yard',progress:0,context:{actorId:'a',description:'Ring a spiritual bell',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:12,su:3,form:'domain',chorus:expression.id},combat:{kind:'strike',opponent:id,damage:1,damageKind:'spiritual',scaling:'native',repeatable:true}});
+ const registered=gm(s,{targets:{chorus:t('manifest-soul-chorus',{expression,su:18,seconds:3}),ringB:strike('b'),ringC:strike('c')}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ assert.equal(prepareSoulAccess(s,{actorId:'a'},s.targets.ringB).reason,'soul-presence-inactive');const req=q(s,'chorus'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.equal(out.state.souls.a.su,s.souls.a.su-18);assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;assert.deepEqual(s.souls.a.manifestations.chorus.links,[]);assert.ok(!prepareSoulAccess(s,{actorId:'a'},s.targets.ringB).reason);reject(s,'chorus');
+ // Use the same shared incoming soul owner with actual recorded bodily loss;
+ // the separate finite pressure is never another physical hit.
+ const scene={combatImpact:true,location:'yard',chorusContact:{owner:'a',id:expression.id}},physical={onSuccess:{damage:8,damageKind:'spiritual'}},contact=(n,id)=>{n.actors[id].living.health.hp-=8;return soulAfter(n,id,scene,physical,true,{hpDelta:-8});};
+ for(const id of ['b','c','d']){s.souls[id].su=0;s.souls[id].coherence=Math.min(s.souls[id].coherence,20);}
+ const first=contact(s,'b');assert.equal(first.chorus.linked,true);assert.deepEqual(first.chorus.echoes,[]);const second=contact(s,'c');assert.equal(second.chorus.linked,true);assert.deepEqual(second.chorus.echoes,[]);
+ const baseline=structuredClone(s),healthC=s.actors.c.living.health.hp,healthD=s.actors.d.living.health.hp,third=contact(s,'b'),p=third.chorus;
+ assert.equal(p.echoes.length,1);assert.equal(p.echoes[0].actorId,'c');assert.equal(p.primary+p.echoes[0].pressure,p.pressure);assert.equal(p.pressure,soulContactPressure(baseline,baseline.soulLaws.sc,baseline.souls.b,8));
+ assert.equal(s.actors.c.living.health.hp,healthC);assert.equal(s.actors.d.living.health.hp,healthD);assert.deepEqual(s.souls.d,baseline.souls.d);assert.ok(s.souls.c.coherence<baseline.souls.c.coherence||s.souls.c.integrity<baseline.souls.c.integrity);assert.equal(s.souls.a.manifestations.personalChoruses[expression.id].transmissions,1);validate(s);
+ const distant=structuredClone(s);distant.actors.c.location='elsewhere';assert.deepEqual(contact(distant,'b').chorus.echoes,[]);
+ const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.chorus.until;assert.equal(prepareSoulAccess(expired,{actorId:'a'},expired.targets.ringB).reason,'soul-presence-inactive');assert.equal(contact(expired,'b').chorus,undefined);
+});
