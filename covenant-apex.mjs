@@ -27,9 +27,9 @@ const inScope=(s,outer,inner)=>scopeLeaves(s,inner).length>0&&scopeLeaves(s,inne
 // travel owner still checks disclosure, health, terrain and destination.
 const textLabel=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.length<=max;
 const passageRoutes=x=>[x.route,...(x.applications??[]).map(v=>v.route)];
-function passageDesign(s,x,scope){const validRoute=key=>{const t=s.targets[key];return typeof key==='string'&&!!t?.travel?.requiresCompletion&&!t.secret&&!t.opportunity&&validRouteCompletion(s,t)&&scopeContains(s,scope,t.location)&&scopeContains(s,scope,t.travel.to);};return only(x,['name','appearance','route','applications'])&&textLabel(x.name,80)&&textLabel(x.appearance,240)&&validRoute(x.route)&&(!own(x,'applications')||Array.isArray(x.applications)&&x.applications.length>0&&x.applications.length<=6&&x.applications.every(v=>only(v,['name','route'])&&textLabel(v.name,80)&&validRoute(v.route))&&new Set(passageRoutes(x)).size===passageRoutes(x).length);}
+function passageDesign(s,x,scope){const validRoute=key=>{const t=s.targets[key];return typeof key==='string'&&!!t?.travel?.requiresCompletion&&!t.secret&&!t.opportunity&&validRouteCompletion(s,t)&&scopeContains(s,scope,t.location)&&scopeContains(s,scope,t.travel.to);};return only(x,['name','appearance','route','applications','ward'])&&textLabel(x.name,80)&&textLabel(x.appearance,240)&&validRoute(x.route)&&(!own(x,'ward')||['kinetic','magical'].includes(x.ward))&&(!own(x,'applications')||Array.isArray(x.applications)&&x.applications.length>0&&x.applications.length<=6&&x.applications.every(v=>only(v,['name','route'])&&textLabel(v.name,80)&&validRoute(v.route))&&new Set(passageRoutes(x)).size===passageRoutes(x).length);}
 const samePassage=(x,y)=>x?.name===y?.name&&x?.appearance===y?.appearance&&x?.route===y?.route;
-function validPassage(s,f){const p=f.passage;return f.mode==='resonant'&&s.embodiedAscension===true&&!!s.covenantLaws[network(s,f.network)?.law]?.refinementLaw&&only(p,['name','appearance','route','applications','until','remaining','crossings'])&&passageDesign(s,{name:p.name,appearance:p.appearance,route:p.route,...(p.applications?{applications:p.applications}:{})},f.scope)&&int(p.until,1,MAX)&&p.until-s.time<=180&&int(p.remaining,0,2)&&int(p.crossings,0,MAX);}
+function validPassage(s,f){const p=f.passage;return f.mode==='resonant'&&s.embodiedAscension===true&&!!s.covenantLaws[network(s,f.network)?.law]?.refinementLaw&&only(p,['name','appearance','route','applications','ward','until','remaining','crossings'])&&passageDesign(s,{name:p.name,appearance:p.appearance,route:p.route,...(p.ward?{ward:p.ward}:{}),...(p.applications?{applications:p.applications}:{})},f.scope)&&int(p.until,1,MAX)&&p.until-s.time<=180&&int(p.remaining,0,2)&&int(p.crossings,0,MAX);}
 export function prepareCovenantPassage(s,a,targetId,t){
  const f=covenantField(s,t.location),p=f?.passage,n=f&&network(s,f.network),actor=s.actors[a];
  if(!p||!passageRoutes(p).includes(targetId)||!p.remaining||p.crossings===MAX||p.until<=s.time||!live(s,a)||actor.location!==t.location||!validPassage(s,f)||s.targets[targetId]!==t||s.targets[t.travel.requiresCompletion].progress>0||!operational(s,n,s.time+t.travel.seconds)||p.until-s.time<t.travel.seconds||covenantField(s,t.travel.to)?.network!==f.network)return null;
@@ -37,7 +37,7 @@ export function prepareCovenantPassage(s,a,targetId,t){
  return {...travel,covenantPassage:{region:regionAt(s,t.location),network:f.network,route:targetId,name:p.applications?.find(x=>x.route===targetId)?.name??p.name}};
 }
 export function consumeCovenantPassage(s,receipt){const p=s.covenantFields[receipt.region].passage;p.remaining--;p.crossings++;return {...receipt,remaining:p.remaining,crossings:p.crossings};}
-export function covenantManifestationPresence(s,a,seconds=0){const m=s.covenant?.[a],f=covenantField(s,s.actors[a]?.location),p=f?.passage;if(!m||f?.owner!==a||!p?.remaining||p.until<=s.time||p.until-s.time<seconds||!validPassage(s,f)||m.integration!==f.network||!operational(s,network(s,f.network),s.time+seconds)||!m.cru)return null;const mature=p.crossings>0;return {foundation:p.name,control:mature?4:2,strainRelief:mature?2:1,outputPercent:mature?12:6,until:p.until};}
+export function covenantManifestationPresence(s,a,seconds=0){const m=s.covenant?.[a],f=covenantField(s,s.actors[a]?.location),p=f?.passage;if(!m||f?.owner!==a||!p?.remaining||p.until<=s.time||p.until-s.time<seconds||!validPassage(s,f)||m.integration!==f.network||!operational(s,network(s,f.network),s.time+seconds)||!m.cru)return null;const mature=p.crossings>0;return {foundation:p.name,control:mature?4:2,strainRelief:mature?2:1,outputPercent:mature?12:6,...(p.ward?{ward:p.ward}:{}),until:p.until};}
 export function covenantField(s,loc){return s.covenantFields?.[regionAt(s,loc)];}
 export function validateApexActor(s,a,l,m){const r=rank(s,a);if(l.maxGrade<15)return !keys.some(k=>own(m,k));
  for(const [i,k] of keys.entries()){const scope=s.worldScopes?.[m[k]],kind=['region','world','realm'][i];if(own(m,k)?r<13+i||scope?.kind!==kind||!m.integration||!known(s,a,scope.fact):r>=13+i)return false;}
@@ -73,7 +73,7 @@ export function prepareApexCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(p.expression&&(s.embodiedAscension!==true||r<13||!passageDesign(s,p.expression,scope)||!passageRoutes(p.expression).every(key=>known(s,a,s.targets[key].travel.knowledge??x.fact))||s.time>MAX-plan.action.seconds-180||leaves.some(k=>{const f=s.covenantFields?.[k];return f?.passage?.remaining&&f.passage.until>s.time;})))return bad;
  if(!silent&&!p.expression&&leaves.every(k=>{const f=s.covenantFields?.[k];return f?.owner===a&&f.mode==='resonant'&&f.scope===scope&&f.network===p.network&&!!f.shelter===!!p.shelter&&(!p.expression||samePassage(f.passage,p.expression)&&f.passage.remaining&&f.passage.until>s.time);})||silent&&leaves.every(k=>s.covenantFields?.[k]?.mode==='silent'))return bad;
  const c=contested(s,a,scope,end),cost=x.kind==='region'?36:x.kind==='world'?46:58;
- return spend((silent?cost+4:cost)+(p.expression?12+4*(p.expression.applications?.length??0):0),(x.kind==='region'?10:x.kind==='world'?14:18)+(p.expression?2:0),{sovereignNetwork:p.network,consumeSovereign:true,fieldEffect:{scope,mode:silent?'silent':'resonant',regions:leaves,rivals:c.rivals,...(p.shelter?{shelter:true}:{}),...(p.expression?{passage:{...p.expression,until:Math.min(end+180,...n.pacts.map(k=>pact(s,k).state.until)),remaining:2,crossings:s.covenantFields[scope]?.passage?.crossings??0}}:{})},proof:!silent&&r===nGrade-1?proofs[nGrade-13]:null,modifier:plan.modifier+12+2*(r-12),action:{...plan.action,cost:x.kind==='region'?18:x.kind==='world'?28:40,dc:Math.max(plan.action.dc,c.dc)}});
+ return spend((silent?cost+4:cost)+(p.expression?12+4*(p.expression.applications?.length??0)+(p.expression.ward?8:0):0),(x.kind==='region'?10:x.kind==='world'?14:18)+(p.expression?2:0),{sovereignNetwork:p.network,consumeSovereign:true,fieldEffect:{scope,mode:silent?'silent':'resonant',regions:leaves,rivals:c.rivals,...(p.shelter?{shelter:true}:{}),...(p.expression?{passage:{...p.expression,until:Math.min(end+180,...n.pacts.map(k=>pact(s,k).state.until)),remaining:2,crossings:s.covenantFields[scope]?.passage?.crossings??0}}:{})},proof:!silent&&r===nGrade-1?proofs[nGrade-13]:null,modifier:plan.modifier+12+2*(r-12),action:{...plan.action,cost:x.kind==='region'?18:x.kind==='world'?28:40,dc:Math.max(plan.action.dc,c.dc)}});
 }
 export function consumeSovereignPermission(s,p){if(p.consumeSovereign)delete s.covenantSovereignPermissions[p.sovereignNetwork];}
 export function applyApexCovenant(s,a,m,p){
@@ -110,10 +110,10 @@ export function sovereignConsentRelevant(s,authorization){
 // does not invoke a spirit, debit a pact or reuse a sovereign permission.
 function covenantProtection(s,a,channel,t={},seconds=0){
  const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],loc=s.actors[a]?.location,f=covenantField(s,loc);
- if(s.embodiedAscension!==true||channel!=='spiritual'||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time+seconds)||m.integration!==f.network)return null;
+ const presence=covenantManifestationPresence(s,a,seconds);if(s.embodiedAscension!==true||channel!=='spiritual'&&presence?.ward!==channel||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time+seconds)||m.integration!==f.network)return null;
  const links=m.open.filter(k=>l.positions[k]?.group==='link').length;
  const available=Math.max(0,m.cru-(t.committedContactCRU??0)),strain=Math.max(0,l.maxStrain-m.strain-(t.committedContactCovenantStrain??0));
- const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow));
+ const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow))*(presence?.ward===channel&&f.passage.crossings>0?2:1);
  return {m,f,efficiency,capacity:Math.min(Math.floor(links/4)*flow,available*2*efficiency,strain*12*efficiency)};
 }
 export function covenantProtectionCapacity(s,a,channel){return covenantProtection(s,a,channel)?.capacity??0;}
@@ -130,10 +130,10 @@ export function protectCovenantExposure(s,a,t,physical,success){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==s.actors[a]?.location||!e?.damage)return {plan:physical};
  let p=covenantProtection(s,a,e.damageKind,t),protector=a;
- if(!p?.capacity&&e.damageKind==='spiritual'){const f=covenantField(s,t.location),owner=f?.owner;if(f?.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
+ if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
  if(!p?.capacity)return {plan:physical};
  const {m,f,efficiency}=p,absorbed=Math.min(e.damage,p.capacity);
  const cru=Math.ceil(absorbed/(2*efficiency)),stress=Math.ceil(absorbed/(12*efficiency));
  m.cru-=cru;m.strain+=stress;
- return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:cru,strain:stress,scope:f.scope,...(protector!==a?{protector,shelter:true}:{})}};
+ return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:cru,strain:stress,scope:f.scope,...(protector!==a?{protector,shelter:true}:{}),...(f.passage?.ward===e.damageKind?{manifestation:f.passage.name}:{})}};
 }

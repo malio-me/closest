@@ -108,7 +108,7 @@ export function nativeOffense(s,a,t,plans={}){
   const glyphs=pattern.glyphs.map(k=>l.glyphs[k]),roots=glyphs.filter(k=>k.kind==='root').length;
   const base=glyphs.reduce((v,g)=>v+g.mu-(g.discount??0),0),scale=l.maxOrder>=10?Math.ceil(t.context.seconds/2):1;
   const nominal=n(Math.max(1,base))*n(scale);
-  const paid=p.apex?p.costs.reduce((v,x)=>v+n(x.charge),0n):n(p.cost)+n(p.charge)+n(p.donorCharge??0);
+  const paid=p.apex?p.costs.reduce((v,x)=>v+n(x.charge),0n):n(p.cost)+n(p.charge)+n(p.donorCharge??0)+n(p.latticeSupply?.charge??0);
   if(paid<=0n)return bad;
   const energy=nominal*investment>paid?nominal*investment:paid;
   const material=l.materials[pattern.material],core=l.cores[pattern.core];

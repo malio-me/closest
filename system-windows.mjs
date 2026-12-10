@@ -237,7 +237,7 @@ export function actionWindows(r){
  if(r.discovery?.samples)rows.push(row('Samples consumed',amounts(r.discovery.samples)));
  if(r.discovery?.reward)rows.push(row('Task reward',r.discovery.reward.coins,'coins'));
  // Native applications expend their own resources, not another copy of mana.
- for(const [source,key,name,unit] of [[r.techniqueUse,'vitalDelta','Vital Force'],[r.soulUse,'suDelta','Soul units','SU'],[r.soulUse,'coherenceDelta','Soul coherence'],[r.runeUse,'chargeDelta','Runic charge'],[r.runeUse,'integrityDelta','Runic integrity'],[r.runeUse,'donorChargeDelta','Linked core charge'],[r.runeUse,'donorIntegrityDelta','Linked core integrity']]){
+ for(const [source,key,name,unit] of [[r.techniqueUse,'vitalDelta','Vital Force'],[r.soulUse,'suDelta','Soul units','SU'],[r.soulUse,'coherenceDelta','Soul coherence'],[r.runeUse,'chargeDelta','Runic charge'],[r.runeUse,'integrityDelta','Runic integrity'],[r.runeUse,'donorChargeDelta','Linked core charge'],[r.runeUse,'donorIntegrityDelta','Linked core integrity'],[r.runeUse?.latticeSupply,'chargeDelta','Manifestation core charge'],[r.runeUse?.latticeSupply,'integrityDelta','Manifestation core integrity']]){
   const delta=source?.[key];if(num(delta)&&delta)rows.push(row(name,signed(delta),unit));
  }
  if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral'}));

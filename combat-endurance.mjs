@@ -187,7 +187,7 @@ export function ownedCombatCosts(s,a,p){
  };
  const rune=p.runicUse;
  if(rune?.apex){for(const x of rune.costs)artifact(x.site,x.charge,x.wear);}
- else if(rune){artifact(rune.site,rune.charge,rune.wear);if(rune.donor)artifact(rune.donor,rune.donorCharge,1);}
+ else if(rune){artifact(rune.site,rune.charge,rune.wear);if(rune.donor)artifact(rune.donor,rune.donorCharge,1);if(rune.latticeSupply)artifact(rune.latticeSupply.site,rune.latticeSupply.charge,1);}
  // Native replenishment may itself consume finite materials. The same
  // pressure discourages burning the final substrate for an unnecessary refill.
  const stock=s.goods?.stocks[a],item=p.transmutation?.consume;

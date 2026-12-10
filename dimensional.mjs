@@ -91,11 +91,11 @@ export function spatialMarkDestination(s,a,key,seconds=4,application){
  return {id:key,anchor:v.anchor,from:{x:pos.x,y:pos.y},to:{...v.point},...(method?{application,mode:method.mode,name:method.name}:{})};
 }
 const applications={orient:{minimum:1,proof:2,load:1,cost:3,seconds:2},weave:{minimum:3,proof:4,load:2,cost:5,seconds:3},fold:{minimum:4,proof:5,load:3,cost:7,seconds:4}};
-const actions=['awaken','assess','open-position','open-lattice-batch','study','attune-anchor','release-anchor','recover','stabilize','restore-lattice','traverse','manifest-spatial-mark','develop-spatial-mark',...intermediateKinds,...advancedKinds,...apexKinds,...dimensionalIdentityKinds,...infrastructureKinds];
+const actions=()=>['awaken','assess','open-position','open-lattice-batch','study','attune-anchor','release-anchor','recover','stabilize','restore-lattice','traverse','manifest-spatial-mark','develop-spatial-mark',...intermediateKinds,...advancedKinds,...apexKinds,...dimensionalIdentityKinds,...infrastructureKinds];
 const base=['law','kind','seconds','dc'];
 export function validateDimensionalTarget(s,t){
  validateSanctuaryAccess(s,t);validateGateAccess(s,t);
- if(own(t,'dimensional')){const p=t.dimensional,l=s.dimensionalLaws?.[p?.law];if(!l||!only(t,['location','progress','dimensional','secret','opportunity','cultivationAid'])||!actions.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid dimensional target');
+ if(own(t,'dimensional')){const p=t.dimensional,l=s.dimensionalLaws?.[p?.law];if(!l||!only(t,['location','progress','dimensional','secret','opportunity','cultivationAid'])||!actions().includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid dimensional target');
   if(infrastructureKinds.includes(p.kind)){validateGateTarget(s,l,t);return;}
   if(dimensionalIdentityKinds.includes(p.kind)){validateDimensionalIdentityTarget(s,l,t);return;}
   if(apexKinds.includes(p.kind)){validateApexTarget(s,l,t);return;}

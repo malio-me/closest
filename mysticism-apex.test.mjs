@@ -104,7 +104,9 @@ test('a personal votive manifestation requires exact patron approval and willing
  const gift=s.targets['porcelain-saint']=t('consecrate-votive',{subject:a,patient:b,expression,seconds:4});
  const accept=t('accept-votive',{mission:'porcelain-saint'}),refuse=t('refuse-votive',{mission:'porcelain-saint'}),revoke=t('revoke-votive',{mission:'porcelain-saint'},'heaven');
  while(m(s).charge<20)act(s,t('prepare-rite',{amount:3}));
- assert.equal(plan(s,gift).reason,'mysticism-capability');approveMission(s,'votive','porcelain-saint');
+ assert.equal(plan(s,gift).reason,'mysticism-capability');
+ const warded=structuredClone(s),ward={name:'Mantle of Mercy',mode:'ward'};warded.targets['porcelain-saint'].mysticism.expression.applications.push(ward);approveMission(warded,'votive','porcelain-saint');act(warded,warded.targets['porcelain-saint']);act(warded,accept,b);warded.actors.b.location='road';
+ approveMission(s,'votive','porcelain-saint');
  const uses=m(s).domain.remaining,charge=m(s).charge,result=act(s,gift);assert.equal(result.votive.status,'offered');assert.equal(m(s).domain.remaining,uses-1);assert.equal(m(s).charge,charge-20);assert.equal(s.mysticismRequests.a.status,'spent');
  const scene={location:'road',combatImpact:true},hit={id:'votive-hit',onSuccess:{damage:12,damageKind:'kinetic',fatal:true,injury:{site:'arm',description:'A fractured arm',blocks:['grip']}}};
  const offered=structuredClone(s);offered.actors.b.location='road';assert.equal(protectVotiveContact(offered,b,scene,hit,true).report,undefined);
@@ -114,6 +116,7 @@ test('a personal votive manifestation requires exact patron approval and willing
  const revoked=structuredClone(s);act(revoked,revoke,g);revoked.actors.b.location='road';assert.equal(protectVotiveContact(revoked,b,scene,hit,true).report,undefined);
  s.actors.b.location='road';s.actors.a.location='elsewhere';s.actors.b.living.health.hp=10;
  const mercy=structuredClone(s);mercy.actors.b.living.health.hp=4;assert.equal(plan(mercy,invoke,a).reason,'mysticism-capability');const healed=act(mercy,invoke,b);assert.equal(healed.votiveInvocation.name,'Merciful Embrace');assert.equal(mercy.actors.b.living.health.hp,10);assert.equal(m(mercy).votive.status,'spent');assert.equal(plan(mercy,invoke,b).reason,'mysticism-capability');assert.equal(protectVotiveContact(mercy,b,scene,hit,true).report,undefined);
+ const firstWard=protectVotiveContact(warded,b,scene,{onSuccess:{damage:2,damageKind:'kinetic'}},true);assert.equal(firstWard.report.absorbed,1);assert.equal(m(warded).votive.status,'active');assert.equal(m(warded).votive.absorbed,1);const nextWard=protectVotiveContact(warded,b,scene,{onSuccess:{damage:2,damageKind:'kinetic'}},true);assert.equal(nextWard.report.remaining,m(warded).votive.capacity-2);validateMysticism(warded);
  const expired=structuredClone(s);expired.time=m(expired).votive.until;assert.equal(protectVotiveContact(expired,b,scene,hit,true).report,undefined);
  const impossible={...hit,onSuccess:{...hit.onSuccess,damage:m(s).votive.capacity+10}};assert.equal(protectVotiveContact(s,b,scene,impossible,true).report,undefined);assert.equal(m(s).votive.status,'active');
  const minor={...hit,onSuccess:{damage:2,damageKind:'kinetic'}};assert.equal(protectVotiveContact(s,b,scene,minor,true).report,undefined);
