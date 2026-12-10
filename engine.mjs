@@ -4403,6 +4403,40 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
   growth.choices.push({id:x.id,source:'justice',targetId:x.id,intent:'attempt',motive:'duty',priority:95,repeat:true,done:false});
  }
+ // A projected figure is a controlled magical apparatus, not an extra
+ // combatant. An independent caster may spend a real turn guiding it
+ // when that would enable a presently unavailable cast on a known foe.
+ if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
+  const actorId=q.actorId,m=s.arcane?.[actorId],seen=new Set();
+  for(const option of nativeOptions){
+   const c=option.arcaneCast;if(!c?.projection||!c.opponent)continue;
+   const root=c.projection===true?c.spell:c.projection,field=c.outlet===1?'echo':'projection';
+   const slot=['sustained','parallelSustained'].find(k=>m?.middle?.[k]?.spell===root&&m.middle[k][field]);
+   const v=slot&&m.middle[slot],foe=s.actors[c.opponent],to=foe?.combatCoordinates,from=v?.[field];
+   if(!from||!to||foe.location!==a.location||to.location!==a.location||!awareness.threats.has(c.opponent))continue;
+   const length=Math.hypot(to.x-from.x,to.y-from.y);if(length===0)continue;
+   const cast=composeCombat(s,actorId,option,awareness);if(!cast)continue;
+   const castRequest={...q,targetId:cast.id,intent:'attempt'},castPlan=state=>planAction({...state,targets:{...state.targets,[cast.id]:cast.target}},castRequest,principal);
+   if(!castPlan(s).reason)continue;
+   // Try positions along the observed line of approach. The native
+   // preparation owns tether, control, expiry and all costs, including
+   // any inherited extension; a preview never rolls or commits anything.
+   for(let step=Math.min(Math.floor(length),4*m.circle);step>0;step--){
+    const expression={x:Math.round(from.x+(to.x-from.x)*step/length),y:Math.round(from.y+(to.y-from.y)*step/length),...(field==='echo'?{outlet:1}:{})};
+    const t={location:a.location,progress:0,arcane:{law:m.law,kind:'guide-projection',subject:root,expression,seconds:3,dc:8}};
+    const id='native-training-'+hash(['arcane',t]).slice(0,32);
+    if(seen.has(id))break;
+    if(prepareArcane(s,{actorId},t).reason)continue;
+    const planning={...s,targets:{...s.targets,[id]:t}},selected={...q,targetId:id,intent:'cultivate-arcane'},p=planAction(planning,selected,principal);
+    if(p.reason)continue;
+    // Preview only the funded geometric change and elapsed time, never
+    // the target's health, private reserves, or the outcome of a roll.
+    const preview={...s,time:s.time+p.action.seconds,actors:{...s.actors,[actorId]:{...a,mana:a.mana-p.action.cost}},arcane:{...s.arcane,[actorId]:{...m,middle:{...m.middle,[slot]:{...v,[field]:{x:expression.x,y:expression.y}}}}}};
+    if(castPlan(preview).reason)continue;
+    seen.add(id);growth.targets[id]=t;growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-guidance',motive:'survival',priority:20,repeat:true,done:false});break;
+   }
+  }
+ }
  // Portable internal recovery and established barrier formation compete
  // with the same survival choices as registered local actions.
  if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
