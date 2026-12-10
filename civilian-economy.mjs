@@ -172,6 +172,9 @@ export function unmakeCivilianResidents(s,region,damage,observerLocation){
  if(remote.deceased)local.push(remote);
  return local;
 }
+// The contextual owner permits finite repeated uses only for a named
+// foreign civilian convoy, never for arbitrary narrative attempts.
+export const finiteCivicConvoy=t=>t?.warfare?.kind==='civilian-convoy'&&own(t.warfare,'destinationOrg')&&!own(t.warfare,'campaign')&&!t.militaryRoutine;
 export const civilianKinds=['relief','rebuild','resettle','release-surplus','repatriate','civilian-convoy','collect-levy','fund-settlement','purchase-provisions','sell-provisions','civic-service','purchase-service-supplies','relocate-displaced','relocate-residents','reclaim-terrain'];
 export const sharedCivicOrder=t=>t?.militaryRoutine===true&&t.context&&!own(t.context,'actorId')&&civilianKinds.includes(t.warfare?.kind)&&!own(t.warfare,'campaign')&&!['repatriate','civilian-convoy','relocate-displaced','relocate-residents'].includes(t.warfare.kind);
 export function validCivilianOrder(s,t){

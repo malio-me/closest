@@ -2,7 +2,7 @@ import {registerPresentations,validatePresentations,presentationView} from './ch
 import {registerCreatureTerritories} from './creature-territory.mjs';
 import {registerWarfare} from './warfare.mjs';
 import {nativeAchievement} from './military-strategy.mjs';
-import {sharedCivicOrder} from './civilian-economy.mjs';
+import {sharedCivicOrder,finiteCivicConvoy} from './civilian-economy.mjs';
 import {registerPatronage} from './patronage.mjs';
 import {registerGodhood,godhoodView} from './godhood.mjs';
 import {registerMysticism,mysticismView} from './mysticism.mjs';
@@ -134,7 +134,7 @@ export function applyRegistration(s,inputs){
   if(!rec(v)||!v.agency||!v.living||own(v,'career')||own(v,'combatGuard')||own(v,'combatRecovery')||own(v,'combatTeam')||own(v,'combatPosition')||v.living.evidence?.length||v.living.practiceRewards?.length||v.agency.memory?.length||v.agency.consents?.length||v.agency.goals?.some(g=>g.done)||v.knowledge?.some(k=>factId(k)&&!own(s.world.facts,k)))throw Error('invalid new NPC');
   return copy(v);
  });
- add(s.targets,inputs.targets,v=>{if(!rec(v)||v.progress!==0||v.context&&v.context.uses!==1||v.healthCare?.patient!==undefined&&!own(s.actors,v.healthCare.patient))throw Error('invalid new target');return copy(v);});
+ add(s.targets,inputs.targets,v=>{if(!rec(v)||v.progress!==0||v.context&&(finiteCivicConvoy(v)?!uint(v.context.uses)||v.context.uses<1||v.context.uses>100:v.context.uses!==1)||v.healthCare?.patient!==undefined&&!own(s.actors,v.healthCare.patient))throw Error('invalid new target');return copy(v);});
  for(const k of inputs.accounts??[]){if(own(s.economy.balances,k)||!own(s.actors,k)&&!own(s.world.entities,k))throw Error('invalid new account');s.economy.balances[k]=0;}
  // Historical capital is authored once, not earned or transferred during play.
  // An immediately preceding unfunded registration can be completed only
@@ -239,7 +239,7 @@ function validContextCompletion(s,t){
 const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.context.requirements||t.context.reward||t.context.requiresCompletion||t.affiliation);
 export function validateContext(s,t){
  const c=t.context;
- if(!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!uint(c.dc)||!c.dc||!uint(c.cost)||!uint(c.seconds)||!c.seconds||![0,1].includes(c.uses)||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
+ if(!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!uint(c.dc)||!c.dc||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
  if(own(t,'opportunity')&&(!only(t,['location','progress','context','physical','opportunity','affiliation'])||t.opportunity.intent!=='attempt'||!own(s.world.facts,t.opportunity.knowledge)||!c.requiresKnowledge.includes(t.opportunity.knowledge)||c.publicNotice||c.sharedJustice||c.research||c.riftSurvey||c.siteSurvey))throw Error('invalid contextual opportunity');
  if(own(c,'requiresCompletion')&&(!only(t,['location','progress','context','physical','opportunity','affiliation'])||c.publicNotice||c.sharedJustice||c.sharedSurvey||c.research||c.riftSurvey||c.siteSurvey||!validContextCompletion(s,t)))throw Error('invalid contextual dependency');
  if(own(c,'reward')){
