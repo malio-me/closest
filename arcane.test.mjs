@@ -1457,8 +1457,8 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
 
 test('an individually authored early Arcane projection guides a real remote casting position through paid sustained magic',async()=>{
  const {inspectOriginalFormula,inspectCombatComposition}=await import('./engine.mjs');
- let s=fill(midReady(8,currentApexSetup()));assert.equal(s.arcane.a.circle,7);
- const formula=inspectOriginalFormula(s,'a','player',{name:'The Lantern Marionette',components:s.arcaneSpells['spell-8'].components.filter(k=>k!=='light'),sustained:true});assert.ok(formula.ready,JSON.stringify(formula));
+ let s=fill(midReady(8,currentApexSetup()));assert.equal(s.arcane.a.circle,7);const rivalBody=structuredClone(s.actors.a),rivalCircuit=structuredClone(s.arcane.a);
+ const formula=inspectOriginalFormula(s,'a','player',{name:'The Lantern Marionette',components:['flame','lance','shape','persist'],sustained:true});assert.ok(formula.ready,JSON.stringify(formula));
  const id=formula.spellId,created=resolve(s,{...q(s,formula.targetId),inputs:formula.inputs},'player');assert.ok(created.result.success,JSON.stringify(created.result));s=created.state;
  while(!s.arcane.a.spells[id].proven){s=fill(s);const p=act(s,id+'-prove');if(p.result.status==='committed'){assert.ok(p.result.success);s=p.state;}else s=step(s,id+'-practice');}
  s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b={controller:'defender',location:'yard',mana:10,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Known rival'),combatCoordinates:{location:'yard',x:40,y:0}};
@@ -1470,6 +1470,26 @@ test('an individually authored early Arcane projection guides a real remote cast
  assert.equal(cast(s).ready,false);reject(s,'beyond');const expiry=s.arcane.a.middle.sustained.until,before=s.actors.a.mana;s=step(s,'guide');assert.equal(s.actors.a.mana,before-Math.ceil(mu/3));assert.equal(s.arcane.a.middle.sustained.until,expiry);
  assert.equal(cast(s,false).ready,false);const p=cast(s);assert.ok(p.ready,JSON.stringify(p));const request={...q(s,p.targetId,p.intent),inputs:p.inputs},hit=resolve(s,request,'player');assert.ok(hit.result.success,JSON.stringify(hit.result));assert.equal(hit.result.spellUse.personalProjection,id);assert.deepEqual(hit.result.combat.contact.origin,{x:14,y:0});assert.equal(hit.result.combat.contact.distance,26);
  assert.deepEqual(hit.state.actors.a.combatCoordinates,s.actors.a.combatCoordinates);assert.equal(hit.state.arcane.a.middle.personalProjections[id].uses,1);assert.deepEqual(resolve(hit.state,request,'player'),hit);validate(hit.state);
+ // A genuinely demonstrated foundation can route additional compatible spells.
+ const member={arcaneCast:{spell:'spell-1',application:'heat',opponent:'b',tempo:'quick',investment:1,projection:id}};
+ assert.equal(inspectCombatComposition(hit.state,'a','player',member).ready,false);
+ let n=fill(hit.state);const develop=nativeProgressionOptions(n,'a','player').find(x=>x.kind==='develop-projection'&&x.subject==='spell-1'&&x.expression?.parent===id);assert.ok(develop,JSON.stringify(nativeProgressionOptions(n,'a','player')));
+ n=step(n,develop.targetId);assert.equal(n.arcane.a.middle.personalProjections[id].applications['spell-1'],0);
+ if(n.arcane.a.middle.sustained.until>n.time)n.time=n.arcane.a.middle.sustained.until;
+ n=step(fill(n),'puppet');n=step(n,'guide');
+ const projectedMember=inspectCombatComposition(n,'a','player',member);assert.ok(projectedMember.ready,JSON.stringify(projectedMember));
+ const used=resolve(n,{...q(n,projectedMember.targetId,projectedMember.intent),inputs:projectedMember.inputs},'player');assert.ok(used.result.success,JSON.stringify(used.result));assert.equal(used.result.spellUse.personalProjection,id);assert.equal(used.state.arcane.a.middle.personalProjections[id].applications['spell-1'],1);validate(used.state);
+ // A disclosed rival may sever the actual tether, not strike the caster
+ // by proxy, or erase their learned formula or proof.
+ const {prepareArcane,applyArcane}=await import('./arcane.mjs');
+ const counter=structuredClone(used.state);counter.actors.b={...rivalBody,controller:'defender',combatCoordinates:{location:'yard',x:25,y:0}};counter.arcane.b=rivalCircuit;
+ counter.world.entities.caster={kind:'person',name:'Known caster',summary:'An arcanist',links:[{kind:'actor',id:'a'}],revision:counter.revision};counter.world.facts['fact-caster']={entityId:'caster',kind:'fact',text:'Known caster',discovery:'narrative',revision:counter.revision};counter.actors.b.knowledge.push('fact-caster');
+ const target=t('sever-projection',{subject:id,expression:{owner:'a',point:{x:14,y:0}},seconds:3}),requestCounter={actorId:'b'};
+ const cp=prepareArcane(counter,requestCounter,target);assert.ok(!cp.reason,JSON.stringify(cp));assert.equal(cp.action.dc,target.arcane.dc+7);
+ const wrong=structuredClone(target);wrong.arcane.expression.point.x++;assert.equal(prepareArcane(counter,requestCounter,wrong).reason,'arcane-capability');
+ const unobserved=structuredClone(counter);unobserved.actors.b.knowledge=unobserved.actors.b.knowledge.filter(k=>k!=='fact-caster');assert.equal(prepareArcane(unobserved,requestCounter,target).reason,'arcane-capability');
+ const history=structuredClone(counter.arcane.a.middle.personalProjections),hp=counter.actors.a.living.health.hp;counter.actors.b.mana-=cp.action.cost;counter.time+=cp.action.seconds;
+ const result=applyArcane(counter,requestCounter,cp,true);assert.equal(result.severedProjection.owner,'a');assert.equal(counter.arcane.a.middle.sustained.until,counter.time);assert.deepEqual(counter.arcane.a.middle.personalProjections,history);assert.equal(counter.actors.a.living.health.hp,hp);validate(counter);
  const broken=structuredClone(hit.state);broken.actors.a.combatCoordinates.x=-10;assert.equal(cast(broken).ready,false);
  const expired=structuredClone(hit.state);expired.time=expiry;assert.equal(cast(expired).ready,false);assert.equal(av(expired).intermediate.projections[0].active,false);assert.equal(expired.arcane.a.middle.personalProjections[id].uses,1);
 });
