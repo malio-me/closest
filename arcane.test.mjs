@@ -1411,8 +1411,9 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  assert.ok(!av(s).spells[root].applications.includes('illuminate'));assert.ok(av(s).spells[member].applications.includes('illuminate'));
  const prepared=inspectSpellApplication(s,'a','player','personal-world-member',member);assert.ok(prepared.ready,JSON.stringify(prepared));const use=q(s,prepared.targetId,prepared.intent),used=resolve(s,{...use,inputs:prepared.inputs},'player');assert.equal(used.result.success,true,JSON.stringify(used.result));assert.equal(used.result.spellUse.personalWorld,root);assert.equal(used.state.actors.a.mana,s.actors.a.mana-prepared.manaCost);s=used.state;
  assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root,member]);validate(s);
- const expired=structuredClone(s);expired.time=Math.max(expiry,expired.arcane.a.advanced.domain.until);const ordinary={...task(member,'illuminate','world'),arcaneUse:{spell:member,application:'illuminate'}};
- const live=prepareArcaneUse(s,{actorId:'a'},ordinary),past=prepareArcaneUse(expired,{actorId:'a'},ordinary);
+ const worldOnly=structuredClone(s);worldOnly.time=Math.max(s.time,s.arcane.a.advanced.domain.until);assert.ok(worldOnly.time<expiry);
+ const expired=structuredClone(worldOnly);expired.time=expiry;const ordinary={...task(member,'illuminate','world'),arcaneUse:{spell:member,application:'illuminate'}};
+ const live=prepareArcaneUse(worldOnly,{actorId:'a'},ordinary),past=prepareArcaneUse(expired,{actorId:'a'},ordinary);
  assert.equal(live.presence.foundation,root);assert.equal(live.presence.form,'world');assert.equal(past.presence,undefined);assert.equal(live.cost,past.cost);
  assert.deepEqual(av(expired).apex.personalWorlds[root].applications,[member]);assert.equal(av(expired).apex.world.active,false);validate(expired);
  const remote=structuredClone(s);remote.actors.a.location='astral';assert.notEqual(prepareArcaneUse(remote,{actorId:'a'},ordinary).presence?.form,'world');
