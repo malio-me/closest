@@ -308,6 +308,8 @@ export function actionWindows(r){
   if(key==='patronage'){
    if(x.dpSpent>0)changes.push(row('Divinity points spent',x.dpSpent,'DP'));
    if(x.deuSpent>0)changes.push(row('Divine essence spent',x.deuSpent,'DEU'));
+   if(x.restoredRule&&x.edict)changes.push(row('Personal Edict',label(x.edict.id)),row('Selected rule','Founding rule'),row('Remaining enforcements',x.edict.remaining));
+   else if(x.edict&&x.kind==='invoke-personal-edict')changes.push(row('Personal Edict',label(x.edict.id)),row('Selected application',label(x.edict.application)),row('Remaining enforcements',x.edict.remaining));
    if(x.learned)changes.push(row('Fact received',x.learned));
   }
   if(key==='godhood'){
