@@ -324,6 +324,7 @@ export function actionWindows(r){
   if(key==='arcaneCultivation'&&r.success===true){
    if(['ignite','advance-circle'].includes(x.kind))changes.push(row('Attained circle',rank(x.circle)));
    if(x.developedApplication)changes.push(row('Developed application',x.developedApplication.name),row('Personal foundation',label(x.developedApplication.parent)));
+   if(x.kind==='dismiss-world'&&x.apex?.world?.signature)changes.push(row('Personal World',label(x.apex.world.signature)),row('Manifestation','Dismissed'));
    const form={'raise-release':'release','raise-domain':'domain','raise-world':'world'}[x.kind];
    if(form){const active=form==='world'?x.apex?.world:x.advanced?.[form];if(active?.active)changes.push(row('Manifestation',label(form)),row('Expires at',active.until));}
   }
