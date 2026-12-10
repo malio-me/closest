@@ -1327,7 +1327,13 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
  const attach=(id,parent,form)=>target('develop-application',id,{mode:'application',parent,form});
  const extend=attach(child,one,'domain');validateAdvancedTarget(s,l,extend);assert.equal(prepare(attach(other,one,'domain')).reason,'arcane-capability');assert.equal(prepare(attach(two,one,'domain')).reason,'arcane-capability');
  assert.equal(prepare(extend).cost,l.advanced.integrationCost);const oldExpiry=d.domain.until;applyAdvanced(s,'a',l,m,extend);assert.equal(d.domain.until,oldExpiry);assert.equal(prepare(extend).reason,'arcane-capability');assert.deepEqual(d.personalDomains[one].applications,[child]);assert.equal(cast(child,'illuminate','domain').reason,'arcane-capability');
- activate(lattice);u=cast(child,'illuminate','domain');assert.equal(u.personalDomain,one);recordAdvancedUse(s,l,m,{...u,spell:child},metrics);assert.deepEqual(d.personalDomains[one].witnessed,[two,one,child]);validateAdvancedState(s,'a',l,m,metrics);
+ const {expression:ignored,...ordinaryLattice}=lattice;assert.equal(prepare(ordinaryLattice).cost,prepare(lattice).cost);applyAdvanced(s,'a',l,m,ordinaryLattice);assert.equal(d.domain.signature,one);u=cast(child,'illuminate','domain');assert.equal(u.personalDomain,one);recordAdvancedUse(s,l,m,{...u,spell:child},metrics);assert.deepEqual(d.personalDomains[one].witnessed,[two,one,child]);validateAdvancedState(s,'a',l,m,metrics);
+ // A generic reactivation of an already learned mobile Confluence must
+ // retain its secondary formula and never fall back to a generic Release.
+ s.time=Math.max(s.time,d.release.until);const {expression:unused,...ordinaryConfluence}=evolved;
+ assert.equal(prepare(ordinaryConfluence).cost,prepare(evolved).cost);assert.equal(prepare(ordinaryConfluence).cost,l.advanced.releaseCost+14);
+ applyAdvanced(s,'a',l,m,ordinaryConfluence);assert.equal(d.release.signature,child);assert.equal(d.personalReleases[child].mobile,true);
+ s.actors.a.location='far-shore';assert.equal(cast(two,'move','release').personalRelease,child);assert.equal(cast(other,'cool','release').reason,'arcane-capability');validateAdvancedState(s,'a',l,m,metrics);
  const invalid=structuredClone(s);invalid.arcane.a.advanced.personalDomains[one].applications.push(other);assert.throws(()=>validateAdvancedState(invalid,'a',l,invalid.arcane.a,metrics),/invalid personal Domain/);
 });
 
@@ -1429,7 +1435,8 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  assert.equal(av(dismissed.state).apex.world.active,false);assert.deepEqual(dismissed.state.arcane.a.apex.personalWorlds,s.arcane.a.apex.personalWorlds);assert.deepEqual(resolve(dismissed.state,request,'player'),dismissed);
  assert.equal(prepareArcaneUse(dismissed.state,{actorId:'a'},ordinary).presence,undefined);
  reject(dismissed.state,'personal-world-raise');
- let renewed=step(fill(dismissed.state),'personal-world-domain');
+ const replenished=fill(dismissed.state);const personalDomainOptions=nativeProgressionOptions(replenished,'a','player');const renewal=personalDomainOptions.find(x=>x.kind==='raise-domain'&&x.subject===domain);assert.ok(renewal,JSON.stringify(personalDomainOptions));
+ let renewed=step(replenished,renewal.targetId);assert.equal(av(renewed).advanced.domain.signature,domain);
  const again=nativeProgressionOptions(renewed,'a','player').find(x=>x.kind==='raise-world'&&x.subject===root&&x.expression?.domain===domain);assert.ok(again,JSON.stringify(nativeProgressionOptions(renewed,'a','player')));
  renewed=step(renewed,again.targetId);assert.equal(av(renewed).apex.world.active,true);assert.deepEqual(renewed.arcane.a.apex.personalWorlds,s.arcane.a.apex.personalWorlds);assert.ok(renewed.arcane.a.apex.world.until>expiry);validate(renewed);
  assert.deepEqual(av(expired).apex.personalWorlds[root].applications,[member]);assert.equal(av(expired).apex.world.active,false);validate(expired);
