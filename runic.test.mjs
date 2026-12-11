@@ -1353,7 +1353,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   const c=(actorId,seconds,cost)=>({actorId,description:'Known local contact',dc:1,cost,seconds,uses:1,requiresKnowledge:[],successFacts:[]});
   duel.targets.probe={location:'yard',progress:0,context:c('a',1,1),combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',repeatable:true}};
   const observed=resolve(duel,q(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
-  duel.targets.networkAttack={location:'yard',progress:0,context:c('a',2,0),runicUse:{site:root,application:'warm',network:true},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+  duel.targets.networkAttack={location:'yard',progress:0,context:c('a',2,0),runicUse:{site:root,application:'warm',network:true},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native'}};
   duel.targets.reciprocal={location:'yard',progress:0,context:{...c('rival',2,0),requiresKnowledge:['fact-manual']},arcaneUse:{spell:'spell-6',application:'heat'},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
   duel.actors.rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
   const native=prepareRunicUse(duel,{actorId:'a'},duel.targets.networkAttack);assert.equal(native.reason,undefined,JSON.stringify(native));assert.equal(native.donor,other);assert.ok(native.donorCharge>0);
@@ -1362,7 +1362,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   assert.equal(out.state.time,duel.time+2);assert.equal(out.state.revision,duel.revision+2);assert.equal(out.state.runicArtifacts[root].charge,0);assert.equal(out.state.runicArtifacts[other].charge,0);
   assert.equal(out.state.runicArtifacts[root].integrity,duel.runicArtifacts[root].integrity-native.wear);assert.equal(out.state.runicArtifacts[other].integrity,duel.runicArtifacts[other].integrity-1);
   assert.equal(out.state.actors.rival.living.health.hp,duel.actors.rival.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.hp,duel.actors.a.living.health.hp-out.result.combat.exchange.reaction.damage);
-  assert.equal(out.state.runic.a.order,duel.runic.a.order);assert.ok(out.state.actors.rival.mana<duel.actors.rival.mana);
+  assert.equal(out.state.runic.a.order,duel.runic.a.order);assert.ok(out.state.actors.rival.mana<duel.actors.rival.mana);assert.equal(out.state.targets.networkAttack.context.uses,0);
   assert.deepEqual(resolveEncounter(out.state,request,'player'),{state:out.state,result:out.result});validate(out.state);
   console.log('Earned Runic network versus Circle VI '+JSON.stringify({output:out.result.combat.offense.potentialDamage,damage:out.result.combat.damage,replyDamage:out.result.combat.exchange.reaction.damage,rootCharge:native.charge,donorCharge:native.donorCharge,elapsed:2,health:{runic:out.state.actors.a.living.health.hp,arcane:out.state.actors.rival.living.health.hp}}));
  }

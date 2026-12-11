@@ -1193,6 +1193,26 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
    const lowered=resolve(isolated.state,{...q(isolated.state,'peer-lower-ward'),actorId:'c'},'c');assert.ok(lowered.result.success,JSON.stringify(lowered.result));
    const renewed=act(lowered.state,'bell-c','attempt');assert.ok(renewed.result.success,JSON.stringify(renewed.result));
    assert.equal(renewed.result.combat.soulChorus.linked,true);assert.deepEqual(renewed.state.souls.a.manifestations.chorus.links,['b','c']);validate(renewed.state);
+   // A living linked opponent may independently complete its own ward
+   // during the incoming attack's longer preparation. A freshly severed
+   // link cannot distribute that contact to its other former peer.
+   {
+    let duel=structuredClone(s);const peer=duel.actors.b;
+    peer.controller='world';peer.agency={personality:{ambition:10,diligence:100,caution:100,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+    for(const id of ['a','b']){const h=duel.actors[id].living.health;h.stamina=h.maxStamina;}
+    const observed=resolve(duel,q(duel,'bell-b','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
+    assert.ok(duel.actors.b.living.health.hp>0);assert.ok(duel.souls.a.manifestations.chorus.links.includes('b'));
+    duel.actors.b.agency.goals=[{id:'sever-linked-contact',targetId:'peer-raise-ward',intent:'cultivate-soul',motive:'survival',priority:100,repeat:false,done:false}];
+    const {prepareSoul}=await import('./soul.mjs'),ward=prepareSoul(duel,{actorId:'b',targetId:'peer-raise-ward'},duel.targets['peer-raise-ward']);assert.equal(ward.reason,undefined,JSON.stringify(ward));
+    validate(duel);const request=q(duel,'bell-b','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+    const response=out.result.combat.exchange?.reaction;assert.equal(response?.kind,'soul-ward',JSON.stringify(out.result));assert.equal(response.established,true);assert.equal(response.at,duel.time+ward.action.seconds);
+    assert.equal(out.state.time,duel.time+2);assert.equal(out.state.revision,duel.revision+2);
+    assert.ok(out.state.souls.b.su<=duel.souls.b.su-ward.p.su);assert.equal(out.state.souls.b.ward.until,response.at+300);
+    assert.equal(out.state.souls.a.su,duel.souls.a.su-24);
+    assert.deepEqual(out.result.combat.soulChorus?.echoes??[],[]);assert.deepEqual(out.state.souls.c,duel.souls.c);assert.deepEqual(out.state.souls.d,duel.souls.d);
+    assert.equal(out.state.souls.a.manifestations.personalChoruses[expression.id].transmissions,duel.souls.a.manifestations.personalChoruses[expression.id].transmissions);
+    const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
+   }
   }
  }
  assert.deepEqual(s.souls.a.manifestations.chorus.links,['b','c']);assert.equal(s.souls.a.manifestations.personalChoruses[expression.id].transmissions,1);

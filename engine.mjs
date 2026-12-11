@@ -2498,7 +2498,10 @@ function localExchange(p){
  // A specific granted Covenant contact is deliberately single-use.
  // Its inability to recur does not make its preparation instantaneous.
  const grantedContact=c?.kind==='strike'&&c.scaling==='native'&&p.covenant?.consumePermission&&!p.covenant.proof&&!p.covenant.networkUse&&['cooperative','projection','embodiment'].includes(t.covenantUse?.mode)&&t.context?.uses===1&&t.context.successFacts.length===0;
- return (c?.repeatable===true||grantedContact)&&(['strike','guard','reposition','reinforce'].includes(c.kind)||c.kind==='control'&&['grapple','disarm','escape','maintain','pin','capture'].includes(c.mode))&&Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k))&&
+ // Linked core applications are also valid single-use registered
+ // contacts; do not override the native prohibition on repeatability.
+ const linkedContact=c?.kind==='strike'&&c.scaling==='native'&&t.runicUse?.network===true&&!!p.runicUse?.donor&&!p.runicUse.apex&&t.context?.uses===1&&t.context.successFacts.length===0;
+ return (c?.repeatable===true||grantedContact||linkedContact)&&(['strike','guard','reposition','reinforce'].includes(c.kind)||c.kind==='control'&&['grapple','disarm','escape','maintain','pin','capture'].includes(c.mode))&&Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k))&&
   !p.arena&&!p.sponsorship&&!p.circlePrize&&!p.patronageEffect&&!p.utility&&!p.grand&&!p.support&&!p.travel;
 }
 // Close native bodily delivery has an observable physical carrier. A
@@ -2811,6 +2814,13 @@ function earlyReaction(s,q,p){
   // No private current outlet position is supplied to tactical selection.
   if(!restraint&&!resting&&!first&&projectedArcaneContact(s,p)&&candidate.goal.tactic==='projection-severance'&&x.t.arcane?.kind==='sever-projection'&&x.t.arcane.expression.owner===q.actorId)
    return x.action.seconds<p.action.seconds;
+  // A witnessed spiritual assault can justify a real earlier personal
+  // ward. In particular the existing Soul owner severs hostile chorus
+  // links when formation succeeds. The choice uses the prior observed
+  // channel, never a private list of current linked recipients.
+  if(!restraint&&!resting&&!first&&awareness.threats.get(q.actorId)?.kind==='spiritual'&&
+   x.t.soul?.kind==='raise-soul-ward'&&x.soul&&Object.keys(x.t).every(k=>['location','progress','soul'].includes(k)))
+   return x.action.seconds<p.action.seconds;
   if(!localExchange(x))return false;
   if(restraint)return x.combat?.kind==='control'&&['escape','surrender'].includes(x.combat.mode)&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds;
   if(resting)return x.combat?.kind==='strike'&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds&&preparableStrike(s,x);
@@ -2841,6 +2851,7 @@ function earlyReaction(s,q,p){
  if(out.state===s||out.result.status!=='committed')return null;
  const c=out.result.combat,before=s.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;
  if(!c&&chosen.goal.tactic==='projection-severance')return {state:out.state,simultaneous:false,report:{actorId:b,kind:'projection-severance',at:out.state.time,established:out.result.success,damage:0}};
+ if(!c&&chosen.planned.t.soul?.kind==='raise-soul-ward')return {state:out.state,simultaneous:false,report:{actorId:b,kind:'soul-ward',at:out.state.time,established:out.result.success,damage:0}};
  const staminaDelta=(after.living.health.stamina??0)-(before.living.health.stamina??0);
  // Only the player's actual resource changes and visible response are
  // projected, not the opponent's reserve, roll or undisclosed capability.
