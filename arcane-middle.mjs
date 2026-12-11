@@ -43,6 +43,25 @@ export function projectionLimits(s,a,k){const m=s.arcane?.[a],l=m&&s.arcaneLaws[
 const projected=(s,a,m,k,seconds=0,outlet=0)=>{const v=activeSustainedCircuits(s,a,m,seconds).find(x=>x.spell===k&&x.projection),pos=position(s,a),p=v&&outletPoint(v,outlet);return p&&pos&&m.stability&&s.actors[a].living?.health.hp&&distance(pos,p)<=tether(s,a,s.arcaneLaws[m.law],m,k)?v:null;};
 const fundedSustainedCircuits=(s,a,m,seconds=0)=>slots.map(k=>m?.middle?.[k]).filter(v=>active(s,a,v,seconds));
 export function activeSustainedCircuits(s,a,m,seconds=0){return fundedSustainedCircuits(s,a,m,seconds).filter(v=>!arcaneLayerSuppressed(s,a,'sustained',v));}
+// A paid change of bodily position can physically overextend a live
+// tether. Arcane owns the resulting outlet loss; it never wounds the
+// body, erases learned design, or introduces another combatant.
+export function reconcileProjectionDisplacement(s,a,from){
+ const m=s.arcane?.[a],pos=s.actors[a]&&position(s,a),losses=[];
+ if(s.embodiedAscension!==true||!m?.middle||!pos||!from||distance(from,pos)===0)return losses;
+ const l=s.arcaneLaws[m.law];
+ for(const v of fundedSustainedCircuits(s,a,m)){
+  if(!v.projection||!m.middle.personalProjections?.[v.spell])continue;
+  const limit=tether(s,a,l,m,v.spell);
+  if(distance(from,v.projection)<=limit&&distance(pos,v.projection)>limit){
+   const outlets=v.echo?[0,1]:[0];v.until=s.time;
+   losses.push({actorId:a,spell:v.spell,outlets,reason:'tether-overextended'});
+  }else if(v.echo&&distance(from,v.echo)<=limit&&distance(pos,v.echo)>limit){
+   v.echo=null;losses.push({actorId:a,spell:v.spell,outlets:[1],reason:'tether-overextended'});
+  }
+ }
+ return losses;
+}
 function sustainSlot(s,a,l,m,subject){
  const d=m.middle??{},sp=s.arcaneSpells[subject],parallel=perfect(s,a,l);
  const same=slots.find(k=>d[k]?.spell===subject);
