@@ -1764,6 +1764,28 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
   const spellTask={...structuredClone(n.targets['cast-8']),context:{...n.targets['cast-8'].context,actorId:'b'}};
   assert.ok(!prepareArcaneUse(n,{actorId:'b'},spellTask).reason);reject(n,'wrong-layer');
   const unaware=structuredClone(n);unaware.actors.a.knowledge=unaware.actors.a.knowledge.filter(k=>k!=='fact-palimpsest-peer');reject(unaware,'overwrite-layer');
+  // Independent World counterplay uses the observed spell's identity
+  // and the same contest, not privileged inspection of the opponent.
+  {
+   const {combatAwareness}=await import('./npc-combat.mjs');
+   const {inspectArcaneManifestation}=await import('./engine.mjs');
+   let npc=structuredClone(n);
+   for(const actor of Object.values(npc.actors)){const h=actor.living?.health;if(h){h.hp=h.maxHp;h.stamina=h.maxStamina;}}
+   npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+   npc.actors.a.combatCoordinates={location:'yard',x:0,y:0};npc.actors.b.combatCoordinates={location:'yard',x:5,y:0};
+   npc.targets['world-layer-probe']={location:'yard',progress:0,context:{actorId:'b',description:'An observed sustained magical application',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-manual'],successFacts:[]},arcaneUse:{spell:'spell-8',application:'heat'},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30}};
+   validate(npc);assert.equal(combatAwareness(npc,'a').threats.size,0);
+   const probe=resolve(npc,{...q(npc,'world-layer-probe','attempt'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));npc=probe.state;
+   const awareness=combatAwareness(npc,'a');assert.deepEqual(awareness.threats.get('b')?.arcaneLayerContact,{form:'sustained',spell:'spell-8'});
+   const unrecognized=structuredClone(npc);unrecognized.actors.a.knowledge=unrecognized.actors.a.knowledge.filter(k=>k!=='fact-manual');assert.equal(combatAwareness(unrecognized,'a').threats.get('b')?.arcaneLayerContact,undefined);
+   npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);
+   const plan=inspectArcaneManifestation(npc,'a','gm',{kind:'overwrite-world-layer',subject:root,expression:{owner:'b',spell:'spell-8'}});assert.ok(plan.ready,JSON.stringify(plan));
+   const request=nextNpcTurn(npc,'world');assert.ok(request);
+   const counter=resolve(npc,request,'world');assert.equal(counter.result.status,'committed',JSON.stringify(counter.result));assert.equal(counter.result.arcaneCultivation?.kind,'overwrite-world-layer',JSON.stringify(counter.result));assert.ok(counter.result.success,JSON.stringify(counter.result));
+   assert.equal(counter.result.manaDelta,-plan.manaCost);assert.equal(counter.state.time,npc.time+6);assert.equal(counter.state.arcane.a.apex.world.until,oldWorld);
+   assert.deepEqual(counter.state.arcane.b.middle.sustained,npc.arcane.b.middle.sustained);assert.equal(counter.state.actors.b.mana,npc.actors.b.mana);assert.equal(counter.state.actors.b.living.health.hp,npc.actors.b.living.health.hp);
+   assert.ok(arcaneLayerSuppressed(counter.state,'b','sustained',counter.state.arcane.b.middle.sustained));assert.deepEqual(resolve(counter.state,request,'world'),counter);validate(counter.state);
+  }
   const mana=n.actors.a.mana,req=q(n,'overwrite-layer'),out=resolve(n,req,'player');assert.ok(out.result.success,JSON.stringify(out.result));n=out.state;
   assert.equal(n.actors.a.mana,mana-n.arcaneLaws.ac.apex.lawCost-av(n).spells['spell-8'].mu);assert.equal(n.actors.b.mana,peerMana);assert.deepEqual(n.arcane.b,originalPeer);assert.equal(n.arcane.a.apex.world.until,oldWorld);
   assert.deepEqual(out.result.arcaneCultivation.overwrittenLayer,{owner:'b',form:'sustained',spell:'spell-8',until:original.until});
@@ -1796,6 +1818,22 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
    const pReq={...q(duel,portable.targetId),actorId:'b'},pOut=resolve(duel,pReq,'defender');assert.ok(pOut.result.success,JSON.stringify(pOut.result));assert.equal(pOut.result.manaDelta,-portable.manaCost);
    assert.deepEqual(pOut.state.arcane.b.middle.sustained,original);assert.equal(pOut.state.arcane.a.apex.world.overwritten,undefined);assert.equal(pOut.state.arcane.a.apex.world.until,duel.arcane.a.apex.world.until);
    assert.ok(!prepareArcaneUse(pOut.state,{actorId:'b'},spellTask).reason);assert.deepEqual(resolve(pOut.state,pReq,'defender'),pOut);validate(pOut.state);
+   // The affected independent practitioner can answer a known attacker
+   // without being granted a restoration or a cast by the GM.
+   {
+    let npc=structuredClone(duel);
+    for(const actor of Object.values(npc.actors)){const h=actor.living?.health;if(h){h.hp=h.maxHp;h.stamina=h.maxStamina;}}
+    npc.actors.b.controller='world';npc.actors.b.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+    npc.actors.a.combatCoordinates={location:'yard',x:0,y:0};npc.actors.b.combatCoordinates={location:'yard',x:2,y:0};
+    npc.targets['world-resistance-probe']={location:'yard',progress:0,context:{actorId:'a',description:'A probing strike from the suppressor',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};
+    validate(npc);const probe=resolve(npc,q(npc,'world-resistance-probe','attempt'),'player');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));npc=probe.state;
+    npc.time=Math.max(npc.time,npc.actors.b.agency.routine.nextAt);
+    const request=nextNpcTurn(npc,'world');assert.ok(request);assert.equal(request.actorId,'b');
+    const result=resolve(npc,request,'world');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.arcaneCultivation?.kind,'resist-world-layer',JSON.stringify(result.result));assert.ok(result.result.success,JSON.stringify(result.result));
+    assert.ok(result.result.manaDelta<0);assert.equal(result.state.time,npc.time+6);assert.equal(result.state.arcane.a.apex.world.overwritten,undefined);
+    assert.equal(result.state.arcane.a.apex.world.until,oldWorld);assert.deepEqual(result.state.arcane.b.middle.sustained,original);assert.ok(!prepareArcaneUse(result.state,{actorId:'b'},spellTask).reason);
+    assert.deepEqual(resolve(result.state,request,'world'),result);validate(result.state);
+   }
    const reg=gm(duel,{targets:{'restore-own-layer':target}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));duel=reg.state;
    const {prepareArcane}=await import('./arcane.mjs');
    const request={...q(duel,'restore-own-layer'),actorId:'b'},plan=prepareArcane(duel,request,target);
