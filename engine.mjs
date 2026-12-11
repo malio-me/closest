@@ -2764,7 +2764,7 @@ function localNpcNativeApplication(s,a,t){
  if(!t?.context||t.location!==s.actors[a].location||Object.hasOwn(t,'secret')||t.context.actorId!==a||!t.context.uses||t.context.requiresKnowledge.some(k=>!s.actors[a].knowledge.includes(k)))return false;
  if(ordinarySoulObservation(t)||ordinarySpatialApplication(t,true)||ordinaryGenesisApplication(t,true))return true;
  if(ordinaryCovenantApplication(t)&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===a)return true;
- if(t.arcaneUse&&Object.keys(t).every(k=>['location','progress','context','arcaneUse'].includes(k))&&Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k)))return true;
+ if(t.arcaneUse&&Object.keys(t).every(k=>['location','progress','context','arcaneUse'].includes(k))&&Object.keys(t.arcaneUse).every(k=>['spell','application','point'].includes(k)))return true;
  if(t.runicUse&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k))&&s.runicArtifacts?.[t.runicUse.site]?.owner===a)return true;
  return false;
 }
@@ -4350,7 +4350,7 @@ function npcCombatAlternatives(s,q,goal,principal,awareness){
  const [input,key,original]=delivery,base={template:goal.targetId,investment:c.investment??1,...(c.kind==='strike'?{opponent:c.opponent,tempo:c.tempo??'quick'}:{})};
  const candidates=[];
  for(const method of npcApplicationMethods(s,a)){
-  if(method.input!==input||method.id===original)continue;
+  if(method.input!==input||typeof method.id!=='string'||method.id===original)continue;
   const x=composeCombat(s,a,{...base,[key]:method.id},awareness);if(!x)continue;
   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
   try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{continue;}
