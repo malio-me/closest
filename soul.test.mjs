@@ -1206,6 +1206,29 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
     assert.ok(duel.actors.c.living.health.hp>0);assert.deepEqual(duel.souls.a.manifestations.chorus.links,['b','c']);
     duel.actors.c.agency.goals=[{id:'sever-linked-contact',targetId:'peer-raise-ward',intent:'cultivate-soul',motive:'survival',priority:100,repeat:false,done:false}];
     const {prepareSoul}=await import('./soul.mjs'),ward=prepareSoul(duel,{actorId:'c',targetId:'peer-raise-ward'},duel.targets['peer-raise-ward']);assert.equal(ward.reason,undefined,JSON.stringify(ward));
+    // The same observed peer can defend against an indirect transmission
+    // when the direct target has no independently executable response.
+    const {chorusEchoRecipients}=await import('./soul-manifestation.mjs');
+    assert.deepEqual(chorusEchoRecipients(duel,'a','b',expression.id,undefined,2),['c']);
+    const secondary=structuredClone(duel),echoRequest=q(secondary,'bell-b','attempt');
+    const protectedPeer=resolveEncounter(secondary,echoRequest,'player');
+    assert.equal(protectedPeer.result.status,'committed',JSON.stringify(protectedPeer.result));
+    const echoReaction=protectedPeer.result.combat.exchange?.reaction;
+    assert.equal(echoReaction?.actorId,'c',JSON.stringify(protectedPeer.result));
+    assert.equal(echoReaction.kind,'soul-ward');assert.equal(echoReaction.established,true);
+    assert.equal(protectedPeer.state.time,secondary.time+2);assert.equal(protectedPeer.state.revision,secondary.revision+2);
+    assert.equal(protectedPeer.state.souls.c.su,secondary.souls.c.su-ward.p.su);
+    for(const k of ['coherence','integrity','consciousness'])assert.equal(protectedPeer.state.souls.c[k],secondary.souls.c[k]);
+    assert.equal(protectedPeer.state.actors.c.living.health.hp,secondary.actors.c.living.health.hp);
+    assert.deepEqual(protectedPeer.state.souls.a.manifestations.chorus.links,['b']);
+    assert.deepEqual(protectedPeer.result.combat.soulChorus?.echoes??[],[]);
+    assert.deepEqual(protectedPeer.state.souls.d,secondary.souls.d);
+    assert.equal(protectedPeer.state.souls.a.su,secondary.souls.a.su-24);
+    assert.equal(protectedPeer.state.souls.a.manifestations.personalChoruses[expression.id].transmissions,secondary.souls.a.manifestations.personalChoruses[expression.id].transmissions);
+    const echoReplay=resolveEncounter(protectedPeer.state,echoRequest,'player');
+    assert.deepEqual(echoReplay.state,protectedPeer.state);assert.deepEqual(echoReplay.result,protectedPeer.result);validate(protectedPeer.state);
+    // No secondary response is offered for a focused single-soul application.
+    assert.deepEqual(chorusEchoRecipients(duel,'a','b',expression.id,'unknown-application',2),[]);
     validate(duel);const request=q(duel,'bell-c','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
     const response=out.result.combat.exchange?.reaction;assert.equal(response?.kind,'soul-ward',JSON.stringify(out.result));assert.equal(response.established,true);assert.equal(response.at,duel.time+ward.action.seconds);
     assert.equal(out.state.time,duel.time+2);assert.equal(out.state.revision,duel.revision+2);
