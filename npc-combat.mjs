@@ -115,6 +115,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  if(g.tactic==='projection-guidance')return 30+Math.floor((traits.ambition-caution)/2)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='projection-restoration')return 40+Math.floor((traits.ambition-caution)/2)+Math.floor(traits.diligence/10)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='projection-severance')return 70+Math.floor((caution+traits.diligence)/4)-Math.floor(hurt/2)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+ if(g.tactic==='world-layer-resistance')return 65+Math.floor((traits.ambition+traits.diligence)/4)-Math.floor(hurt/2)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='retreat')return hurt+Math.floor(hurt*caution/100)+caution+fear-70-Math.floor(traits.ambition/2)+(exhausted?40:0)+failedResistance(awareness)*Math.floor((caution+traits.diligence)/5)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(!c){
   const d=recoveryDefinition(s,a,s.targets[g.targetId]);
