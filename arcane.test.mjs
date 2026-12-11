@@ -2414,8 +2414,8 @@ test('a First Arcana cartographer guides witnessed celestial apertures rather th
  const peer=structuredClone(s.actors.a),peerArcane=structuredClone(s.arcane.a);
  let subject;[s,subject]=await personalManifestationFormula(s,'Wandering Celestial Atlas',s.arcaneSpells['spell-13'].components.map(k=>k==='flame'?'wind':k));
  s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
- const task=(point,application,description)=>({location:'yard',progress:0,context:{actorId:'a',description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[]},arcaneUse:{spell:'spell-13',application,point}});
- const reg=gm(s,{targets:{'atlas-first':task({x:50,y:0},'illuminate','Illuminate an inaccessible eastern star inscription'),'atlas-second':task({x:12,y:44},'illuminate','Trace the northern star inscription')}});
+ const task=(point,application,description,fact)=>({location:'yard',progress:0,context:{actorId:'a',description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[fact]},arcaneUse:{spell:'spell-13',application,point}});
+ const reg=gm(s,{facts:{'fact-atlas-east':{entityId:'mechanism',kind:'fact',text:'The eastern star inscription is legible',discovery:'resolved'},'fact-atlas-north':{entityId:'mechanism',kind:'fact',text:'The northern star inscription is legible',discovery:'resolved'}},targets:{'atlas-first':task({x:50,y:0},'illuminate','Illuminate an inaccessible eastern star inscription','fact-atlas-east'),'atlas-second':task({x:12,y:44},'illuminate','Trace the northern star inscription','fact-atlas-north')}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
  const design={kind:'raise-release',subject,expression:{mode:'relay',form:'Two wandering rings inscribed with celestial coordinates',anchors:[{x:24,y:0},{x:-12,y:0}]}};
  const execute=(state,design,actor='a',principal='player')=>{
