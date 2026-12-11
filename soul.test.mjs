@@ -1237,3 +1237,29 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  const focusedChoice={soulCast:{...choice.soulCast,chorusApplication:'single-bell'}};assert.ok(inspectCombatComposition(s,'a','player',focusedChoice).ready);
  const beforeFocus=s,focusedRequest=q(s,'bell-focus','attempt'),focused=resolve(s,focusedRequest,'player');assert.ok(focused.result.success,JSON.stringify(focused.result));assert.equal(focused.result.soulUse.suDelta,-26);assert.equal(focused.result.combat.soulChorus.application,'single-bell');assert.deepEqual(focused.result.combat.soulChorus.echoes,[]);assert.deepEqual(focused.state.souls.c,beforeFocus.souls.c);assert.equal(focused.state.souls.a.manifestations.personalChoruses[expression.id].applications['single-bell'].contacts,1);assert.deepEqual(resolve(focused.state,focusedRequest,'player'),focused);validate(focused.state);
 });
+
+
+test('an individually authored Soul vessel preserves a finite living identity imprint beyond its originating projection',async()=>{
+ const {inspectSoulMethod}=await import('./engine.mjs');
+ let s=projected(2);s=observeEcho(s);s=step(s,'analyse','attempt');s=fill(s);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ const p=inspectSoulMethod(s,'a','player',{name:'Lantern of the Returning Self',template:'analyse',facets:['facet-1','facet-2'],personal:true,form:'projection'});
+ assert.ok(p.ready,JSON.stringify(p));const proof=resolve(s,{...q(s,p.targetId,'attempt'),inputs:p.inputs},'player');assert.ok(proof.result.success);s=proof.state;s.embodiedAscension=true;s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s=fill(s);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ // The imprint must preserve the existing condition, not conjure a perfect soul.
+ s.souls.a.integrity=80;s.souls.a.consciousness=70;
+ const design={name:'Vessel of the Returning Self',appearance:'A hollow lantern containing the owner’s spiritual silhouette'};
+ const reg=gm(s,{targets:{vessel:t('manifest-soul-vessel',{subject:p.methodId,su:16,seconds:6,expression:design}),returnSelf:t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'returnSelf');
+ const req=q(s,'vessel'),made=resolve(s,req,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.ok(made.result.success);assert.deepEqual(resolve(made.state,req,'player'),made);
+ assert.equal(made.state.souls.a.su,s.souls.a.su-16);assert.equal(made.state.souls.a.essence,s.souls.a.essence-5);s=made.state;reject(s,'vessel');reject(s,'returnSelf');validate(s);
+ const v=s.souls.a.manifestations.vessel;assert.equal(v.integrity,80);assert.equal(v.consciousness,70);assert.equal(v.remaining,1);assert.equal(v.anchor,'anchor-1');
+ // A real spiritual contact changes the same living soul and HP.
+ s.souls.a.coherence=1;s=step(s,'spirit','practice');assert.ok(s.souls.a.integrity<80);s=step(s,'stabilize');
+ // At the natural projection deadline the distinct vessel remains available.
+ s.time=s.souls.a.manifestations.projection.until;assert.equal(sv(s).manifestations.projection.active,false);assert.equal(sv(s).personalVessels[0].presence.active,true);
+ const before=structuredClone(s),restore=q(s,'returnSelf'),out=resolve(s,restore,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.deepEqual(resolve(out.state,restore,'player'),out);
+ assert.equal(out.state.souls.a.integrity,80);assert.equal(out.state.souls.a.consciousness,70);assert.equal(out.state.souls.a.su,before.souls.a.su-8);assert.equal(out.state.souls.a.essence,before.souls.a.essence);assert.deepEqual(out.state.actors.a.living.health,before.actors.a.living.health);assert.equal(out.state.souls.a.manifestations.personalVessels[p.methodId].restorations,1);assert.equal(out.state.souls.a.manifestations.vessel.remaining,0);reject(out.state,'returnSelf');validate(out.state);
+ const late=structuredClone(before);late.time=v.until;reject(late,'returnSelf');
+ const corrupt=structuredClone(out.state);corrupt.souls.a.manifestations.vessel.remaining=2;assert.throws(()=>validate(corrupt),/invalid personal Soul vessel/);
+});
