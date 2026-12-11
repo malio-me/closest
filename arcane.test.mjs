@@ -2000,10 +2000,38 @@ test('an individually authored early Arcane projection guides a real remote cast
   assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  }
  severed.time=originalUntil;const rebuilt=step(fill(severed),'puppet');assert.deepEqual(rebuilt.arcane.a.middle.sustained.echo,{x:-14,y:0});assert.equal(rebuilt.arcane.a.middle.personalProjections[id].applications['spell-1'],1);validate(rebuilt);
+ // An independent caster can choose a useful echo repair in combat.
+ // Begin from a fresh divided circuit, then actually sever the echo.
+ {
+  let duel=step(structuredClone(rebuilt),'guide');
+  duel.actors.b.combatCoordinates.x=-10;
+  const cutPlan=prepareArcane(duel,requestCounter,t('sever-projection',{subject:id,expression:{owner:'a',point:{x:-14,y:0}},seconds:3}));
+  assert.ok(!cutPlan.reason,JSON.stringify(cutPlan));
+  duel.actors.b.mana-=cutPlan.action.cost;duel.time+=cutPlan.action.seconds;applyArcane(duel,requestCounter,cutPlan,true);
+  assert.equal(duel.arcane.a.middle.sustained.echo,null);
+  for(const actor of Object.values(duel.actors)){const h=actor.living?.health;if(h){h.hp=h.maxHp;h.stamina=h.maxStamina;}}
+  duel.actors.a.controller='world';duel.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  duel.actors.b.combatCoordinates.x=2;
+  duel.targets['repair-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+  validate(duel);const probe=resolve(duel,{...q(duel,'repair-probe','attempt'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));duel=probe.state;
+  duel.actors.b.combatCoordinates.x=-40;
+  duel.time=Math.max(duel.time,duel.actors.a.agency.routine.nextAt);
+  const echoCast={arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true,outlet:1}};
+  assert.equal(inspectCombatComposition(duel,'a','gm',echoCast).ready,false);
+  const req=nextNpcTurn(duel,'world');assert.ok(req);
+  const repair=resolve(duel,req,'world');assert.equal(repair.result.status,'committed',JSON.stringify(repair.result));assert.equal(repair.result.arcaneCultivation?.kind,'restore-projection-outlet',JSON.stringify(repair.result));assert.ok(repair.result.success,JSON.stringify(repair.result));
+  assert.equal(repair.result.manaDelta,-mu);assert.equal(repair.state.time,duel.time+6);
+  assert.deepEqual(repair.state.arcane.a.middle.sustained.echo,{x:-14,y:0});
+  assert.equal(repair.state.arcane.a.middle.sustained.until,duel.arcane.a.middle.sustained.until);
+  assert.deepEqual(repair.state.arcane.a.middle.personalProjections,duel.arcane.a.middle.personalProjections);
+  assert.equal(repair.state.actors.b.living.health.hp,duel.actors.b.living.health.hp);
+  assert.ok(inspectCombatComposition(repair.state,'a','gm',echoCast).ready);
+  assert.deepEqual(resolve(repair.state,req,'world'),repair);validate(repair.state);
+ }
  // A real bodily movement is capable of breaking a stretched magical
  // tether. Test the paid shared movement path, not a manufactured hit.
  {
-  const movement=(from,to)=>({location:'yard',progress:0,context:{actorId:'a',description:'Traverse the disclosed yard',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},repeatable:true}});
+  const movement=(from,to)=>({location:'yard',progress:0,context:{actorId:'a',description:'Traverse the disclosed yard',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},repeatable:true}});
   const exercise=(state,from,to)=>{const copy=structuredClone(state);copy.actors.a.living.health.stamina=copy.actors.a.living.health.maxStamina;
    const registered=gm(copy,{targets:{'tether-movement':movement(from,to)}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
    const before=registered.state,req=q(before,'tether-movement','attempt'),out=resolve(before,req,'player');
