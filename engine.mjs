@@ -2495,7 +2495,10 @@ export function resolveWithinTime(s,q,principal,completeBy,allowReaction=false){
 const exchangeNative=['martialUse','martialIntentUse','arcaneUse','runicUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse','godhoodUse'];
 function localExchange(p){
  const t=p.t,c=t.combat;
- return c?.repeatable===true&&(['strike','guard','reposition','reinforce'].includes(c.kind)||c.kind==='control'&&['grapple','disarm','escape','maintain','pin','capture'].includes(c.mode))&&Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k))&&
+ // A specific granted Covenant contact is deliberately single-use.
+ // Its inability to recur does not make its preparation instantaneous.
+ const grantedContact=c?.kind==='strike'&&c.scaling==='native'&&p.covenant?.consumePermission&&!p.covenant.proof&&!p.covenant.networkUse&&['cooperative','projection','embodiment'].includes(t.covenantUse?.mode)&&t.context?.uses===1&&t.context.successFacts.length===0;
+ return (c?.repeatable===true||grantedContact)&&(['strike','guard','reposition','reinforce'].includes(c.kind)||c.kind==='control'&&['grapple','disarm','escape','maintain','pin','capture'].includes(c.mode))&&Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k))&&
   !p.arena&&!p.sponsorship&&!p.circlePrize&&!p.patronageEffect&&!p.utility&&!p.grand&&!p.support&&!p.travel;
 }
 // Close native bodily delivery has an observable physical carrier. A
@@ -2610,11 +2613,11 @@ function independentContact(s,plan,incoming){
  // local manifestation is eligible; its live patron must not be a combatant.
  const sacred=s.mysticism?.[a],manifest=sacred?.manifestation;
  const directSacred=!!(sacred?.proofs.length>=6&&t.mysticismUse?.mode==='manifestation'&&['magical','spiritual'].includes(c.damageKind)&&!c.weapon&&plan.mysticism?.kind==='use-manifestation'&&!plan.mysticism.source&&manifest?.site===t.mysticismUse.site&&manifest.remaining>=(plan.mysticism.combatUses??1)&&sacred.patron!==incoming.t.context.actorId);
- // A local cooperative technique may use an independently granted,
- // target-bound permission from a third party. Its holder pays CRU and
- // strain; neither the opponent nor a shared network may fund the action.
- const cv=s.covenant?.[a],cp=plan.covenant,pact=s.covenantPacts?.[cp?.pactId];
- const directCovenant=!!(cv?.proofs.length>=7&&t.covenantUse?.mode==='cooperative'&&['magical','spiritual'].includes(c.damageKind)&&!c.weapon&&cp?.consumePermission&&!cp.proof&&!cp.networkUse&&cp.cru>0&&pact?.initiator===a&&pact.spirit!==incoming.t.context.actorId&&pact.state?.permission?.mode==='cooperative'&&s.actors[pact.spirit]?.location===t.location);
+ // Independently authorized single-pact contacts may be local or
+ // projected. The spirit must remain distinct from both combatants;
+ // native preparation has already bound the exact source and mission.
+ const cv=s.covenant?.[a],cp=plan.covenant,pact=s.covenantPacts?.[cp?.pactId],mode=t.covenantUse?.mode,grant=pact?.state?.permission;
+ const directCovenant=!!(cv?.proofs.length>=({cooperative:7,projection:8,embodiment:9}[mode]??Infinity)&&['magical','spiritual'].includes(c.damageKind)&&!c.weapon&&cp?.consumePermission&&!cp.proof&&!cp.networkUse&&cp.cru>0&&pact?.initiator===a&&pact.spirit!==incoming.t.context.actorId&&grant?.mode===mode&&s.actors[pact.spirit]?.location===grant.source&&(mode==='projection'?grant.source!==t.location:grant.source===t.location));
  if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!directBlade&&!projection&&!directRunic&&!directSpatial&&!directGenesis&&!directDivine&&!directSacred&&!directCovenant||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
  // distinct participants. Neither consumes another actor's resource.

@@ -291,6 +291,51 @@ test('a spirit and practitioner independently authorize and manifest a renewable
   const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
   assert.equal(resolve(out.state,req(out.state,a,'attempt','guardian'),'player').result.reason,'covenant-capability');
  }
+ // The same real pact can independently consent to a single-use remote
+ // strike. Earn projection first, then compare separately trained Arcane
+ // opposition with an exact fresh permission, never a repeatable attack.
+ {
+  const {resolveEncounter}=await import('./engine.mjs');
+  const {middleSetup:acSetup,midReady:acReady,midProof:acProof,step:acStep,fill:acFill}=await import('./arcane-test-fixture.mjs');
+  const mage=acFill(acStep(acProof(acReady(7,acSetup(3,undefined,true)),7),'circle-7'));
+  let duel=structuredClone(s);const owner=duel.actors[a],spirit=duel.actors[b];
+  owner.controller='player';delete owner.agency;owner.combatCoordinates={location:'grove',x:0,y:0};
+  spirit.controller='spirit-owner';delete spirit.agency;spirit.location='hill';
+  // Discard the unused guardian permission by the spirit's real
+  // revocation, rather than substituting a different requested target.
+  duel.targets.revoke={...t('revoke-technique',{subject:'pact2',dc:1}),location:'hill'};
+  const actIn=(state,who,intent,id,principal)=>{const request=req(state,who,intent,id),out=resolve(state,request,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));validate(out.state);return out.state;};
+  duel=actIn(duel,b,'cultivate-covenant','revoke','spirit-owner');
+  duel.targets.practiceProjection={...structuredClone(projection),context:context(a,'Witness the remote cooperative method')};
+  duel.targets.practiceGrant=auth('practiceProjection','project-spirit','hill');duel.targets.practiceGrant.covenant.dc=1;
+  duel=actIn(duel,b,'cultivate-covenant','practiceGrant','spirit-owner');
+  duel=actIn(duel,a,'attempt','practiceProjection','player');assert.equal(v(duel).grade.number,8);
+  // Native recovery before the encounter, not a second grant or free CRU.
+  for(const id of [a,b]){const local=duel.actors[id].location;duel.targets['regulate-'+id]={...t('regulate',{amount:4,dc:1}),location:local};duel.targets['resonate-'+id]={...t('resonate',{amount:4,dc:1}),location:local};const principal=id===a?'player':'spirit-owner';while(m(duel,id).strain)duel=actIn(duel,id,'cultivate-covenant','regulate-'+id,principal);while(m(duel,id).cru<v(duel,id).resonance.capacity)duel=actIn(duel,id,'cultivate-covenant','resonate-'+id,principal);while(m(duel,id).strain)duel=actIn(duel,id,'cultivate-covenant','regulate-'+id,principal);}
+  const entities={},facts={};
+  for(const [id,x] of Object.entries(mage.world.entities))if(!duel.world.entities[id]){const {revision,...rest}=x;entities[id]=rest;}
+  for(const [id,x] of Object.entries(mage.world.facts))if(!duel.world.facts[id]){const {revision,...rest}=x;facts[id]=rest;}
+  duel.time=Math.max(duel.time,mage.time);
+  const reg=resolve(duel,{requestId:'covenant-mage',campaignId:duel.campaignId,rulesVersion:duel.rulesVersion,expectedRevision:duel.revision,intent:'gm-register',inputs:{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells}},'gm');assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));duel=reg.state;
+  duel.actors.rival={...structuredClone(mage.actors.a),controller:'world',location:'grove',attribute:100,proficiency:0,combatCoordinates:{location:'grove',x:1,y:0},agency:{...agency([]),personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},routine:{interval:1,nextAt:0},combatTactics:true}};
+  duel.arcane={rival:structuredClone(mage.arcane.a)};
+  for(const id of [a,'rival']){const h=duel.actors[id].living.health;h.hp=h.maxHp;if(Number.isSafeInteger(h.maxStamina))h.stamina=h.maxStamina;}
+  duel.targets.probe={location:'grove',progress:0,context:{...context(a,'Observed opponent'),seconds:1},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',repeatable:true}};
+  duel=actIn(duel,a,'attempt','probe','player');
+  duel.targets.projectedAttack={location:'grove',progress:0,context:context(a,'Deliver the authorized wind spirit contact'),covenantUse:{law:'cv',pact:'pact2',mode:'projection'},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'spiritual',scaling:'native'}};
+  duel.targets.projectedGrant=auth('projectedAttack','project-spirit','hill');duel.targets.projectedGrant.covenant.dc=1;
+  duel.targets.reciprocal={location:'grove',progress:0,context:{...context('rival','Return a prepared spell'),cost:0,requiresKnowledge:['fact-manual']},arcaneUse:{spell:'spell-6',application:'heat'},combat:{kind:'strike',opponent:a,damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+  duel.actors.rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+  assert.equal(getPlan(duel,duel.targets.projectedAttack,a,'projectedAttack').reason,'covenant-capability');
+  duel=actIn(duel,b,'cultivate-covenant','projectedGrant','spirit-owner');
+  const native=getPlan(duel,duel.targets.projectedAttack,a,'projectedAttack');assert.equal(native.reason,undefined,JSON.stringify(native));assert.ok(!native.proof);
+  const request=req(duel,a,'attempt','projectedAttack'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
+  assert.equal(out.state.time,duel.time+4);assert.equal(out.state.revision,duel.revision+2);assert.equal(m(out.state).cru,m(duel).cru-native.cru);assert.equal(m(out.state).strain,m(duel).strain+native.strain);
+  assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(m(out.state,b),m(duel,b));assert.equal(out.state.actors[b].location,'hill');assert.deepEqual(m(out.state).proofs,m(duel).proofs);
+  assert.equal(out.state.actors.rival.living.health.hp,duel.actors.rival.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.hp,duel.actors.a.living.health.hp-out.result.combat.exchange.reaction.damage);
+  const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
+  console.log('Earned Covenant projection versus Circle VII '+JSON.stringify({output:out.result.combat.offense.potentialDamage,damage:out.result.combat.damage,replyDamage:out.result.combat.exchange.reaction.damage,cru:native.cru,strain:native.strain,elapsed:4,opening:{covenant:duel.actors.a.living.health.hp,arcane:duel.actors.rival.living.health.hp}}));
+ }
  const formation=step(a,'npc-turn',a);assert.equal(formation.npcAction.targetId,'guardian');assert.equal(formation.covenant.guardian.name,'Living veil');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(s.targets.guardian.context.uses,1);
  const hit=step('attacker','attempt','strike','attacker');assert.equal(hit.combat.covenantProtection.guardian,true);assert.equal(s.covenantPacts.pact2.state.guardian.remaining,0);
  assert.equal(s.targets.guardian.context.uses,1);assert.equal(s.covenantPacts.pact2.state.permission,undefined);
