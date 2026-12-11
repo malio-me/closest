@@ -4200,6 +4200,32 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    }
  };
  for(const [id,target] of localTargets)if(target.runic?.kind==='raise-personal-lattice')offerLatticeActivation(id,target);
+ // A first personal vessel is an actual creative development choice.
+ // A practitioner who has experienced spiritual injury may prepare for
+ // future loss; a healthy or already established practitioner does not
+ // repeatedly mint or raise temporary imprints while idle. Prefer an
+ // authored personal expression; otherwise derive a plain individual
+ // expression from a proved method, leaving its appearance open to GM authorship.
+ const soul=s.souls?.[actorId],vessels=soul?.manifestations?.personalVessels;
+ if(soul?.proofs.length>=9&&soul.integrity<100&&soul.integrity>0&&soul.consciousness>0){
+  let offered=false;
+  const offerFirstVessel=(id,target)=>{
+   const p=target.soul;
+   if(!plainTraining(target,'soul')||p.kind!=='manifest-soul-vessel'||vessels?.[p.subject]||p.expression?.mode||authored.has(id))return false;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:target}};
+   if(planAction(planning,{actorId,targetId:id,intent:'cultivate-soul'},principal).reason)return false;
+   add('soul',target,id,'growth',50);return true;
+  };
+  for(const [id,target] of localTargets)if(target.soul?.kind==='manifest-soul-vessel'&&offerFirstVessel(id,target)){offered=true;break;}
+  if(!offered&&!Object.keys(vessels??{}).length)for(const [key,source] of Object.entries(s.targets)){
+   if(!key.startsWith('original-soul-')||!key.endsWith('-prove')||source.soulAccess?.personal!==actorId||!['projection','incarnation'].includes(source.soulAccess.form))continue;
+   const subject=key.slice(0,-6),name=s.world?.entities[subject]?.name;
+   if(!name||!soulMethodProven(s,actorId,subject))continue;
+   const expression={name:(name+' · Identity vessel').slice(0,80),appearance:'An individually shaped spiritual imprint of '+a.living.name},target={location:a.location,progress:0,soul:{law:soul.law,kind:'manifest-soul-vessel',subject,expression,seconds:6,dc:8,cost:0,su:16}};
+   const id='native-training-'+hash(['soul',target]).slice(0,32);
+   if(offerFirstVessel(id,target))break;
+  }
+ }
  // A wounded independent practitioner may use its own paid imprint.
  // No idle activation or fabricated consent. It competes with other goals.
  const offerVesselRecovery=(id,target)=>{

@@ -1311,3 +1311,29 @@ test('Myriad Incarnation sustains distinct paid personal identity vessels on sep
   const before=structuredClone(s),restored=act(s,'restore-incarnation');assert.ok(restored.result.success,JSON.stringify(restored.result));s=restored.state;assert.deepEqual(s.souls.a.manifestations.vessel,before.souls.a.manifestations.vessel);assert.equal(s.souls.a.manifestations.parallelVessel.remaining,0);assert.equal(s.souls.a.su,before.souls.a.su-8);assert.equal(rank(s),10);assert.equal(Object.keys(s.actors).length,1);assert.deepEqual(s.actors.a.living.health,before.actors.a.living.health);validate(s);
  }
 });
+
+
+test('congenital Myriad Incarnation embodies a witnessed personal vessel before ordinary Incarnation and an independent practitioner can originate its first vessel',async()=>{
+ const {inspectSoulMethod,nativeProgressionOptions}=await import('./engine.mjs');
+ let s=projected(2,setup('C',false,2,{traits:['myriad-incarnation'],focus:'essence-architecture',advanced:2}));s.embodiedAscension=true;s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s=observeEcho(s);s=step(s,'analyse','attempt');s=fill(s);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ const p=inspectSoulMethod(s,'a','player',{name:'House of the Wandering Soul',template:'analyse',facets:['facet-1','facet-2'],personal:true,form:'projection'});
+ assert.ok(p.ready,JSON.stringify(p));const proof=resolve(s,{...q(s,p.targetId,'attempt'),inputs:p.inputs},'player');assert.ok(proof.result.success,JSON.stringify(proof.result));s=fill(proof.state);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ s.souls.a.coherence=1;s=step(s,'spirit','practice');s=step(s,'stabilize');assert.ok(s.souls.a.integrity<100);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ // No vessel target exists yet: an independently motivated practitioner
+ // can originate a personal imprint through the ordinary paid action.
+ const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:95,diligence:95,caution:70,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ const turn=q(npc,'a','npc-turn'),created=resolve(npc,turn,'world');assert.equal(created.result.status,'committed',JSON.stringify(created.result));assert.equal(created.result.soulCultivation?.kind,'manifest-soul-vessel',JSON.stringify(created.result));assert.ok(created.result.success);assert.equal(created.state.souls.a.essence,npc.souls.a.essence-5);assert.equal(created.state.souls.a.su,npc.souls.a.su-16);assert.equal(created.state.souls.a.manifestations.vessel.method,p.methodId);assert.equal(Object.keys(created.state.actors).length,1);assert.deepEqual(resolve(created.state,turn,'world'),created);validate(created.state);
+ const design={name:'House of the Wandering Soul',appearance:'A translucent doorway carried within the spiritual silhouette'};
+ const reg=gm(s,{targets:{'first-vessel':t('manifest-soul-vessel',{subject:p.methodId,seconds:6,su:16,expression:design}),'mobile-vessel':t('manifest-soul-vessel',{subject:p.methodId,seconds:6,su:20,expression:{...design,mode:'embodied'}}),'vessel-recovery':t('restore-soul-vessel',{subject:p.methodId,seconds:6,su:6}),'vessel-travel':{location:'yard',progress:0,travel:{to:'elsewhere',cost:0,seconds:2}},'vessel-away-hit':{...s.targets.spirit,progress:0,location:'elsewhere'},'vessel-away-stabilize':{...s.targets.stabilize,progress:0,location:'elsewhere'},'vessel-away-recovery':{...t('restore-soul-vessel',{subject:p.methodId,seconds:6,su:6}),location:'elsewhere'}}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'mobile-vessel');s=step(s,'first-vessel');const imprint=s.souls.a.integrity;
+ s.souls.a.coherence=1;s=step(s,'spirit','practice');s=step(s,'stabilize');s=step(s,'vessel-recovery');assert.equal(s.souls.a.integrity,imprint);s=fill(s);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ assert.equal(rank(s),9);assert.equal(s.souls.a.manifestations.incarnation,undefined);assert.equal(s.actors.a.living.development.constitutions[0].expression,'dormant');
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;const {prepareSoul}=await import('./soul.mjs');assert.equal(prepareSoul(legacy,{actorId:'a'},legacy.targets['mobile-vessel']).reason,'soul-capability');
+ const req=q(s,'mobile-vessel'),mobile=resolve(s,req,'player');assert.ok(mobile.result.success,JSON.stringify(mobile.result));assert.equal(mobile.state.souls.a.su,s.souls.a.su-20);assert.equal(mobile.state.souls.a.essence,s.souls.a.essence-7);assert.equal(mobile.state.souls.a.manifestations.vessel.embodied,true);assert.deepEqual(resolve(mobile.state,req,'player'),mobile);s=mobile.state;
+ s=step(s,'vessel-travel','move');s.souls.a.coherence=1;s=step(s,'vessel-away-hit','practice');s=step(s,'vessel-away-stabilize');
+ assert.ok(nativeProgressionOptions(s,'a','player').some(x=>x.kind==='restore-soul-vessel'));const before=s.actors.a.living.health,out=resolve(s,q(s,'vessel-away-recovery'),'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.state.souls.a.integrity,imprint);assert.equal(out.state.souls.a.manifestations.personalVessels[p.methodId].restorations,2);assert.deepEqual(out.state.actors.a.living.health,before);assert.equal(rank(out.state),9);assert.equal(Object.keys(out.state.actors).length,1);validate(out.state);
+});
