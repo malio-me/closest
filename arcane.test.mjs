@@ -2406,3 +2406,52 @@ test('a Myriad Element Origin Arcanist builds a non-flame observatory Domain and
  const again=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-world'&&x.subject===root);assert.ok(again);
  const restored=step(s,again.targetId);assert.deepEqual(restored.arcane.a.apex.personalWorlds[root],history);validate(restored);
 });
+
+test('a First Arcana cartographer guides witnessed celestial apertures rather than replacing or extending the Release',async()=>{
+ const {inspectArcaneManifestation,inspectSpellApplication}=await import('./engine.mjs');
+ let s=advancedReady(13,currentApexSetup(evolutionSetup('eyes-first-arcana')));
+ s=step(fill(s),'express');s=step(fill(s),'study-wind');
+ let subject;[s,subject]=await personalManifestationFormula(s,'Wandering Celestial Atlas',s.arcaneSpells['spell-13'].components.map(k=>k==='flame'?'wind':k));
+ s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ const peer=structuredClone(s.actors.a),peerArcane=structuredClone(s.arcane.a);
+ const task=(point,application,description)=>({location:'yard',progress:0,context:{actorId:'a',description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[]},arcaneUse:{spell:'spell-13',application,point}});
+ const reg=gm(s,{targets:{'atlas-first':task({x:50,y:0},'illuminate','Illuminate an inaccessible eastern star inscription'),'atlas-second':task({x:12,y:44},'illuminate','Trace the northern star inscription')}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const design={kind:'raise-release',subject,expression:{mode:'relay',form:'Two wandering rings inscribed with celestial coordinates',anchors:[{x:24,y:0},{x:-12,y:0}]}};
+ const execute=(state,design,actor='a',principal='player')=>{
+  const p=inspectArcaneManifestation(state,actor,principal,design);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),actorId:actor,inputs:p.inputs},out=resolve(state,request,principal);
+  assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.equal(out.state.time,state.time+p.seconds);assert.deepEqual(resolve(out.state,request,principal),out);validate(out.state);return out;
+ };
+ if(av(s).advanced.release?.active)s.time=s.arcane.a.advanced.release.until;
+ s=execute(s,design).state;
+ const guide={kind:'guide-release-outlet',subject,expression:{index:0,point:{x:12,y:18}}},selection={spell:subject,manifestation:'release',relay:0};
+ assert.equal(inspectArcaneManifestation(s,'a','player',guide).ready,false);
+ assert.equal(inspectSpellApplication(s,'a','player','atlas-second',selection).ready,false);
+ const use=(state,target)=>{
+  const p=inspectSpellApplication(state,'a','player',target,selection);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,target,p.intent),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);return out;
+ };
+ s=use(s,'atlas-first').state;
+ const old=structuredClone(s.arcane.a.advanced.personalReleases[subject]),until=s.arcane.a.advanced.release.until,body=structuredClone(s.actors.a.combatCoordinates);
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...guide,expression:{index:0,point:{x:25,y:0}}}).ready,false);
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...guide,expression:{index:0,point:{x:-12,y:0}}}).ready,false);
+ const disabled=structuredClone(s);disabled.arcane.a.advanced.release.disabledOutlets=[0];assert.equal(inspectArcaneManifestation(disabled,'a','player',guide).ready,false);
+ const moved=execute(s,guide);s=moved.state;
+ assert.deepEqual(moved.result.arcaneCultivation.guidedReleaseOutlet,{foundation:subject,index:0,point:{x:12,y:18}});
+ assert.deepEqual(av(s).advanced.release.anchors,[{x:12,y:18},{x:-12,y:0}]);assert.deepEqual(s.actors.a.combatCoordinates,body);
+ assert.equal(s.arcane.a.advanced.release.until,until);assert.deepEqual(s.arcane.a.advanced.personalReleases[subject],old);
+ assert.equal(inspectArcaneManifestation(s,'a','player',guide).ready,false);
+ const northern=use(s,'atlas-second');assert.deepEqual(northern.result.spellUse.relay,{index:0,origin:{x:12,y:18}});s=northern.state;
+ // Counter-magic must contact the actual guided aperture, not its old place.
+ let duel=structuredClone(s);duel.actors.b={...peer,controller:'defender',combatCoordinates:{location:'yard',x:12,y:18}};duel.arcane.b=peerArcane;
+ duel.actors.b.knowledge=[...new Set([...duel.actors.b.knowledge,duel.arcaneSpells[subject].manual])];
+ const sever={kind:'sever-release-outlet',subject:'spell-13',expression:{owner:'a',foundation:subject,index:0,point:{x:24,y:0}}};
+ assert.equal(inspectArcaneManifestation(duel,'b','defender',sever).ready,false);
+ duel=execute(duel,{...sever,expression:{...sever.expression,point:{x:12,y:18}}},'b','defender').state;
+ assert.deepEqual(duel.arcane.a.advanced.release.disabledOutlets,[0]);assert.equal(duel.arcane.a.advanced.release.until,until);
+ const repaired=execute(duel,{kind:'restore-release-outlet',subject,expression:{index:0}}).state;
+ assert.deepEqual(av(repaired).advanced.release.anchors,[{x:12,y:18},{x:-12,y:0}]);assert.equal(repaired.arcane.a.advanced.release.disabledOutlets,undefined);
+ s.time=until;s=fill(s);
+ const again=execute(s,design).state;assert.deepEqual(av(again).advanced.release.anchors,[{x:24,y:0},{x:-12,y:0}]);assert.equal(again.arcane.a.advanced.release.outletPositions,undefined);assert.deepEqual(again.arcane.a.advanced.personalReleases[subject],old);
+});
