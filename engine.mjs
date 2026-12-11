@@ -2569,6 +2569,10 @@ function preparableStrike(s,p){
 // for currently unarbitrated shared or state-changing native effects.
 function independentContact(s,plan,incoming){
  const t=plan.t,c=t.combat,p=plan.combat,a=t.context.actorId,x=s.actors[a],m=s.arcane?.[a],z=s.souls?.[a],v=s.martial?.[a];
+ // A personal blade strike spends only the committed actor's Vital
+ // Force and exact deployed contacts. Ordinary native bodily defence
+ // cannot spend those contacts; counter/trait effects remain excluded.
+ const directBlade=!!(s.embodiedAscension===true&&v?.awake&&t.martialUse&&!t.martialUse.scope&&c.damageKind==='kinetic'&&!c.weapon&&plan.technique?.personalBlade&&!plan.technique.geography&&!plan.technique.capturedForce&&!s.martialTechniques[t.martialUse.technique]?.bladeConcept);
  // These personal manifestations consume only the prepared SU, with no
  // origin use, shared authority grant or apex identity expenditure.
  const projection=['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&c.damageKind==='spiritual'&&plan.soulAccess?.su>0&&!plan.soulAccess.coherence&&!plan.soulAccess.consume;
@@ -2594,7 +2598,7 @@ function independentContact(s,plan,incoming){
  // strain; neither the opponent nor a shared network may fund the action.
  const cv=s.covenant?.[a],cp=plan.covenant,pact=s.covenantPacts?.[cp?.pactId];
  const directCovenant=!!(cv?.proofs.length>=7&&t.covenantUse?.mode==='cooperative'&&['magical','spiritual'].includes(c.damageKind)&&!c.weapon&&cp?.consumePermission&&!cp.proof&&!cp.networkUse&&cp.cru>0&&pact?.initiator===a&&pact.spirit!==incoming.t.context.actorId&&pact.state?.permission?.mode==='cooperative'&&s.actors[pact.spirit]?.location===t.location);
- if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!projection&&!directRunic&&!directSpatial&&!directGenesis&&!directDivine&&!directSacred&&!directCovenant||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
+ if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!directBlade&&!projection&&!directRunic&&!directSpatial&&!directGenesis&&!directDivine&&!directSacred&&!directCovenant||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
  // distinct participants. Neither consumes another actor's resource.
  // Direct personal Arcane casts have no shared grant or donor. Their mana
@@ -2611,7 +2615,7 @@ function independentContact(s,plan,incoming){
  if(x.wildlife||traits.length&&!personalArcaneTraits&&!personalGenesisTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
  if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||s.transmutation?.[a]&&!directGenesis||s.divineFirmaments?.[a]&&!directDivine||sacred&&!directSacred||cv&&!directCovenant||s.patronages?.[a]||s.lifecycles?.[a]&&(!projection||!z?.apex||s.lifecycles[a].death||s.reincarnations?.[a]))return false;
  if((m||z||v||directRunic||directSpatial||directGenesis||directDivine||directSacred||directCovenant)&&(c.injury||incoming.t.combat.injury))return false;
- if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
+ if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(directBlade||c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
  // Direct cast reserves MU; an early unrefined passive Arcane enrollee
  // has no funded barrier and no competing Arcane state to settle.
  if(m&&!(directArcane||t.arcaneUse&&m.circle<8&&m.stability>=2&&!m.middle?.field&&!m.middle?.sustained||!m.barrier&&m.circle<3&&!s.arcaneLaws[m.law]?.refinementLaw&&(t.arcaneUse||incoming.t.arcaneUse)))return false;

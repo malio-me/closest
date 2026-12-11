@@ -765,6 +765,39 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  assert.equal(cast(s).ready,false);s=step(s,'fill');const activation=raise(s);assert.ok(activation,JSON.stringify(options(s)));const vital=s.martial.a.vital;
  const req=q(s,activation.targetId),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;assert.equal(s.martial.a.vital,vital-10);assert.equal(record(s).remaining,5);assert.equal(raise(s),undefined);assert.equal(resolve(s,req,'player').state,s);
  const window=contextualWindows(view(s,'a','player'),{records:['martial']}).windows.find(x=>x.kind==='martial');assert.ok(window.sections.some(x=>x.title===design.name&&x.rows.some(r=>r.label==='Condensed blades remaining'&&r.value===5)));assert.ok(actionWindows(out.result).windows.some(x=>x.title==='Personal manifestation · '+design.name));
+ // Join a separately earned Arcane peer to this disposable Martial
+ // journey, preserving native definitions, evidence and exact deployment.
+ // A matched completion instant must not privilege magical delivery over
+ // the already committed personal blade or spend its reserve twice.
+ {
+  const {ready:arcReady,currentArcaneSetup,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+  let mage=arcReady(currentArcaneSetup());
+  for(const group of ['channel','node','junction','affinity','formation'])mage=arcStep(mage,group+'-1');
+  mage=arcFill(arcStep(mage,'circle-1'));
+  let duel=structuredClone(s);
+  const entities={},facts={};
+  for(const [id,v] of Object.entries(mage.world.entities))if(!duel.world.entities[id]){const {revision,...rest}=v;entities[id]=rest;}
+  for(const [id,v] of Object.entries(mage.world.facts))if(!duel.world.facts[id]){const {revision,...rest}=v;facts[id]=rest;}
+  const joined=gm(duel,{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells});assert.equal(joined.result.status,'committed',JSON.stringify(joined.result));duel=joined.state;
+  duel.time=Math.max(duel.time,mage.time);
+  duel.actors.b={...structuredClone(mage.actors.a),controller:'world',combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:90,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+  duel.arcane={b:structuredClone(mage.arcane.a)};
+  for(const id of ['a','b']){const h=duel.actors[id].living.health;h.hp=h.maxHp;h.stamina=h.maxStamina;}
+  if(!record(duel).active){duel=step(duel,'fill');duel=step(duel,raise(duel).targetId);}
+  duel=step(duel,'fill');
+  duel.targets['blade-mage-probe']={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent through a probing contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};
+  duel=step(duel,'blade-mage-probe','attempt');
+  const preview=cast(duel,{tempo:'committed'});assert.ok(preview.ready,JSON.stringify(preview));
+  duel.targets['blade-mage-response']={location:'yard',progress:0,context:{actorId:'b',description:'Respond with a proven flame circuit',dc:1,cost:0,seconds:preview.seconds,uses:1,requiresKnowledge:['fact-manual'],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:2},arcaneUse:{spell:'spell-1',application:'heat'}};
+  duel.actors.b.agency.goals=[{id:'blade-mage-response',intent:'attempt',targetId:'blade-mage-response',motive:'survival',priority:100,repeat:true,done:false}];
+  validate(duel);
+  const remaining=record(duel).remaining,vital=duel.martial.a.vital,mu=duel.actors.b.mana,request={...q(duel,preview.targetId,'attempt'),inputs:preview.inputs},clash=resolveEncounter(duel,request,'player');
+  assert.equal(clash.result.status,'committed',JSON.stringify(clash.result));const exchange=clash.result.combat.exchange;
+  assert.equal(exchange?.simultaneous,true,JSON.stringify(clash.result));assert.equal(exchange.reaction.kind,'strike');assert.equal(clash.state.time,duel.time+preview.seconds);assert.equal(clash.state.revision,duel.revision+2);
+  assert.equal(clash.state.martial.a.vital,vital+clash.result.techniqueUse.vitalDelta);assert.equal(record(clash.state).remaining,remaining-1);
+  assert.ok(clash.state.actors.b.mana<mu);assert.equal(clash.state.actors.a.living.health.hp,duel.actors.a.living.health.hp-exchange.reaction.damage);
+  assert.deepEqual(resolveEncounter(clash.state,request,'player'),clash);validate(clash.state);
+ }
  assert.equal(cast(s,{investment:2}).ready,false);assert.equal(cast(s,{application:'projection'}).ready,false);assert.equal(cast(s,{weapon:true}).ready,false);
  const distant=structuredClone(s);distant.actors.b.combatCoordinates.x=20;assert.equal(cast(distant).ready,false);
  const expired=structuredClone(s);expired.time=expired.martial.a.personalBlades.until;assert.equal(cast(expired).ready,false);assert.equal(record(expired).remaining,0);
