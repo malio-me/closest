@@ -3,7 +3,7 @@ import {mcRealm} from './martial-mc01.mjs';
 import {supremeArcaneLimits,supremeSpellComplexity} from './arcane-identity.mjs';
 import {refinedNative} from './native-combat-delivery.mjs';
 import {offensiveSystem} from './combat-offense.mjs';
-import {amplifyLatticeFunding} from './runic.mjs';
+import {amplifyLatticeFunding,runicConcentrationFits} from './runic.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),max=BigInt(Number.MAX_SAFE_INTEGER);
 const directRunic=t=>!['network','array','construct','relay','authority'].some(k=>own(t.runicUse,k));
 const directArcane=(s,t)=>!s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&!t.arcaneUse.origin;
@@ -59,6 +59,7 @@ export function prepareInvestment(s,q,t,plans){
  if(sys==='runic'){
   const p=plans.runicUse,v=s.runicArtifacts[p.site],pattern=s.runicPatterns[s.runicSites[p.site].pattern],l=s.runicLaws[pattern.law];
   if(p.apex||p.donor||!directRunic(t))return bad;
+  if(!runicConcentrationFits(s,t,p,f))return {reason:'runic-capability'};
   // Calibration establishes tolerance for extra delivery. Consume actual
   // charge or operator mana and actual wear from this one proven artifact.
   const limit=Math.min(4,1+(v.calibration?.level??0));
