@@ -43,7 +43,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
-import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication} from './combat-endurance.mjs';
+import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,fundingCeiling} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {manifestationResistance,validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,displacementPath} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
@@ -2472,7 +2472,8 @@ export function inspectCombatComposition(s,actorId,principal,composition){
  // Check existing combat registration and the actual execution planner.
  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return {ready:false,reason:'composition-capability'};}
  const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{})};
+ const funding=!p.reason&&x.target.combat.repeatable?fundingCeiling(planning,actorId,p):null;
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(funding?{funding}:{}),...(p.combat.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{})};
 }
 
 // The gameplay host may allow one already-aware opponent to finish an
@@ -3126,7 +3127,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   combatResult={kind:'area',targetId:q.targetId,tempo:combat.tempo.tempo,offense:combat.offense,...(combat.bodilyForce?{bodilyForce:combat.bodilyForce}:{}),impacts,recovery};
  }
  if(exchange&&combatResult)combatResult.exchange={...exchange,endedAt:n.time};
- if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned).filter(x=>!interrupted||x.resource!=='equipment-integrity')};
+ if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned).filter(x=>(!x.onSuccess||success)&&(!interrupted||x.resource!=='equipment-integrity')).map(({onSuccess,...x})=>x)};
  const interaction=social?applyInteraction(n,q,parallelStart===undefined?social:settledSocialPlan(social,action.seconds)):null;
  const movement=travel&&(!(dimensional?.travel||covenant?.travel)||success)?{from:a.location,to:travel.to}:null;
  const withdrawal=movement&&moveIntent?screen:null;

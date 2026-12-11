@@ -73,7 +73,7 @@ const markReady=(s,a,l,m)=>s.embodiedAscension===true&&!!l.refinementLaw&&rank(m
 const markApplication=x=>only(x,['id','name','mode'])&&id(x.id)&&markLabel(x.name,80)&&['distance','stability'].includes(x.mode);
 const markSlots=['spatialMark','parallelSpatialMark'];
 const parallelMarks=(s,a,l,m)=>markGift(s,a,l,m)&&rank(m)>=7;
-const markAt=(m,key)=>markSlots.map(slot=>m?.[slot]).find(v=>v?.id===key);
+export const markAt=(m,key)=>markSlots.map(slot=>m?.[slot]).find(v=>v?.id===key);
 const reservedMark=(s,v)=>!!v?.remaining&&v.until>s.time;
 // The marker is fixed in space. A temporarily absent owner loses active
 // reinforcement, but the remaining spatial reference can still be contested.

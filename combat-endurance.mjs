@@ -2,6 +2,7 @@
 // The catalogue and NPC scoring share a read-only description of local recovery routes.
 import {equipmentCondition} from './crafted-equipment.mjs';
 import {bladeDeployment} from './martial-depth.mjs';
+import {markAt} from './dimensional.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -163,6 +164,10 @@ export function ownedCombatCosts(s,a,p){
  // coherence than its expenditure; leave the final functional unit intact.
  add('soul-coherence',p.soulAccess?.coherence,Number.isSafeInteger(soul?.coherence)?Math.max(0,soul.coherence-1):undefined);
  add('SRU',p.dimensional?.sru,space?.sru);
+ // A successful exchange spends the selected physical reference, not the
+ // sum of all active inherited markers. Failed exchanges keep that contact.
+ const mark=p.dimensional?.spatialExchange?.id;
+ if(mark)add('spatial-marker-uses',1,markAt(space,mark)?.remaining,mark);
  add('spatial-strain',p.dimensional?.strain,headroom(s.dimensionalLaws?.[space?.law]?.strain,space?.strain));
  add('GCU',p.transmutation?.gcu,genesis?.gcu);
  add('metabolic',p.transmutation?.metabolic,genesis?.metabolic);

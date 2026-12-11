@@ -1706,3 +1706,13 @@ test('personal manifestation funding uses the exact active blade root and finite
  assert.deepEqual(fundingCeiling(s,'a',origin),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'soul-origin-uses',site:'one'}]});
  assert.ok(combatExpenditure(origin).some(x=>x.resource==='soul-origin-uses'&&x.amount===1&&x.owner==='one'));
 });
+
+
+test('shared spatial combat funding counts the selected marker, never parallel uses or a guaranteed future return',()=>{
+ const s={actors:{a:{mana:100}},dimensional:{a:{sru:100,strain:0,law:'space',spatialMark:{id:'near',remaining:1},parallelSpatialMark:{id:'far',remaining:6}}},dimensionalLaws:{space:{strain:100}}};
+ const p={action:{cost:1},dimensional:{sru:5,strain:2,spatialExchange:{id:'near'}}};
+ assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'spatial-marker-uses',site:'near'}]});
+ assert.deepEqual(combatExpenditure(p).find(x=>x.resource==='spatial-marker-uses'),{resource:'spatial-marker-uses',amount:1,owner:'near',onSuccess:true});
+ const pressure=ownedCostPressure(s,'a',p);p.dimensional.spatialExchange.id='far';assert.equal(fundingCeiling(s,'a',p).uses,6);assert.ok(ownedCostPressure(s,'a',p)<pressure);
+ s.dimensional.parallelSpatialMark.remaining=0;assert.equal(fundingCeiling(s,'a',p).uses,0);
+});
