@@ -4524,7 +4524,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // inscription that blocks their own funded layer. No access to unknown
  // rival formulas or hypothetical future suppression is granted.
  if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&s.arcane?.[q.actorId]&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
-  for(const [id,{key,target:t}] of Object.entries(contextualTraining(s,q.actorId))){
+  const registered=Object.entries(s.targets).filter(([,t])=>t.arcane?.kind==='resist-world-layer'&&!t.secret&&plainTraining(t,'arcane')).map(([id,target])=>[id,{key:'arcane',target}]);
+  for(const [id,{key,target:t}] of [...registered,...Object.entries(contextualTraining(s,q.actorId))]){
    if(key!=='arcane'||t.arcane.kind!=='resist-world-layer'||!awareness.threats.has(t.arcane.expression.owner))continue;
    const planning={...s,targets:{...s.targets,[id]:t}},p=planAction(planning,{...q,targetId:id,intent:'cultivate-arcane'},principal);
    if(p.reason)continue;
