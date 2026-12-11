@@ -268,6 +268,29 @@ test('a spirit and practitioner independently authorize and manifest a renewable
  s.actors.spirit.agency.goals.push({id:'grant-chosen',targetId:'grant',intent:'cultivate-covenant',motive:'aid',priority:100,repeat:false,done:false});
  const step=(who,intent,targetId,principal='world')=>{const q=req(s,who,intent,targetId),out=resolve(s,q,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,principal),out);return out.result;};
  const grant=step(b,'npc-turn',b);assert.equal(grant.npcAction.targetId,'grant');assert.equal(s.covenantPacts.pact2.state.permission.target,'guardian');assert.equal(s.covenantPacts.pact2.state.guardian,undefined);
+ // Branch the exact independently issued grant into a contested scene.
+ // Failure spends the attempted formation and that grant, but neither
+ // creates a shield nor consumes the reusable authored design.
+ {
+  const {resolveEncounter}=await import('./engine.mjs');
+  const {intrinsicDurability}=await import('./native-durability.mjs');
+  let duel=structuredClone(s);
+  const owner=duel.actors[a],foe=duel.actors.attacker;
+  owner.controller='player';delete owner.agency;owner.combatCoordinates={location:'grove',x:0,y:0};
+  foe.controller='world';foe.combatCoordinates={location:'grove',x:1,y:0};foe.agency={...agency([]),personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},routine:{interval:1,nextAt:0},combatTactics:true};
+  for(const actor of [owner,foe])if(Number.isSafeInteger(actor.living.health.maxStamina))actor.living.health.stamina=actor.living.health.maxStamina;
+  duel.targets.probe={location:'grove',progress:0,context:{...context(a,'Observed local contact'),seconds:1},combat:{kind:'strike',opponent:'attacker',damage:1,damageKind:'kinetic',repeatable:true}};
+  const seen=resolve(duel,req(duel,a,'attempt','probe'),'player');assert.equal(seen.result.status,'committed',JSON.stringify(seen.result));duel=seen.state;
+  duel.targets.interrupt={location:'grove',progress:0,context:{...context('attacker','Interrupt the guardian formation'),seconds:2},combat:{kind:'strike',opponent:a,damage:intrinsicDurability(duel,a).kinetic+12,damageKind:'kinetic',repeatable:true}};
+  duel.actors.attacker.agency.goals=[{id:'interrupt',targetId:'interrupt',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+  validate(duel);const prepared=getPlan(duel,duel.targets.guardian,a,'guardian');assert.equal(prepared.reason,undefined,JSON.stringify(prepared));
+  const request=req(duel,a,'attempt','guardian'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));assert.equal(out.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(out.result));assert.ok(out.result.nativeExchange.reaction.damage>0);
+  assert.equal(out.state.time,duel.time+2);assert.equal(m(out.state).cru,m(duel).cru-prepared.cru);assert.equal(m(out.state).strain,m(duel).strain+prepared.strain);
+  assert.equal(out.state.covenantPacts.pact2.state.guardian,undefined);assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.equal(out.state.targets.guardian.context.uses,1);
+  assert.deepEqual(m(out.state).proofs,m(duel).proofs);assert.deepEqual(m(out.state,b),m(duel,b));
+  const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
+  assert.equal(resolve(out.state,req(out.state,a,'attempt','guardian'),'player').result.reason,'covenant-capability');
+ }
  const formation=step(a,'npc-turn',a);assert.equal(formation.npcAction.targetId,'guardian');assert.equal(formation.covenant.guardian.name,'Living veil');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(s.targets.guardian.context.uses,1);
  const hit=step('attacker','attempt','strike','attacker');assert.equal(hit.combat.covenantProtection.guardian,true);assert.equal(s.covenantPacts.pact2.state.guardian.remaining,0);
  assert.equal(s.targets.guardian.context.uses,1);assert.equal(s.covenantPacts.pact2.state.permission,undefined);

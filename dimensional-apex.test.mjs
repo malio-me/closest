@@ -260,6 +260,22 @@ test('a personal spatial marker actually exchanges places with its owner through
  const develop=(id,name,mode)=>t('develop-spatial-mark',{subject:expression.id,expression:{id,name,mode},seconds:4},'east');
  s.targets={mark,route,stable:develop('still-thread','Still Thread','stability'),distant:develop('long-thread','Horizon Thread','distance')};validate(s);
  const req=(n,id,intent,inputs)=>({requestId:'thread-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
+ // Forming the reference during an observed fight is a real exposed
+ // interval. The peaceful original branch below still forms normally.
+ {
+  const {resolveEncounter}=await import('./engine.mjs');
+  const {intrinsicDurability}=await import('./native-durability.mjs');
+  const duel=structuredClone(s),owner=duel.actors.a;
+  if(Number.isSafeInteger(owner.living.health.maxStamina))owner.living.health.stamina=owner.living.health.maxStamina;
+  duel.actors.foe={controller:'world',location:'east',attribute:1000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Courtyard rival'),combatCoordinates:{location:'east',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+  const strike=(actorId,opponent,seconds,damage)=>({location:'east',progress:0,context:{actorId,description:'Observed courtyard contact',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true}});
+  duel.targets.probe=strike('a','foe',1,1);const observed=resolve(duel,req(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));
+  const n=observed.state;n.targets.interrupt=strike('foe','a',2,intrinsicDurability(n,'a').kinetic+12);n.actors.foe.agency.goals=[{id:'interrupt',targetId:'interrupt',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];validate(n);
+  const request=req(n,'mark','cultivate-dimensional'),out=resolveEncounter(n,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));assert.equal(out.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(out.result));
+  assert.equal(out.state.time,n.time+2);assert.equal(m(out.state).sru,m(n).sru-18);assert.equal(m(out.state).strain,m(n).strain+5);assert.equal(m(out.state).integrity,Math.max(0,m(n).integrity-2));
+  assert.equal(m(out.state).spatialMark,undefined);assert.equal(m(out.state).personalMarks?.[expression.id],undefined);assert.deepEqual(m(out.state).proofs,m(n).proofs);
+  const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
+ }
  const start=req(s,'mark','cultivate-dimensional'),made=resolve(s,start,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.ok(made.result.success);assert.deepEqual(resolve(made.state,start,'player'),made);
  s=made.state;assert.equal(resolve(s,req(s,'stable','cultivate-dimensional'),'player').result.status,'rejected');assert.equal(m(s).spatialMark.remaining,3);assert.deepEqual(m(s).spatialMark.point,{x:0,y:0});
  const choice={spatialExchange:'silken-knot'};assert.equal(inspectCombatComposition(s,'a','player',choice).ready,false);

@@ -2683,6 +2683,17 @@ function preparationCue(s,q,p,b){
 function contestedNative(s,q,p){
  if(s.embodiedAscension!==true||q.inputs!=null||p.combat)return false;
  const a=q.actorId,t=p.t,d=recoveryDefinition(s,a,t);
+ // A jointly authorised guardian is deliberate protection, not an
+ // instantaneous shield. Only the already prepared, exact registered
+ // manifestation is eligible; the spirit's independent grant remains
+ // the native owner's one-use permission even on interruption.
+ if(q.intent==='attempt'&&p.covenant?.guardian&&p.covenant.consumePermission&&
+  t.covenantUse?.guardian&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k)))return true;
+ // An actual spatial reference also takes time to form. The prepared
+ // native mark (not a travel or transport request) owns resonance,
+ // strain and failure wear; no reference or exchange on interruption.
+ if(q.intent==='cultivate-dimensional'&&t.dimensional?.kind==='manifest-spatial-mark'&&p.dimensional?.spatialMark&&
+  Object.keys(t).every(k=>['location','progress','dimensional'].includes(k)))return true;
  // Personal identity vessels are deliberate, paid local spiritual work.
  // An already-aware opponent can interrupt either formation or restoration;
  // the existing Soul owner settles the exact imprint and native failure cost.
