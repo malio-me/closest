@@ -2478,3 +2478,61 @@ test('a First Arcana cartographer guides witnessed celestial apertures rather th
  s.time=until;s=fill(s);
  const again=execute(s,design).state;assert.deepEqual(av(again).advanced.release.anchors,[{x:24,y:0},{x:-12,y:0}]);assert.equal(again.arcane.a.advanced.release.outletPositions,undefined);assert.deepEqual(again.arcane.a.advanced.personalReleases[subject],old);
 });
+
+test('a furnace-architect evolves a demonstrated Release into differentiated celestial furnaces with real specialized routing',async()=>{
+ const {inspectArcaneManifestation,inspectSpellApplication}=await import('./engine.mjs');
+ let s=advancedReady(13,currentApexSetup(evolutionSetup('world-devouring-mana-core')));
+ s=step(fill(s),'express');s=step(fill(s),'study-wind');
+ let root,member;
+ const base=s.arcaneSpells['spell-13'].components;
+ [s,root]=await personalManifestationFormula(s,'Twin Hearts of the Star Furnace',base);
+ [s,member]=await personalManifestationFormula(s,'Breath of the Hollow Star',base.map(k=>k==='flame'?'wind':k));
+ s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ const task=(spell,application,point,fact)=>({location:'yard',progress:0,context:{actorId:'a',description:'Conduct a disclosed distant furnace operation',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[fact]},arcaneUse:{spell,application,point}});
+ const reg=gm(s,{facts:Object.fromEntries(['east','west','new-east','new-west'].map(id=>['fact-star-'+id,{entityId:'mechanism',kind:'fact',text:'The furnace operation '+id+' succeeds',discovery:'resolved'}])),targets:{'star-east':task('spell-13','heat',{x:50,y:0},'fact-star-east'),'star-west':task(member,'ventilate',{x:-38,y:0},'fact-star-west'),'star-new-east':task('spell-13','heat',{x:50,y:0},'fact-star-new-east'),'star-new-west':task(member,'ventilate',{x:-38,y:0},'fact-star-new-west')}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const original={mode:'relay',form:'Two hollow miniature stars',anchors:[{x:24,y:0},{x:-12,y:0}]},specialized={...original,form:'A white furnace and a dark breathing star',outletSpells:[root,member]};
+ const raise={kind:'raise-release',subject:root,expression:original},evolution={kind:'evolve-release',subject:root,expression:specialized};
+ const execute=(state,design)=>{
+  const p=inspectArcaneManifestation(state,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');
+  assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);return out.state;
+ };
+ const selection=(spell,relay)=>({spell,manifestation:'release',relay});
+ const inspect=(state,target,spell,relay)=>inspectSpellApplication(state,'a','player',target,selection(spell,relay));
+ const cast=(state,target,spell,relay)=>{
+  const p=inspect(state,target,spell,relay);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');
+  assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.equal(out.result.spellUse.relay.index,relay);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);return out.state;
+ };
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...raise,expression:specialized}).ready,false);
+ s=execute(s,raise);s=cast(s,'star-east',root,0);
+ s=execute(s,{kind:'develop-application',subject:member,expression:{mode:'application',form:'release',parent:root}});
+ const unproved=structuredClone(s);unproved.time=unproved.arcane.a.advanced.release.until;
+ assert.equal(inspectArcaneManifestation(unproved,'a','player',evolution).ready,false);
+ s=cast(s,'star-west',member,1);
+ const genericEast=inspect(s,'star-new-east',root,0),genericWest=inspect(s,'star-new-west',member,1);
+ assert.ok(genericEast.ready&&genericWest.ready);
+ assert.equal(inspectArcaneManifestation(s,'a','player',evolution).ready,false);
+ const record=structuredClone(s.arcane.a.advanced.personalReleases[root]);
+ s.time=s.arcane.a.advanced.release.until;s=fill(s);
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...evolution,expression:{...specialized,outletSpells:[root,root]}}).ready,false);
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...evolution,expression:{...specialized,anchors:[{x:23,y:0},{x:-12,y:0}]}}).ready,false);
+ const preview=inspectArcaneManifestation(s,'a','player',evolution);assert.ok(preview.ready,JSON.stringify(preview));
+ assert.equal(preview.manaCost,s.arcaneLaws.ac.advanced.releaseCost+av(s).spells[root].mu+av(s).spells[member].mu+s.arcaneLaws.ac.advanced.integrationCost);
+ s=execute(s,evolution);
+ const learned=s.arcane.a.advanced.personalReleases[root];assert.deepEqual(learned.witnessed,record.witnessed);assert.deepEqual(learned.relayWitnesses,record.relayWitnesses);assert.deepEqual(learned.outletSpells,[root,member]);
+ // At the original east geometry both circuits are compatible, but only
+ // the assigned formula can now be cast through that aperture.
+ const generic={...structuredClone(s.targets['star-new-east']),arcaneUse:{spell:member,application:'ventilate',point:{x:50,y:0}}};
+ const eastWind=gm(s,{targets:{'star-wrong-route':generic}});assert.equal(eastWind.result.status,'committed',JSON.stringify(eastWind.result));s=eastWind.state;
+ assert.equal(inspect(s,'star-wrong-route',member,0).ready,false);
+ const east=inspect(s,'star-new-east',root,0),west=inspect(s,'star-new-west',member,1);
+ assert.ok(east.ready&&west.ready);assert.ok(east.manaCost<genericEast.manaCost&&west.manaCost<genericWest.manaCost);
+ const expiry=s.arcane.a.advanced.release.until;
+ s=cast(s,'star-new-east',root,0);s=cast(s,'star-new-west',member,1);assert.equal(s.arcane.a.advanced.release.until,expiry);
+ s.time=expiry;s=fill(s);
+ assert.equal(inspectArcaneManifestation(s,'a','player',raise).ready,false);
+ const repeat=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-release'&&x.subject===root);assert.ok(repeat);
+ s=step(s,repeat.targetId);assert.deepEqual(s.arcane.a.advanced.personalReleases[root].outletSpells,[root,member]);validate(s);
+});
