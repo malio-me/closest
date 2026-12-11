@@ -2868,10 +2868,23 @@ function planEarlyReaction(s,q,p,echoDefender,restDefender){
  const selected=simultaneous?{...chosen,planned:{...chosen.planned,combat:{...chosen.planned.combat,committedContactMana:p.action.cost,committedContactSU:p.soulAccess?.su??0,...(p.technique?.personalBlade?{committedBlade:{root:p.technique.bladeRoot,uses:p.technique.bladeUses}}:{}),committedContactCRU:p.covenant?.cru??0,committedContactCovenantStrain:p.covenant?.strain??0,committedContactSacredUses:(p.mysticism?.source===q.actorId&&['use-domain','use-mandate','use-sanctum'].includes(p.mysticism.kind)||['use-incarnation','use-sovereign'].includes(p.mysticism?.kind))?(p.mysticism.combatUses??1):0,committedContactSanctificationUses:p.mysticism?.kind==='use-sanctified'&&p.mysticism.source===q.actorId?(p.mysticism.combatUses??1):0,committedContactDivineUses:p.godhood?.kind==='use-manifestation'?(p.godhood.combatUses??1):0,...(chosen.planned.combat.ward&&p.dimensional?{ward:{...chosen.planned.combat.ward,committedSru:p.dimensional.sru,committedStrain:p.dimensional.strain}}:{}),...(chosen.planned.combat.biological&&p.transmutation?{biological:{...chosen.planned.combat.biological,committedGcu:p.transmutation.gcu,committedMetabolic:p.transmutation.metabolic,committedStrain:p.transmutation.strain}}:{})}}}:chosen;
  // Deliberate without committing. Competing defenders are compared by
  // actual feasible completion time, and only the selected response settles.
- return {seconds:chosen.planned.action.seconds,settle:()=>{
- const out=resolveAction(s,turn,'world',false,{...selected,immediateResponse:true});
- if(out.state===s||out.result.status!=='committed')return null;
- const c=out.result.combat,before=s.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;
+ const independentWard=!simultaneous&&chosen.planned.t.soul?.kind==='raise-soul-ward'&&!!chosen.planned.soul&&Object.keys(chosen.planned.t).every(k=>['location','progress','soul'].includes(k));
+ return {actorId:b,seconds:chosen.planned.action.seconds,independentWard,settle:(current=s,parallelStart)=>{
+ // Equal-time wards of distinct recipients use the existing concurrent
+ // settlement path. Recheck the exact chosen personal preparation at
+ // the common instant; never substitute a new action or re-rank it.
+ let committed=selected,request=turn;
+ if(current!==s){
+  if(!independentWard||parallelStart===undefined||current.time!==parallelStart+chosen.planned.action.seconds||current.revision>=Number.MAX_SAFE_INTEGER-1)return null;
+  request={...turn,expectedRevision:current.revision};
+  const q={...selected.q,expectedRevision:current.revision},planning=selected.contextualTarget?{...current,targets:{...current.targets,[q.targetId]:selected.contextualTarget}}:current;
+  const prepared=planAction(planning,q,'world');
+  if(prepared.reason||prepared.action.seconds!==chosen.planned.action.seconds||prepared.action.cost!==chosen.planned.action.cost||prepared.soul?.p.su!==chosen.planned.soul.p.su||prepared.exertion.cost!==chosen.planned.exertion.cost)return null;
+  committed={...selected,q,planned:prepared};
+ }
+ const out=resolveAction(current,request,'world',false,{...committed,immediateResponse:true},false,undefined,parallelStart,parallelStart===undefined?undefined:current.time);
+ if(out.state===current||out.result.status!=='committed')return null;
+ const c=out.result.combat,before=current.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;
  if(!c&&chosen.goal.tactic==='projection-severance')return {state:out.state,simultaneous:false,report:{actorId:b,kind:'projection-severance',at:out.state.time,established:out.result.success,damage:0}};
  if(!c&&chosen.planned.t.soul?.kind==='raise-soul-ward')return {state:out.state,simultaneous:false,report:{actorId:b,kind:'soul-ward',at:out.state.time,established:out.result.success,damage:0}};
  const staminaDelta=(after.living.health.stamina??0)-(before.living.health.stamina??0);
@@ -2889,8 +2902,22 @@ function earlyReaction(s,q,p){
   }
  }
  // Stable order retains primary priority only for genuinely tied times.
- for(const candidate of candidates.sort((x,y)=>x.seconds-y.seconds)){
-  const reaction=candidate.settle();if(reaction)return reaction;
+ // Distinct pure Soul wards chosen for the same earlier instant can all
+ // settle. They neither damage a combatant nor spend another ward's SU.
+ // Other shared or state-changing contact combinations remain excluded.
+ const ordered=candidates.sort((x,y)=>x.seconds-y.seconds);
+ for(const candidate of ordered){
+  const reaction=candidate.settle();if(!reaction)continue;
+  if(chorus?.chorus&&candidate.independentWard){
+   const responses=[reaction.report],actors=new Set([candidate.actorId]);
+   for(const peer of ordered){
+    if(peer.seconds!==candidate.seconds||!peer.independentWard||actors.has(peer.actorId))continue;
+    const next=peer.settle(reaction.state,s.time);
+    if(next){reaction.state=next.state;responses.push(next.report);actors.add(peer.actorId);}
+   }
+   if(responses.length>1)reaction.reports=responses;
+  }
+  return reaction;
  }
  return null;
 }
@@ -3098,7 +3125,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(reaction){
    const startedAt=s.time,scheduledAt=startedAt+planned.action.seconds;
    s=reaction.state;
-   exchange={startedAt,scheduledAt,reaction:reaction.report,...(reaction.simultaneous?{simultaneous:true}:{})};
+   exchange={startedAt,scheduledAt,reaction:reaction.report,...(reaction.reports?{reactions:reaction.reports}:{}),...(reaction.simultaneous?{simultaneous:true}:{})};
    const remaining=scheduledAt-s.time,contactState=contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s;
    // A simultaneous contact is already committed from the initial feasible
    // plan. Earlier journal order must not turn its wound into an earlier
