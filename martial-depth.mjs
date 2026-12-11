@@ -67,9 +67,9 @@ export function bladeManifestationPresence(s,a,seconds=0,purpose='offense'){
 }
 // The actual extra absorption, not an attempted attack or ordinary anatomy,
 // drives this learned one-way change of bodily expression. No new energy.
-export function turnBodyForm(s,a,report,baseline){
+export function turnBodyForm(s,a,report,baseline,committed){
  const k=report?.manifestation?.foundation,t=s.martialTechniques?.[k],b=bladeExpression(s.martial?.[a],k);
- if(t?.personalBlade!==a||!t.bodyForm?.evolves||!b||b.turned||!bladeOccupied(s,a,b)||report.absorbed<=baseline)return null;
+ if(t?.personalBlade!==a||!t.bodyForm?.evolves||!b||b.turned||!bladeOccupied(s,a,b)||report.absorbed<=baseline||b.remaining<=(committed?.root===k?committed.uses:0))return null;
  b.turned=true;b.remaining--;return {foundation:k,from:'guard',to:'stride',remaining:b.remaining,until:b.until};
 }
 // Role evidence is the actual resolved protection or accelerated arrival,

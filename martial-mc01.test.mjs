@@ -1102,6 +1102,9 @@ test('distinct body-bound Martial foundations specialise actual kinetic resistan
    // Insufficient or unmatched contact cannot trigger the change.
    const weak=hit(s,'shell-faint');assert.equal(weak.result.combat.intrinsicProtection?.transition,undefined);assert.equal(current(weak.state).activeFocus,'guard');
    const magic=hit(s,'shell-magic');assert.equal(magic.result.combat.intrinsicProtection?.transition,undefined);assert.equal(current(magic.state).activeFocus,'guard');
+   // A committed attack has first claim on the last pulse of this exact
+   // deployment. An unrelated deployment must not reserve it.
+   {const {turnBodyForm}=await import('./martial-depth.mjs');const scarce=structuredClone(s);scarce.martial.a.personalBlades.remaining=1;const baseline=1,report={manifestation:{foundation:child},absorbed:2};assert.equal(turnBodyForm(scarce,'a',report,baseline,{root:child,uses:1}),null);assert.equal(scarce.martial.a.personalBlades.remaining,1);assert.equal(turnBodyForm(scarce,'a',report,baseline,{root:k,uses:1}).remaining,0);}
    const turned=hit(s,'shell-turn');s=turned.state;assert.deepEqual(turned.result.combat.intrinsicProtection.transition,{foundation:child,from:'guard',to:'stride',remaining:2,until:expiry});
    assert.equal(current(s).activeFocus,'stride');assert.equal(current(s).remaining,2);assert.equal(current(s).until,expiry);assert.equal(manifestationResistance(s,'a','kinetic'),null);assert.ok(bladeManifestationPresence(s,'a').motionPercent>0);assert.equal(rank(s),6);
    const repeated=hit(s,'shell-repeat');s=repeated.state;assert.equal(repeated.result.combat.intrinsicProtection?.transition,undefined);assert.equal(current(s).remaining,2);
