@@ -2575,7 +2575,7 @@ function independentContact(s,plan,incoming){
  const directBlade=!!(s.embodiedAscension===true&&v?.awake&&t.martialUse&&!t.martialUse.scope&&c.damageKind==='kinetic'&&!c.weapon&&plan.technique?.personalBlade&&!plan.technique.geography&&!plan.technique.capturedForce&&!s.martialTechniques[t.martialUse.technique]?.bladeConcept);
  // These personal manifestations consume only the prepared SU, with no
  // origin use, shared authority grant or apex identity expenditure.
- const projection=['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&c.damageKind==='spiritual'&&plan.soulAccess?.su>0&&!plan.soulAccess.coherence&&!plan.soulAccess.consume;
+ const projection=['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&c.damageKind==='spiritual'&&plan.soulAccess?.su>0&&!plan.soulAccess.coherence&&!plan.soulAccess.consume&&!t.soulAccess.chorus;
  // A direct proven inscription spends only its owner's actual local
  // artifact charge/wear (or mana), never a donor, formation or delegated
  // source. The existing preparableStrike gate owns the physical access.
@@ -2612,7 +2612,11 @@ function independentContact(s,plan,incoming){
  const traits=x.living.development?.constitutions??[];
  const personalArcaneTraits=directArcane&&traits.every(k=>k.nativeLaw==='arcane-v1'&&['infinite-astral-mana-heart','heavens-perfect-circuit'].includes(k.id));
  const personalGenesisTraits=directGenesis&&traits.every(k=>k.nativeLaw==='transmutation-v1'&&k.origin==='acquired'&&k.id==='genesis-imprint-'+s.transmutation[a].refinement);
- if(x.wildlife||traits.length&&!personalArcaneTraits&&!personalGenesisTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
+ // Seraphic embodiment increases the separately funded sacred reserve;
+ // it introduces no additional contact owner for a personal radiance.
+ // Retain the veto for other inherited active gifts and votive rescue.
+ const personalSacredTraits=directSacred&&!!plan.mysticism.radiance&&!sacred.votive&&traits.every(k=>k.nativeLaw==='mysticism-v1'&&k.origin==='inherited'&&k.id==='seraphic-incarnation-bloodline');
+ if(x.wildlife||traits.length&&!personalArcaneTraits&&!personalGenesisTraits&&!personalSacredTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
  if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||s.transmutation?.[a]&&!directGenesis||s.divineFirmaments?.[a]&&!directDivine||sacred&&!directSacred||cv&&!directCovenant||s.patronages?.[a]||s.lifecycles?.[a]&&(!projection||!z?.apex||s.lifecycles[a].death||s.reincarnations?.[a]))return false;
  if((m||z||v||directRunic||directSpatial||directGenesis||directDivine||directSacred||directCovenant)&&(c.injury||incoming.t.combat.injury))return false;
  if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(directBlade||c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;

@@ -201,6 +201,11 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  // An independently approved portable sacred radiance is a distinct
  // combat expression, not a free extension of the traversal form.
  step(a,'move','return','player');step(a,'cultivate-mysticism','dismiss','player');
+ // Train an independent present-law Arcane rival before the finite
+ // radiance is formed, so combining the two journeys cannot expire it.
+ const {middleSetup:arcaneSetup,midReady:arcaneReady,midProof:arcaneProof,step:arcaneStep,fill:arcaneFill}=await import('./arcane-test-fixture.mjs');
+ const mage=arcaneFill(arcaneStep(arcaneProof(arcaneReady(6,arcaneSetup(3,undefined,true)),6),'circle-6'));
+ s.time=Math.max(s.time,mage.time);
  s.targets.radiance=t('manifest',{dc:1,expression:{owner:a,name:'Sun of the silent choir',appearance:'A wreath of suspended golden bells emitting a single radiant note',capability:'radiance',channel:'spiritual'}});
  s.targets.askRadiance=t('petition',{purpose:'manifestation',mission:'radiance',dc:1});
  step(a,'cultivate-mysticism','askRadiance','player');step(g,'cultivate-mysticism','answer','gm');
@@ -220,5 +225,40 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  assert.equal(option.expenditure.find(x=>x.resource==='sacred-manifestation-uses').amount,2);assert.ok(option.funding.uses<=Math.floor(reserve/2));
  const poor=structuredClone(s);m(poor).charge=unitCharge;assert.equal(inspectCombatComposition(poor,a,'player',concentrated).ready,false);assert.ok(inspectCombatComposition(poor,a,'player',cast).ready);
  const spent=structuredClone(s);m(spent).manifestation.remaining=1;assert.equal(inspectCombatComposition(spent,a,'player',concentrated).ready,false);assert.ok(inspectCombatComposition(spent,a,'player',cast).ready);
+ // Compare independent earned sacred and Arcane releases at a common
+ // instant. The Seraphic bloodline funds capacity, not temporal priority.
+ {
+  const {resolveEncounter}=await import('./engine.mjs');
+  const {embodiedCapability}=await import('./native-durability.mjs');
+  let duel=structuredClone(s);const entities={},facts={};
+  for(const [id,x] of Object.entries(mage.world.entities))if(!duel.world.entities[id]){const {revision,...rest}=x;entities[id]=rest;}
+  for(const [id,x] of Object.entries(mage.world.facts))if(!duel.world.facts[id]){const {revision,...rest}=x;facts[id]=rest;}
+  const registered=resolve(duel,{requestId:'join-sacred-arcane',campaignId:duel.campaignId,rulesVersion:duel.rulesVersion,expectedRevision:duel.revision,intent:'gm-register',inputs:{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));duel=registered.state;
+  duel.actors.rival={...structuredClone(mage.actors.a),controller:'world',location:'bank',attribute:100,proficiency:0,combatCoordinates:{location:'bank',x:1,y:0},agency:{...agency([]),personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},routine:{interval:1,nextAt:0},combatTactics:true}};
+  duel.arcane={rival:structuredClone(mage.arcane.a)};
+  for(const id of [a,'rival']){const h=duel.actors[id].living.health;h.hp=h.maxHp;if(Number.isSafeInteger(h.maxStamina))h.stamina=h.maxStamina;}
+  const context=(actorId,seconds,cost)=>({actorId,description:'Known local reciprocal contact',dc:1,cost,seconds,uses:1,requiresKnowledge:[],successFacts:[]});
+  duel.targets.probe={location:'bank',progress:0,context:context(a,1,1),combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',repeatable:true}};
+  const request=(n,targetId,inputs)=>({requestId:'sacred-mixed-'+n.revision+'-'+targetId,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:a,intent:'attempt',targetId,...(inputs?{inputs}:{})});
+  const seen=resolve(duel,request(duel,'probe'),'player');assert.equal(seen.result.status,'committed',JSON.stringify(seen.result));duel=seen.state;
+  const records=[];
+  for(const investment of [1,2]){
+   const n=structuredClone(duel);m(n).manifestation.remaining=investment;m(n).charge=unitCharge*investment;
+   const preview=inspectCombatComposition(n,a,'player',{sacredCast:{...cast.sacredCast,opponent:'rival',investment}});assert.ok(preview.ready,JSON.stringify(preview));
+   n.targets.reciprocal={location:'bank',progress:0,context:{...context('rival',preview.seconds,0),requiresKnowledge:['fact-manual']},combat:{kind:'strike',opponent:a,damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-6',application:'heat'}};
+   n.actors.rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+   validate(n);const action=request(n,preview.targetId,preview.inputs),battle=resolveEncounter(n,action,'player'),after=battle.state;
+   assert.equal(battle.result.status,'committed',JSON.stringify(battle.result));assert.equal(battle.result.combat.exchange?.simultaneous,true,JSON.stringify(battle.result));assert.equal(battle.result.combat.exchange.reaction.kind,'strike');
+   assert.equal(after.time,n.time+preview.seconds);assert.equal(after.revision,n.revision+2);
+   assert.equal(m(after).charge,0);assert.equal(m(after).manifestation.remaining,0);assert.equal(battle.result.mysticism.chargeSpent,unitCharge*investment);
+   assert.equal(after.actors.rival.living.health.hp,n.actors.rival.living.health.hp-battle.result.combat.damage);
+   assert.equal(after.actors.a.living.health.hp,n.actors.a.living.health.hp-battle.result.combat.exchange.reaction.damage);
+   assert.ok(after.actors.rival.mana<n.actors.rival.mana);assert.deepEqual(m(after).proofs,m(n).proofs);assert.deepEqual(after.arcane.rival.open,n.arcane.rival.open);
+   const replay=resolveEncounter(after,action,'player');assert.deepEqual(replay.state,after);assert.deepEqual(replay.result,battle.result);validate(after);
+   records.push({investment,output:battle.result.combat.offense.potentialDamage,damage:battle.result.combat.damage,replyDamage:battle.result.combat.exchange.reaction.damage,charge:unitCharge*investment,elapsed:preview.seconds,hp:{sacred:after.actors.a.living.health.hp,arcane:after.actors.rival.living.health.hp}});
+  }
+  assert.ok(records[1].output>records[0].output);
+  console.log('Earned Seraphic radiance versus Circle VI '+JSON.stringify({body:{sacred:embodiedCapability(duel,a).force,arcane:embodiedCapability(duel,'rival').force},hp:{sacred:duel.actors.a.living.health.maxHp,arcane:duel.actors.rival.living.health.maxHp},records}));
+ }
  const q={...req(a,'attempt',option.targetId),inputs:option.inputs},out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.mysticism.radiance.name,'Sun of the silent choir');assert.equal(out.state.mysticism.a.manifestation.remaining,reserve-2);assert.equal(out.result.mysticism.chargeSpent,2*unitCharge);assert.equal(out.state.mysticism.a.charge,chargeBefore-out.result.mysticism.chargeSpent);assert.deepEqual(resolve(out.state,q,'player'),out);validate(out.state);
 });
