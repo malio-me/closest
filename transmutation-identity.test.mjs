@@ -256,7 +256,7 @@ test('an individually shaped ablative Genesis carapace spends real cultivated bo
  assert.equal(genesisManifestationPresence(s,'a'),null);
  assert.equal(v(s).personalForms[0].response,'ablative');assert.deepEqual(m(s).form.spares,['bone']);
  const h=s.actors.a.living.health;h.hp=h.maxHp;
- const damage=Math.max(3,Math.ceil(h.maxHp/5)),contact={onSuccess:{damage,damageKind:'kinetic',injury:{site:'arm',description:'Heavy impact'}}};
+ const damage=Math.max(3,Math.ceil(h.maxHp/5)),contact={id:'living-plate-impact',onSuccess:{damage,damageKind:'kinetic',injury:{site:'arm',description:'Heavy impact'}}};
  for(const outcome of [{damage:1},{damage,damageKind:'magical'},{damage,damageKind:'spiritual'},{damage,fatal:true}]){
   assert.equal(replaceInjuredOrgan(s,'a',{onSuccess:{...contact.onSuccess,...outcome}},true).report,undefined);
   assert.deepEqual(m(s).form.spares,['bone']);
@@ -265,7 +265,7 @@ test('an individually shaped ablative Genesis carapace spends real cultivated bo
  const impact=replaceInjuredOrgan(s,'a',contact,true);
  assert.equal(impact.report.kind,'ablation');assert.equal(impact.report.absorbed,absorbed);assert.deepEqual(m(s).form.spares,[]);
  assert.equal(impact.plan.onSuccess.damage,damage-absorbed);assert.deepEqual(impact.plan.onSuccess.injury,contact.onSuccess.injury);
- assert.equal(applyPhysical(s.actors.a,impact.plan,true).hpDelta,-(damage-absorbed));assert.equal(h.hp,before-damage+absorbed);
+ assert.equal(applyPhysical(s.actors.a,impact.plan,true).hpDelta,-(damage-absorbed));assert.equal(h.hp,before-damage+absorbed);assert.ok(h.injuries.some(i=>i.id==='living-plate-impact'&&i.site==='arm'));
  assert.equal(replaceInjuredOrgan(s,'a',contact,true).report,undefined);assert.deepEqual(m(s).personalForms[design.id].witnessed,['bone']);
  assert.equal(plan(s,t('develop-personal-form',{subject:design.id,expression:{id:'false-renewal',name:'False Renewal',mode:'renewal',organ:'bone'}})).reason,'genesis-capability');
  const regrow=t('regrow-organ',{subject:design.id,organ:'bone'}),restock=plan(s,regrow),stock=s.goods.stocks.a.biomass;
