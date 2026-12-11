@@ -295,6 +295,38 @@ test('independently earned High Sage and Genesis regulation exchange native atta
  s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:90,diligence:60,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
  s=committed(s,'d','probe').state;validate(s);
  const opening=structuredClone(s),start=s.time;let exchanges=0,adaptations=0,damage=0;
+ // A direct native metamorphic strike is the same owned transaction as
+ // reinforcement, not a privileged later contact. Put Genesis in the
+ // initiating position so the independently selected Arcane reply must
+ // protect its already committed metabolic and regulatory capacity.
+ {
+  let duel=structuredClone(opening);
+  duel.actors.a.controller='player';delete duel.actors.a.agency;
+  duel.actors.d.controller='world';duel.actors.d.agency={personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  duel.actors.a.attribute=100;duel.actors.d.attribute=100;
+  duel.world.entities['genesis-mage']={kind:'person',name:'Known High Sage',summary:'Local opponent',links:[{kind:'actor',id:'d'}],revision:duel.revision};
+  duel.world.facts['fact-genesis-mage']={entityId:'genesis-mage',kind:'fact',text:'Known High Sage',discovery:'narrative',revision:duel.revision};duel.actors.a.knowledge.push('fact-genesis-mage');
+  duel.targets['genesis-observe']={location:'garden',progress:0,context:context('a',1,1),combat:{kind:'strike',opponent:'d',damage:1,damageKind:'kinetic',repeatable:true}};
+  duel=committed(duel,'a','genesis-observe').state;
+  for(const investment of [1,2]){
+   const n=structuredClone(duel),native=n.transmutation.a;
+   // Exactly enough for the selected release: passive biological
+   // protection is still lawful, but cannot spend its committed charge.
+   native.gcu=6*investment;native.metabolic=2*investment;
+   const preview=inspectCombatComposition(n,'a','player',{genesisCombat:{opponent:'d',tempo:'committed',investment}});assert.ok(preview.ready,JSON.stringify(preview));
+   n.targets.cast.context.seconds=preview.seconds;
+   n.actors.d.agency.goals=[{id:'reciprocal-cast',intent:'attempt',targetId:'cast',motive:'survival',priority:100,repeat:true,done:false}];
+   validate(n);
+   const req={...combatReq(n,'a',preview.targetId),inputs:preview.inputs},out=resolveEncounter(n,req,'player'),after=out.state;
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
+   assert.equal(out.result.combat.exchange.reaction.kind,'strike');assert.equal(after.time,n.time+preview.seconds);assert.equal(after.revision,n.revision+2);
+   assert.equal(after.transmutation.a.gcu,0);assert.equal(after.transmutation.a.metabolic,0);assert.equal(after.transmutation.a.strain,native.strain+2*investment);
+   assert.equal(after.transmutation.a.form.remaining,native.form.remaining-1);assert.equal(after.transmutation.a.adaptation.uses,native.adaptation.uses);
+   assert.deepEqual(after.transmutation.a.proofs,native.proofs);assert.ok(after.actors.d.mana<n.actors.d.mana);
+   assert.equal(after.actors.a.living.health.hp,n.actors.a.living.health.hp-out.result.combat.exchange.reaction.damage);
+   assert.deepEqual(resolveEncounter(after,req,'player'),{state:after,result:out.result});validate(after);
+  }
+ }
  // Normal resolver advances the actor-owned native adaptation. Encounter
  // resolver independently selects the earlier powered NPC contact.
  for(let i=0;i<3;i++){
