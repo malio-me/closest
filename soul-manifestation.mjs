@@ -47,9 +47,19 @@ export function prepareChorus(s,a,l,m,p){const x=p.expression,d=m.manifestations
 export function applyChorus(s,a,m,p){const d=m.manifestations,x=p.expression,records=d.personalChoruses??={};if(p.kind===chorusReleaseKind){const c=d.chorus,released=own(x,'link')?[x.link]:[...c.links];if(own(x,'link'))c.links=c.links.filter(b=>b!==x.link);else delete d.chorus;return {id:x.id,released,dismissed:!own(x,'link'),remaining:d.chorus?.links.length??0};}if(p.kind===chorusDevelopmentKind){const v=x.application;(records[x.id].applications??={})[v.id]={name:v.name,mode:v.mode,contacts:0};return;}
  records[x.id]??={name:x.name,appearance:x.appearance,contacts:0,transmissions:0};d.chorus={id:x.id,location:s.actors[a].location,until:d.domain.until,links:[]};}
 const linked=(s,a,b,c)=>b!==a&&living(s,b)&&s.actors[b].location===c.location&&s.souls[b]?.integrity>0&&s.souls[b]?.consciousness>0&&(()=>{const x=s.actors[a].combatCoordinates,y=s.actors[b].combatCoordinates;return !x&&!y||!!x&&!!y&&Math.hypot(x.x-y.x,x.y-y.y)<=30;})();
+// The same native link geometry governs potential secondary exposure and
+// actual transmission. This query never establishes a link or deals damage.
+const echoRecipients=(s,a,b,c,mode)=>mode!=='focus'&&c.links.includes(b)?c.links.filter(v=>v!==b&&linked(s,a,v,c)).sort():[];
+export function chorusEchoRecipients(s,a,b,key,application,seconds=0){
+ const c=activeSoulChorus(s,a,key,seconds);
+ if(!c||!linked(s,a,b,c))return [];
+ const method=application?chorusApplication(s,a,key,application):null;
+ if(application&&!method)return [];
+ return echoRecipients(s,a,b,c,method?.mode);
+}
 export function planChorusContact(s,a,b,key,pressure,application){const m=s.souls?.[a],d=m?.manifestations,c=d?.chorus;if(!c||c.id!==key||!living(s,a)||!functional(m)||c.location!==s.actors[a].location||c.until<s.time||c.until!==d.domain?.until||d.domain.location!==c.location||!linked(s,a,b,c)||!Number.isSafeInteger(pressure)||pressure<1)return null;const x=s.souls[a].manifestations.personalChoruses[key];if(x.contacts===Number.MAX_SAFE_INTEGER||x.transmissions===Number.MAX_SAFE_INTEGER)return null;
  const method=application?x.applications?.[application]:null;if(application&&!method||method?.contacts===Number.MAX_SAFE_INTEGER)return null;
- const others=method?.mode!=='focus'&&c.links.includes(b)?c.links.filter(v=>v!==b&&linked(s,a,v,c)).sort():[],share=others.length?Math.floor(pressure*(method?.mode==='dispersion'?0.75:0.5)/others.length):0;
+ const others=echoRecipients(s,a,b,c,method?.mode),share=others.length?Math.floor(pressure*(method?.mode==='dispersion'?0.75:0.5)/others.length):0;
  return {c,x,primary:pressure-share*others.length,others:share?others.map(actorId=>({actorId,pressure:share})):[],...(method?{method,application}:{})};}
 export function witnessChorusContact(plan,b,report){if(report.coherenceDelta>=0&&report.integrityDelta>=0)return;plan.x.contacts++;if(plan.method)plan.method.contacts++;if(!plan.c.links.includes(b)&&plan.c.links.length<3)plan.c.links.push(b);}
 export const manifestationStages=['projection','incarnation','multiplicity','dominion'];
