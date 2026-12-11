@@ -241,7 +241,7 @@ test('a personal fold adds a paid persistent alternate Inner World corridor with
 
 
 test('a personal spatial marker actually exchanges places with its owner through the shared reposition resolver',async()=>{
- const {currentFixture,resolve,validate,inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');
+ const {currentFixture,resolve,validate,inspectCombatComposition,nativeProgressionOptions,nextNpcTurn}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const trained=reachMid(extended(true),7);refill(trained);
  let s={...currentFixture('personal-spatial-mark'),...trained,revision:0,history:{},targets:{}};
@@ -264,6 +264,16 @@ test('a personal spatial marker actually exchanges places with its owner through
  assert.equal(out.result.combat.spatialExchange,'silken-knot');assert.equal(out.state.actors.a.combatCoordinates.x,0);assert.deepEqual(m(out.state).spatialMark.point,{x:40,y:0});assert.equal(m(out.state).spatialMark.remaining,2);assert.equal(m(out.state).personalMarks['silken-knot'].exchanges,1);assert.equal(m(out.state).sru,m(s).sru+out.result.dimensional.sruDelta);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  const expired=structuredClone(out.state);expired.time=m(expired).spatialMark.until;assert.equal(inspectCombatComposition(expired,'a','player',choice).ready,false);
  const poor=structuredClone(out.state);m(poor).sru=0;assert.equal(inspectCombatComposition(poor,'a','player',choice).ready,false);
+ {
+  const independent=structuredClone(out.state),actor=independent.actors.a;
+  actor.controller='world';actor.agency={personality:{ambition:80,diligence:100,caution:30,compassion:30,sociability:20},relationships:{},goals:[{id:'return-to-post',targetId:'returnPost',intent:'attempt',motive:'duty',priority:95,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+  independent.targets.returnPost={location:'east',progress:0,context:{actorId:'a',description:'Return to the marked duty post',dc:1,cost:1,seconds:20,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:40,y:0},requires:['movement'],repeatable:true}};
+  validate(independent);
+  const turn=nextNpcTurn(independent,'world');assert.ok(turn);
+  const result=resolve(independent,turn,'world');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.ok(result.result.success,JSON.stringify(result.result));assert.equal(result.result.combat.spatialExchange,'silken-knot');assert.equal(result.state.actors.a.combatCoordinates.x,40);assert.equal(m(result.state).spatialMark.point.x,0);assert.equal(m(result.state).spatialMark.remaining,1);assert.equal(m(result.state).personalMarks['silken-knot'].exchanges,2);assert.equal(result.state.actors.a.agency.goals[0].done,true);assert.equal(result.state.time,independent.time+4);assert.deepEqual(resolve(result.state,turn,'world'),result);validate(result.state);
+  const expired=structuredClone(independent);expired.time=m(expired).spatialMark.until;
+  const ordinaryTurn=nextNpcTurn(expired,'world');assert.ok(ordinaryTurn);const normal=resolve(expired,ordinaryTurn,'world');assert.equal(normal.result.combat.spatialExchange,undefined);assert.equal(normal.state.actors.a.combatCoordinates.x,40);assert.equal(normal.state.actors.a.agency.goals[0].done,true);
+ }
  s=out.state;const until=m(s).spatialMark.until;
  const {spatialManifestationPresence,spatialMarkDestination}=await import('./dimensional.mjs');
  const ordinary=use('fold','east','east'),base=plan(expired,ordinary),enhanced=plan(s,ordinary);assert.equal(base.reason,undefined);assert.equal(enhanced.reason,undefined);assert.equal(base.sru,enhanced.sru);assert.ok(enhanced.strain<base.strain);assert.equal(enhanced.presence.foundation,expression.id);const {manifestationLocomotion}=await import('./combat.mjs');assert.ok(manifestationLocomotion(s,'a').some(x=>x.system==='dimensional'));assert.deepEqual(manifestationLocomotion(expired,'a'),[]);
@@ -401,7 +411,12 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  const options=nativeProgressionOptions(s,'a','player');assert.ok(options.some(x=>x.kind==='retrieve-pocket'&&x.aperture&&x.item==='ore'));
  const dismiss=options.find(x=>x.kind==='dismiss-pocket-aperture');assert.ok(dismiss);step(dismiss.targetId);assert.equal(m(s).pocketAperture.remaining,0);
  step('back','move');step('enter');assert.equal(s.actors.a.location,'inner-entry');
+ s.targets.innerStabilize=t('stabilize',{effort:10,seconds:10},'inner-entry');
+ s.targets.innerRecover=t('recover',{effort:10,seconds:10},'inner-entry');
+ while(m(s).strain||m(s).integrity<l(s).integrity)step('innerStabilize');
+ while(m(s).sru<v(s).resonance.capacity)step('innerRecover');
  if(m(s).inner.boundary.until-s.time<10){if(m(s).inner.boundary.until>s.time){s.targets.wait={location:'inner-entry',progress:0,context:{actorId:'a',description:'Allow the old World Boundary to expire',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]}};step('wait','attempt');}step('worldWard');}
+ while(m(s).strain||m(s).integrity<l(s).integrity)step('innerStabilize');
  const ward=m(s).inner.boundary.remaining;step('inner');assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
  step('retrieveInside');assert.equal(s.goods.stocks.a.ore,stock-1);assert.equal(s.goods.stocks.vault.ore,1);assert.equal(m(s).pocketForm.transfers,2);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(v(s).attainment.number,16);
  step('exit');assert.equal(v(s).pocket.personalForm.presence.active,false);assert.equal(Object.keys(s.goods.stocks).filter(k=>k==='vault').length,1);validate(s);

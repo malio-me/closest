@@ -4483,6 +4483,30 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
 // An independently chosen known combat objective can survive loss of its
 // original delivery instrument. Only personally proven substitutions and
 // observed opponents/channels qualify, using the same composition contract.
+function npcSpatialExchanges(s,a){
+ const m=s.dimensional?.[a],choices=[];
+ for(const v of [m?.spatialMark,m?.parallelSpatialMark]){
+  if(!v)continue;
+  if(spatialMarkDestination(s,a,v.id,4))choices.push({spatialExchange:v.id});
+  for(const application of Object.keys(m.personalMarks?.[v.id]?.applications??{}))if(spatialMarkDestination(s,a,v.id,4,application))choices.push({spatialExchange:{mark:v.id,application}});
+ }
+ return choices;
+}
+// A return objective may use an established reference at exactly the
+// same destination. No copied rewards, new knowledge or exercise proof.
+function npcSpatialReturn(s,q,goal,principal,ordinary){
+ const a=q.actorId,t=s.targets[goal.targetId],c=t?.combat,ctx=t?.context;
+ if(!['duty','survival'].includes(goal.motive)||goal.intent!=='attempt'||goal.inputs||t?.secret||c?.kind!=='reposition'||!c.repeatable||!ctx||ctx.actorId!==a||t.location!==s.actors[a].location||Object.keys(t).some(k=>!['location','progress','context','combat'].includes(k))||Object.keys(ctx).some(k=>!['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'].includes(k))||ctx.successFacts.length||ctx.requiresKnowledge.some(k=>!s.actors[a].knowledge.includes(k))||c.requires.some(k=>!['movement','focus'].includes(k))||c.reinforcement||ordinary.reason)return null;
+ let best=null;
+ for(const option of npcSpatialExchanges(s,a)){
+  const x=composeCombat(s,a,option);if(!x||x.target.combat.to.x!==c.to.x||x.target.combat.to.y!==c.to.y||x.target.combat.from.x!==c.from.x||x.target.combat.from.y!==c.from.y)continue;
+  const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+  const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+  if(planned.reason||!routineFits(s.actors[a],goal,s.time+planned.action.seconds,false)||planned.action.seconds>=ordinary.action.seconds)continue;
+  if(!best||planned.action.seconds<best.planned.action.seconds||planned.action.seconds===best.planned.action.seconds&&planned.dimensional.sru<best.planned.dimensional.sru)best={goal,planned,traveling:false,q:selected,contextualTarget};
+ }
+ return best;
+}
 function npcCombatAlternatives(s,q,goal,principal,awareness){
  const t=s.targets[goal.targetId],c=t?.combat,a=q.actorId;
  if(!c?.repeatable||c.fatal||c.injury||!t.context||!Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k)))return [];
@@ -4813,6 +4837,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const alternative=npcApplicationAlternative(s,q.actorId,goal.targetId,principal,applicationMethods());
    if(alternative){selected={...selected,inputs:alternative.inputs};planned=alternative.planned;}
   }
+  if(!tactical&&!strategic&&!remote&&!entry&&!invention&&!contextualTarget&&intent==='attempt'&&!selected.inputs){
+   const alternative=npcSpatialReturn(s,q,goal,principal,planned);
+   if(alternative&&eligible(alternative))return alternative;
+  }
   if(intent==='treat'&&planned.reason==='patient-consent-required'){
    intent='request-care';selected={...selected,intent};planned=planAction(hypothetical,selected,principal);
   }
@@ -4826,6 +4854,18 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   for(const targetId of routeToward(s,a,destination)){
    const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
+  }
+ }
+ // A personal reference competes with ordinary movement, guard and
+ // strikes in open encounters using existing observed-threat geometry.
+ if(tactical&&!a.wildlife&&!held&&!strategic&&awareness.threats.size&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+  for(const option of npcSpatialExchanges(s,q.actorId)){
+   const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
+   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
+   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+   if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false)||!tacticalAllowed(planning,q.actorId,goal,awareness))continue;
+   consider({goal,planned,traveling:false,q:selected,contextualTarget});
   }
  }
  // Physical recovery competes with authored goals at actual low reserves;
