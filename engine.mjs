@@ -2515,6 +2515,13 @@ function personalArcaneContact(s,p){
  return !!(s.embodiedAscension===true&&u&&v&&['release','domain'].includes(u.manifestation)&&v.manifestation===u.manifestation&&(v.personalRelease||v.personalDomain)&&
   Object.keys(u).every(k=>['spell','application','manifestation'].includes(k))&&!v.origin&&!v.field&&!v.sustained&&!s.arcaneSpells[u.spell]?.sustained);
 }
+// A paid local projected figure or relay delivers through an exact
+// native origin. Earlier responses can recheck that origin; equal-time
+// settlement retains the narrower independently owned direct-cast gates.
+function projectedArcaneContact(s,p){
+ const u=p.t.arcaneUse,v=p.arcaneUse;
+ return !!(s.embodiedAscension===true&&u&&v?.relay&&!v.origin&&!v.field&&(v.personalProjection&&u.projection||v.personalRelease&&u.manifestation==='release'&&Object.hasOwn(u,'relay')));
+}
 function preparableStrike(s,p){
  const t=p.t,c=t.combat;
  if(!localExchange(p)||c.kind!=='strike'||c.naturalForm||c.hunterKit)return false;
@@ -2535,7 +2542,7 @@ function preparableStrike(s,p){
  if(c.reinforcement===true&&t.soulAccess)return c.damageKind==='kinetic'&&t.soulAccess.form==='incarnation'&&!!p.soulAccess&&!p.soulAccess.consume;
  if(c.reinforcement===true&&t.covenantUse)return c.damageKind==='kinetic'&&p.covenant?.consumePermission&&!p.covenant.proof&&!p.covenant.networkUse;
  if(c.scaling!=='native')return false;
- if(t.arcaneUse)return c.damageKind==='magical'&&(Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||!c.weapon&&personalArcaneContact(s,p));
+ if(t.arcaneUse)return c.damageKind==='magical'&&(Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||!c.weapon&&(personalArcaneContact(s,p)||projectedArcaneContact(s,p)));
  if(t.martialUse||t.martialIntentUse)return c.damageKind==='kinetic'&&!!p.technique;
  if(t.soulAccess)return c.damageKind==='spiritual'&&!!p.soulAccess&&!p.soulAccess.consume;
  if(t.dimensionalUse)return c.damageKind==='magical'&&!!p.dimensional&&!p.dimensional.proof&&!p.dimensional.authorityUsed&&!p.dimensional.travel;
@@ -2622,7 +2629,7 @@ function simultaneousStrikes(s,p,other){
 // Reuse the actual sensory/architecture condition and existing reaction window.
 function preparationCue(s,q,p,b){
  const a=q.actorId,x=s.actors[a],y=s.actors[b],t=p.t,c=t.combat;
- if(t.secret||p.action.seconds<=1||!knownCombatActor(s,b,a))return null;
+ if(t.secret||p.action.seconds<=1||!knownCombatActor(s,b,a)||projectedArcaneContact(s,p))return null;
  const position=combatView(s,a).combatPosition;
  // A flanking position is an established relation to one opponent, not
  // an invisibility effect against every other nearby observer.
@@ -2742,8 +2749,14 @@ function earlyReaction(s,q,p){
  // reaction window. A preferred but too-slow action must not suppress a
  // feasible defence; the NPC still chooses using its normal motives.
  const chosen=selectNpc(s,turn,'world',candidate=>{
-  if(candidate.traveling||candidate.creationState||!localExchange(candidate.planned))return false;
+  if(candidate.traveling||candidate.creationState)return false;
   const x=candidate.planned;
+  // A qualified rival may independently spend the existing native action
+  // on a previously observed projection, before another release completes.
+  // No private current outlet position is supplied to tactical selection.
+  if(!restraint&&!resting&&!first&&projectedArcaneContact(s,p)&&candidate.goal.tactic==='projection-severance'&&x.t.arcane?.kind==='sever-projection'&&x.t.arcane.expression.owner===q.actorId)
+   return x.action.seconds<p.action.seconds;
+  if(!localExchange(x))return false;
   if(restraint)return x.combat?.kind==='control'&&['escape','surrender'].includes(x.combat.mode)&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds;
   if(resting)return x.combat?.kind==='strike'&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds&&preparableStrike(s,x);
   // An ordinary contextual strike is the same paid kinetic contact as a
@@ -2772,6 +2785,7 @@ function earlyReaction(s,q,p){
  const out=resolveAction(s,turn,'world',false,{...selected,immediateResponse:true});
  if(out.state===s||out.result.status!=='committed')return null;
  const c=out.result.combat,before=s.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;
+ if(!c&&chosen.goal.tactic==='projection-severance')return {state:out.state,simultaneous:false,report:{actorId:b,kind:'projection-severance',at:out.state.time,established:out.result.success,damage:0}};
  const staminaDelta=(after.living.health.stamina??0)-(before.living.health.stamina??0);
  // Only the player's actual resource changes and visible response are
  // projected, not the opponent's reserve, roll or undisclosed capability.

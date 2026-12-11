@@ -2247,6 +2247,22 @@ test('an individually authored early Arcane projection guides a real remote cast
   const forged=structuredClone(duel);forged.actors.b.agency.memory.find(e=>e.projectionContact).projectionContact.index=1;
   assert.throws(()=>validate(forged),/invalid observed projection contact/);
   const plan=prepareArcane(duel,requestCounter,target);assert.ok(!plan.reason,JSON.stringify(plan));
+  // In a real contested release the same independently chosen native
+  // counter can finish first. The interrupted cast pays its ordinary
+  // failed-cast cost but has no contact, proof, or extra damage.
+  {
+   const battle=structuredClone(duel);
+   const spec={arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'heavy',investment:1,projection:true}};
+   const preview=inspectCombatComposition(battle,'a','player',spec);assert.ok(preview.ready,JSON.stringify(preview));assert.ok(preview.seconds>plan.action.seconds);
+   const history=structuredClone(battle.arcane.a.middle.personalProjections),hp=battle.actors.b.living.health.hp;
+   const req={...q(battle,preview.targetId,'attempt'),inputs:preview.inputs},out=resolveEncounter(battle,req,'player');
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+   const exchange=out.result.combat.exchange;assert.equal(exchange?.reaction.kind,'projection-severance',JSON.stringify(out.result));assert.equal(exchange.reaction.established,true);
+   assert.equal(out.result.combat.interrupted,'arcane-capability');assert.equal(out.result.combat.damage,0);assert.equal(out.state.actors.b.living.health.hp,hp);
+   assert.equal(out.state.time,battle.time+plan.action.seconds);assert.equal(out.state.arcane.a.middle.sustained.until,out.state.time);
+   assert.equal(out.state.actors.b.mana,battle.actors.b.mana-plan.action.cost);assert.equal(out.result.manaDelta,-preview.expenditure.find(x=>x.resource==='mana').amount);
+   assert.deepEqual(out.state.arcane.a.middle.personalProjections,history);assert.deepEqual(resolveEncounter(out.state,req,'player'),out);validate(out.state);
+  }
   const request=nextNpcTurn(duel,'world');assert.ok(request);
   const cut=resolve(duel,request,'world');assert.equal(cut.result.status,'committed',JSON.stringify(cut.result));
   assert.equal(cut.result.arcaneCultivation?.kind,'sever-projection',JSON.stringify(cut.result));assert.ok(cut.result.success,JSON.stringify(cut.result));

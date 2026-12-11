@@ -1,3 +1,7 @@
+## 11 December — paid projection opposition within live combat
+
+Extend the shared observed-response window to actual locally projected Arcane figures and release outlets, retaining the previous narrower equal-time eligibility. An already observed projected tether can be severed by a qualified independent opponent using the existing native counter action, if it completes sooner than the pending strike and is independently selected. No private current outlet is exposed, first-contact surprise retained, no invented counterspell or extra roll. Recheck the original paid action and its exact native origin after the response; an interrupted release spends the existing bounded failure costs without successful contact or witness. Extend the earned Lantern Marionette journey with an actual autonomous counter during a contested cast and replay. Focused tests pending, no Godhood development or campaign migration.
+
 ## 11 December — preceding Arcane regression corrections
 
 Exact 9cefa33 run 48761993261 completed 261/263 with native milestone passed. New mantle-response fixture declared an ordinary brace with zero mana cost (native validation correctly rejected it); set the existing minimum cost. The older delivery-accounting test still excluded local renewable World and Personal Law applications despite the existing routine eligibility and native per-use checks. Align that test with the implemented distinction between renewable local and excluded astral/origin access; no relaxation of engine rules. Retest the actual response and Runic settlement package together.
