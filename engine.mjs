@@ -1,5 +1,5 @@
 import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
-import {historicalRunic} from './runic.mjs';
+import {historicalRunic,interruptedRunicUse} from './runic.mjs';
 import {historicalDimensional} from './dimensional.mjs';
 import {historicalGenesis} from './transmutation.mjs';
 import {genesisMethodProven} from './transmutation-apex.mjs';
@@ -3005,8 +3005,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     const soul=s.souls?.[id],soulAccess=planned.soulAccess&&soul?{...planned.soulAccess,su:Math.min(planned.soulAccess.su,soul.su),coherence:Math.min(planned.soulAccess.coherence,soul.coherence)}:null;
     const soulTraining=planned.soul&&soul?{...planned.soul,p:{...planned.soul.p,su:Math.min(planned.soul.p.su,soul.su)}}:planned.soul;
     const spatial=s.dimensional?.[id],law=spatial&&s.dimensionalLaws[spatial.law],dimensional=planned.dimensional&&law?{...planned.dimensional,sru:Math.min(planned.dimensional.sru,spatial.sru),strain:Math.min(planned.dimensional.strain,Math.max(0,law.strain-spatial.strain))}:null;
-    const artifact=planned.runicUse&&s.runicArtifacts?.[planned.runicUse.site];
-    const runicUse=artifact&&(artifact.owner===id||portableSpiritUse(s,id,planned.t))?{...planned.runicUse,cost,charge:Math.min(artifact.charge,planned.runicUse.charge),wear:Math.min(artifact.integrity,planned.runicUse.wear)}:null;
+    const runicUse=planned.runicUse?interruptedRunicUse(s,id,planned.runicUse,cost,portableSpiritUse(s,id,planned.t)):null;
     const genesis=s.transmutation?.[id],genesisLaw=genesis&&s.transmutationLaws[genesis.law];
     const transmutation=planned.transmutation&&genesisLaw?{...planned.transmutation,gcu:Math.min(genesis.gcu,planned.transmutation.gcu),metabolic:Math.min(genesis.metabolic,planned.transmutation.metabolic),strain:Math.min(planned.transmutation.strain,Math.max(0,genesisLaw.strain-genesis.strain)),metamorph:!!planned.transmutation.metamorph&&!!genesis.form?.remaining}:null;
     // Interruption never resurrects a revoked grant or spends a different

@@ -62,7 +62,7 @@ export function prepareInvestment(s,q,t,plans){
   // Calibration establishes tolerance for extra delivery. Consume actual
   // charge or operator mana and actual wear from this one proven artifact.
   const limit=Math.min(4,1+(v.calibration?.level??0));
-  if(p.latticeSupply){
+  if(p.latticeSupply||p.charge>0&&BigInt(p.charge)*BigInt(f)>BigInt(v.charge)){
    if(f>limit)return bad;
    const values=change(p,['cost','wear']);if(!values)return {reason:'overflow'};
    if(v.integrity<values.wear||s.actors[a].mana<values.cost)return {reason:'runic-capability'};

@@ -1312,6 +1312,20 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  const {applyRunicUse,amplifyLatticeFunding}=await import('./runic.mjs');
  const amplified=amplifyLatticeFunding(dry,'a',task,supply,2);assert.equal(amplified.reason,undefined,JSON.stringify(amplified));
  assert.equal(amplified.charge+amplified.latticeSupply.charge,2*(supply.charge+supply.latticeSupply.charge));assert.equal(amplified.latticeSupply.site,root);
+ // A locally funded ordinary application can still draw on the actual
+ // conduit when concentration exceeds its own core's current balance.
+ const partial=structuredClone(dry);partial.runicArtifacts[member].charge=normal.charge;
+ const single=prepareRunicUse(partial,{actorId:'a'},task);assert.equal(single.latticeSupply,undefined);
+ const concentrated=amplifyLatticeFunding(partial,'a',task,single,2);
+ assert.equal(concentrated.charge,single.charge);assert.equal(concentrated.latticeSupply.site,root);assert.equal(concentrated.latticeSupply.charge,single.charge);
+ const {interruptedRunicUse}=await import('./runic.mjs');
+ const contested=structuredClone(dry);contested.runicArtifacts[root].charge=1;
+ const clipped=interruptedRunicUse(contested,'a',amplified,0);
+ assert.equal(clipped.latticeSupply.charge,1);
+ const failed=applyRunicUse(contested,clipped,false);assert.equal(failed.latticeSupply.chargeDelta,-1);assert.equal(contested.runicArtifacts[root].charge,0);validate(contested);
+ const broken=structuredClone(dry);broken.runicArtifacts[root].integrity=0;
+ const cancelled=interruptedRunicUse(broken,'a',amplified,0);assert.equal(cancelled.latticeSupply,undefined);
+ applyRunicUse(broken,cancelled,false);assert.equal(broken.runicArtifacts[root].integrity,0);validate(broken);
  const weak=structuredClone(dry);weak.runicArtifacts[root].charge=supply.latticeSupply.charge;
  assert.equal(amplifyLatticeFunding(weak,'a',task,supply,2).reason,'runic-capability');
  const paid=structuredClone(dry),balance=paid.runicArtifacts[root].charge;

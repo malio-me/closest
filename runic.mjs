@@ -227,14 +227,24 @@ export function runicManifestationPresence(s,a,site,seconds=0,funding=0,applicat
 // wear; never multiply an empty receiver while retaining the old deficit.
 export function amplifyLatticeFunding(s,a,t,p,f){
  const bad={reason:'runic-capability'},u=t.runicUse,v=s.runicArtifacts?.[p.site];
- if(!p.latticeSupply||!u||u.site!==p.site||!v||!int(f,2,4))return bad;
- const total=(BigInt(p.charge)+BigInt(p.latticeSupply.charge))*BigInt(f);
+ if(!u||u.site!==p.site||!v||!int(f,2,4)||p.apex||p.donor)return bad;
+ const total=(BigInt(p.charge)+BigInt(p.latticeSupply?.charge??0))*BigInt(f);
  if(total>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
  const charge=Math.min(v.charge,Number(total)),deficit=Number(total)-charge;
  if(!deficit)return bad;
  const presence=runicManifestationPresence(s,a,p.site,t.context.seconds,deficit,u.application);
  if(!presence)return bad;
  return {charge,latticeSupply:{site:presence.supplySite??presence.foundation,charge:deficit},presence,modifier:p.modifier-(p.presence?.control??0)+presence.control,...(presence.member&&presence.foundation!==p.site?{latticeApplication:u.application}:{})};
+}
+// A faster hostile response can exhaust or damage a prepared supplier.
+// Settle only the still available committed source, never a replacement
+// conduit or a negative reserve. No successful application is witnessed.
+export function interruptedRunicUse(s,a,p,cost,permitted=false){
+ const v=s.runicArtifacts?.[p?.site];
+ if(!v||v.owner!==a&&!permitted||p.apex)return null;
+ const next={...p,cost,charge:Math.min(v.charge,p.charge),wear:Math.min(v.integrity,p.wear)};
+ if(p.latticeSupply){const r=s.runicArtifacts[p.latticeSupply.site];if(r?.owner===a&&r.integrity>0&&r.charge>0)next.latticeSupply={...p.latticeSupply,charge:Math.min(r.charge,p.latticeSupply.charge)};else delete next.latticeSupply;}
+ return next;
 }
 function validPersonalFormation(s,k,v,p,l){const f=v.personalFormation,z=s.runicSites[k];return !!l.refinementLaw&&!!p.personal&&v.owner===p.personal&&v.proven&&v.networked&&!!v.donor&&!z.portable&&!z.host&&only(f,['region','minimumPressure','application','until'])&&s.worldScopes?.[f.region]?.kind==='region'&&scopeContains(s,f.region,z.location)&&int(f.minimumPressure,1,100)&&int(f.until,1,Number.MAX_SAFE_INTEGER)&&f.until-s.time<=180&&['brace','reinforce','anchor'].includes(f.application)&&v.personalApplications.includes(f.application);}
 function prepareRunicBase(s,q,t){const a=q.actorId,m=s.runic?.[a],p=t.runic,bad={reason:'runic-capability'};const l=s.runicLaws[p.law],k=p.kind,hostSite=s.runicSites?.[p.subject];const body=mobileArtifact(s,a),signature=hostSite&&s.runicPatterns[hostSite.pattern]?.personal;
