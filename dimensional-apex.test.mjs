@@ -383,6 +383,9 @@ test('a proven personal pocket becomes a portable aperture and later an independ
   const idle=structuredClone(npc);idle.actors.a.agency.goals=[];const idleTurn=nextNpcTurn(idle,'world');if(idleTurn){const idleResult=resolve(idle,idleTurn,'world');assert.equal(idleResult.state.dimensional.a.pocketForm,undefined);}
   const initial=npc.goods.stocks.a.ore;
   for(let i=0;i<3;i++){
+   // The disposable fixture advances the world clock to the next routine
+   // deadline; it does not clear the independently scheduled cooldown.
+   npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);
    const turn=nextNpcTurn(npc,'world');assert.ok(turn,JSON.stringify({i,npc:npc.actors.a.agency}));const out=resolve(npc,turn,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,turn,'world'),out);npc=out.state;
    if(i===0){assert.equal(m(npc).pocketForm.method,proof.methodId);assert.equal(m(npc).pocketAperture.remaining,3);assert.equal(npc.goods.stocks.a.ore,initial);}
    if(i===1)assert.equal(npc.actors.a.location,'unanchored');

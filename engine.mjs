@@ -4266,13 +4266,21 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     const start=planAction(planning,{actorId,targetId:id,intent:'cultivate-dimensional'},principal);if(start.reason)return false;
     const preview=structuredClone(s);preview.time+=start.action.seconds;preview.actors[actorId].mana-=start.action.cost;
     applyDimensional(preview,{actorId},start.dimensional,true);
-    // A remote task requires a real disclosed first travel leg; ordinary
-    // route selection still owns actual travel and later feasibility.
-    if(task.location!==a.location){
-     const legs=routeToward(s,a,task.location),leg=legs.map(k=>planAction(preview,{actorId,targetId:k,intent:'move'},principal)).find(x=>!x.reason);
-     if(!leg)return false;preview.time+=leg.action.seconds;preview.actors[actorId].mana-=leg.action.cost;
+    // Account for the ordinary routine's next due time after every
+    // separate action. Follow the actual known route instead of assuming
+    // arrival after the first leg. Restrict preview to plain travel; other
+    // movement owners retain their own costs, consent and access rules.
+    const actor=preview.actors[actorId],seen=new Set(),interval=n.routine?.interval??0;
+    preview.time+=interval;
+    while(task.location!==actor.location){
+     if(seen.has(actor.location)||preview.time>=preview.dimensional[actorId].pocketAperture.until)return false;
+     seen.add(actor.location);
+     const legs=routeToward(preview,actor,task.location),id=legs[0],route=preview.targets[id];
+     if(!route?.travel||Object.keys(route).some(k=>!['location','progress','travel'].includes(k)))return false;
+     const leg=planAction(preview,{actorId,targetId:id,intent:'move'},principal);
+     if(leg.reason||leg.travel?.to!==route.travel.to)return false;
+     actor.location=leg.travel.to;actor.mana-=leg.action.cost;preview.time+=leg.action.seconds+interval;
     }
-    preview.actors[actorId].location=task.location;
     if(prepareDimensional(preview,{actorId},task).reason)return false;
     add('dimensional',target,id,goal.motive,goal.priority);return true;
    };
