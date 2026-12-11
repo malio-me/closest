@@ -46,7 +46,7 @@ export function bladeDeployment(s,m,k){return bladeExpression(m,bladeApplication
 export function bladeExpressions(m){return [m?.personalBlades,...(m?.parallelBlades??[])].filter(Boolean);}
 // Surrounding condensed intent supports ordinary paid kinetic methods.
 // Existing specialised blade applications retain their own costs and effects.
-export function bladeManifestationPresence(s,a,seconds=0){
+export function bladeManifestationPresence(s,a,seconds=0,purpose='offense'){
  const m=s.martial?.[a];
  if(s.embodiedAscension!==true||!m?.awake||!s.actors[a]?.living?.health?.hp)return null;
  const candidates=bladeExpressions(m).filter(b=>b.remaining>0&&b.location===s.actors[a].location&&b.until>s.time&&b.until-s.time>=seconds&&!s.martialTechniques[b.technique]?.bladeConcept&&(s.martialTechniques[b.technique]?.bodyForm||['developed','mature'].includes(m.depth?.techniques[b.technique]?.bladeDevelopment)));
@@ -62,7 +62,8 @@ export function bladeManifestationPresence(s,a,seconds=0){
   const count=effects=>effects.filter(k=>witnessed.has(k)).length;
   return {foundation:b.technique,stage:mature?'Mature':'Developed',control:Math.ceil(((mature?5:3)+count(['binding','sever']))*fullness),outputPercent:Math.ceil(((mature?18:10)+4*count(['sweep','hunger']))*fullness),kineticEvasion:Math.ceil(((mature?8:4)+2*count(['ward','redirection']))*fullness),motionPercent:Math.floor(((mature?100:50)+20*count(['displacement']))*fullness),until:b.until};
  });
- return presences.sort((x,y)=>y.outputPercent-x.outputPercent||y.control-x.control||y.kineticEvasion-x.kineticEvasion||y.motionPercent-x.motionPercent||x.foundation.localeCompare(y.foundation))[0]??null;
+ const priority=x=>purpose==='resistance'?(x.structuralPercent??x.motionPercent):purpose==='motion'?x.motionPercent:x.outputPercent;
+ return presences.sort((x,y)=>priority(y)-priority(x)||y.outputPercent-x.outputPercent||y.control-x.control||y.kineticEvasion-x.kineticEvasion||y.motionPercent-x.motionPercent||x.foundation.localeCompare(y.foundation))[0]??null;
 }
 // The actual extra absorption, not an attempted attack or ordinary anatomy,
 // drives this learned one-way change of bodily expression. No new energy.
@@ -78,8 +79,8 @@ export function bodyEvolutionReady(s,a,form){
 }
 export function bladeExpression(m,k){return bladeExpressions(m).find(b=>b.technique===k);}
 export function bladeOccupied(s,a,b){return b.location===s.actors[a].location&&b.until>s.time&&(b.remaining>0||Object.values(s.actors).some(v=>v.location===b.location&&v.combatHold?.holder===a&&v.combatHold.phase==='bound'&&v.combatHold.until>s.time&&bladeApplicationParent(s,s.targets[v.combatHold.targetId]?.martialUse?.technique)===b.technique));}
-export function bladeControlLimit(s,a){const m=s.martial?.[a],l=s.martialLaws?.[m?.law];if(!m||!l||!s.embodiedAscension)return 1;const parallel=innateMartialGift(s,a,l,'thousandfold-heavenly-meridian');return m.mc01?.embodiment?.includes('manifestation')?(parallel?3:2):parallel&&m.mc01?.embodiment?.includes('intent')?2:1;}
-export function independentBlade(s,a,k){const t=s.martialTechniques?.[k],v=s.martial?.[a]?.depth?.techniques[k];return !!(t?.personalBlade===a&&t.bladeConcept&&t.bladeConcept.effect!=='concord'&&!t.bladeConcept.shared&&v?.bladeWitness===true&&bladeConceptReady(s,a,t));}
+export function bladeControlLimit(s,a){const m=s.martial?.[a],l=s.martialLaws?.[m?.law];if(!m||!l||!s.embodiedAscension)return 1;const parallel=innateMartialGift(s,a,l,'thousandfold-heavenly-meridian');return m.mc01?.embodiment?.includes('manifestation')?(parallel?3:2):parallel&&m.awake?2:1;}
+export function independentBlade(s,a,k){const t=s.martialTechniques?.[k],v=s.martial?.[a]?.depth?.techniques[k];return !!(t?.personalBlade===a&&(t.bodyForm&&v?.proven&&innateMartialGift(s,a,s.martialLaws[m.law],'thousandfold-heavenly-meridian')||t.bladeConcept&&t.bladeConcept.effect!=='concord'&&!t.bladeConcept.shared&&v?.bladeWitness===true&&bladeConceptReady(s,a,t)));}
 export function personalBladeReceipt(s,a,k,application){const m=s.martial[a],root=bladeApplicationParent(s,k),b=bladeExpression(m,root),p=bladeProfile(m.depth.techniques[root],s.martialTechniques[root]),concept=s.martialTechniques[k].bladeConcept;if(root!==k)return {id:root,name:s.martialTechniques[root].name,stage:p.stage,developedApplication:{id:k,name:s.martialTechniques[k].name,effect:concept.effect,...(concept.appearance?{appearance:concept.appearance}:{})},remaining:b?.remaining??0,...(application?{application,until:b?.until}:{})};return {name:s.martialTechniques[k].name,stage:p.stage,...(s.martialTechniques[k].bodyForm?{bodyForm:structuredClone(s.martialTechniques[k].bodyForm),...(b&&bladeOccupied(s,a,b)?{activeFocus:b.turned?'stride':s.martialTechniques[k].bodyForm.focus}:{})}:{}),...(concept?{concept:concept.effect,...(concept.form?{form:structuredClone(concept.form),stored:b?.captured??0}:{})}:{}),remaining:b?.technique===k?b.remaining:0,...(application?{application,until:b.until}:{} )};}
 export const deepKinds=['refine-pathway','form-dantian','study-technique','prove-technique'];
 export function validateDepthLaw(l){

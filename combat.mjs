@@ -150,7 +150,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
   const resistance=Number([BigInt(Number.MAX_SAFE_INTEGER),BigInt(base)*BigInt(100+percent)/100n].reduce((x,y)=>x<y?x:y));
   if(resistance>base)choices.push({system,channel,foundation:p.foundation,resistance,percent});};
  if(channel==='kinetic'){
-  const p=bladeManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
+  const p=bladeManifestationPresence(s,a,seconds,'resistance'),g=genesisManifestationPresence(s,a,seconds);
   add('martial',p,p?.structuralPercent??p?.motionPercent??0);add('transmutation',g,g?.motionPercent??0);
  }else if(channel==='magical'){
   const p=arcaneManifestationPresence(s,a,s.arcane?.[a],seconds,null,true),sp=spatialManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
@@ -166,7 +166,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
 }
 export function manifestationLocomotion(s,a,seconds=0){
  const h=s.actors[a]?.living?.health;if(!h?.hp||s.embodiedAscension!==true||h.injuries.some(i=>i.blocks?.some(k=>['movement','exertion'].includes(k))))return [];
- const candidates=[['martial',bladeManifestationPresence(s,a,seconds)],['dimensional',spatialManifestationPresence(s,a,seconds)],['transmutation',genesisManifestationPresence(s,a,seconds)]],depths=new Map(embodiedDevelopment(s,a)),out=[];
+ const candidates=[['martial',bladeManifestationPresence(s,a,seconds,'motion')],['dimensional',spatialManifestationPresence(s,a,seconds)],['transmutation',genesisManifestationPresence(s,a,seconds)]],depths=new Map(embodiedDevelopment(s,a)),out=[];
  for(const [system,p] of candidates){const depth=depths.get(system);if(!p||!depth)continue;
   const motor=Math.max(depth,Math.floor(Math.sqrt(embodiedScale(s,a,system,depth)))),condition=architectureCondition(s,a,system)/100,coefficient=system==='transmutation'?2:3;
   const speed=1+Math.floor(motor*coefficient*condition*(100+(p.motionPercent??0))/100),acceleration=1+Math.floor(motor*2*condition*(100+(p.motionPercent??0))/100);
