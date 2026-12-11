@@ -1239,6 +1239,34 @@ test('a personally invented proven Arcane formula can be developed into a paid n
   const app=inspectSpellApplication(n,'a','player','mantle-work',subject);assert.ok(app.ready,JSON.stringify(app));const req={...q(n,'mantle-work','attempt'),inputs:app.inputs};n=host(n,req);assert.equal(n.history[req.requestId].result.spellUse.personalRelease,subject);assert.deepEqual(n.arcane.a.advanced.personalReleases[subject].witnessed,[subject]);
   const moved=structuredClone(n);moved.actors.a.location='astral';assert.equal(av(moved).advanced.release.active,true);const conventional=structuredClone(moved);delete conventional.arcane.a.advanced.release.signature;assert.equal(av(conventional).advanced.release.active,false);
   const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;assert.equal(av(stale).advanced.release.active,false);assert.deepEqual(stale.arcane.a.advanced.personalReleases[subject].witnessed,[subject]);validate(n);
+  // A proved mobile mantle can evolve into a fixed spatial array.
+  {
+   const {inspectArcaneManifestation}=await import('./engine.mjs');
+   const design={kind:'evolve-release',subject,expression:{mode:'relay',form:'Twin brass flames suspended across a forge',anchors:[{x:24,y:0},{x:-12,y:0}]}};
+   assert.equal(inspectArcaneManifestation(n,'a','player',design).ready,false);
+   let state=fill(stale);state.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+   const unwitnessed=structuredClone(state);unwitnessed.arcane.a.advanced.personalReleases[subject].witnessed=[];
+   assert.equal(inspectArcaneManifestation(unwitnessed,'a','player',design).ready,false);
+   assert.equal(inspectArcaneManifestation(state,'a','player',{...design,kind:'raise-release'}).ready,false);
+   assert.equal(inspectArcaneManifestation(state,'a','player',{...design,expression:{mode:'mantle'}}).ready,false);
+   const far={...design,expression:{...design.expression,anchors:[{x:25,y:0}]}};
+   assert.equal(inspectArcaneManifestation(state,'a','player',far).ready,false);
+   const plan=inspectArcaneManifestation(state,'a','player',design);assert.ok(plan.ready,JSON.stringify(plan));assert.equal(plan.seconds,8);
+   const law=state.arcaneLaws.ac;assert.equal(plan.manaCost,law.advanced.releaseCost+2*av(state).spells[subject].mu+law.advanced.integrationCost);
+   const dry=structuredClone(state);dry.actors.a.mana=plan.manaCost-1;assert.equal(inspectArcaneManifestation(dry,'a','player',design).ready,false);
+   const old=structuredClone(state.arcane.a.advanced.personalReleases[subject]),spells=structuredClone(state.arcane.a.spells);
+   const request={...q(state,plan.targetId,plan.intent),inputs:plan.inputs},evolved=resolve(state,request,'player');assert.ok(evolved.result.success,JSON.stringify(evolved.result));
+   assert.deepEqual(evolved.result.arcaneCultivation.evolvedRelease,{foundation:subject,mode:'relay'});assert.equal(evolved.result.manaDelta,-plan.manaCost);assert.equal(evolved.state.time,state.time+8);
+   const learned=evolved.state.arcane.a.advanced.personalReleases[subject];assert.equal(learned.mobile,false);assert.deepEqual(learned.witnessed,old.witnessed);assert.deepEqual(learned.relayWitnesses,[]);
+   assert.equal(evolved.state.arcane.a.advanced.release.signature,subject);assert.deepEqual(evolved.state.arcane.a.spells,spells);assert.equal(evolved.state.arcane.a.circle,state.arcane.a.circle);assert.equal(evolved.state.arcane.a.advanced.release.until,evolved.state.time+law.advanced.releaseDuration);
+   assert.deepEqual(resolve(evolved.state,request,'player'),evolved);validate(evolved.state);
+   const ordinary={location:'yard',progress:0,context:{actorId:'a',description:'Warm a distant furnace gate',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-evolved-gate']},arcaneUse:{spell:'spell-13',application:'heat',point:{x:50,y:0}}};
+   const reg=gm(evolved.state,{facts:{'fact-evolved-gate':{entityId:'mechanism',text:'The distant furnace gate warms',kind:'fact',discovery:'resolved'}},targets:{'evolved-gate':ordinary}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));state=reg.state;
+   const selection={spell:subject,manifestation:'release',relay:0},p=inspectSpellApplication(state,'a','player','evolved-gate',selection);assert.ok(p.ready,JSON.stringify(p));assert.equal(inspectSpellApplication(state,'a','player','evolved-gate',subject).ready,false);
+   const used=resolve(state,{...q(state,'evolved-gate','attempt'),inputs:p.inputs},'player');assert.ok(used.result.success,JSON.stringify(used.result));assert.deepEqual(used.result.spellUse.relay,{index:0,origin:{x:24,y:0}});assert.deepEqual(used.state.arcane.a.advanced.personalReleases[subject].relayWitnesses,[0]);
+   const moved=structuredClone(used.state);moved.actors.a.location='astral';assert.equal(av(moved).advanced.release.active,false);
+   validate(used.state);
+  }
  }
  {const {inspectSpellApplication}=await import('./engine.mjs');
   const reg=gm(s,{targets:{'release-workshop':{...structuredClone(s.targets['cast-13']),progress:0,context:{...structuredClone(s.targets['cast-13'].context),uses:1,description:'Sustain the workshop kiln through an active Release'},arcaneUse:{spell:'spell-13',application:'heat',manifestation:'release'}}}});
@@ -1503,6 +1531,12 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
  assert.equal(prepare(ordinaryConfluence).cost,prepare(evolved).cost);assert.equal(prepare(ordinaryConfluence).cost,l.advanced.releaseCost+14);
  applyAdvanced(s,'a',l,m,ordinaryConfluence);assert.equal(d.release.signature,child);assert.equal(d.personalReleases[child].mobile,true);
  s.actors.a.location='far-shore';assert.equal(cast(two,'move','release').personalRelease,child);assert.equal(cast(other,'cool','release').reason,'arcane-capability');validateAdvancedState(s,'a',l,m,metrics);
+ // Re-expression retains the prior secondary as a compatible member.
+ s.time=d.release.until;s.actors.a.location='yard';
+ const transform={...target('evolve-release',child,{mode:'mantle',evolves:one}),seconds:8};
+ validateAdvancedTarget(s,l,transform);assert.equal(prepare(transform).cost,l.advanced.releaseCost+7+l.advanced.integrationCost);
+ applyAdvanced(s,'a',l,m,transform);assert.equal(d.personalReleases[child].mode,'mantle');assert.equal(d.personalReleases[child].evolves,one);assert.deepEqual(d.personalReleases[child].applications,[two]);assert.deepEqual(d.personalReleases[child].witnessed,[child,two]);
+ assert.equal(cast(two,'move','release').personalRelease,child);validateAdvancedState(s,'a',l,m,metrics);
  const invalid=structuredClone(s);invalid.arcane.a.advanced.personalDomains[one].applications.push(other);assert.throws(()=>validateAdvancedState(invalid,'a',l,invalid.arcane.a,metrics),/invalid personal Domain/);
 });
 
