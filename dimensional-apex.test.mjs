@@ -348,3 +348,44 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
   assert.equal(m(s).parallelSpatialMark.remaining,0);assert.deepEqual(m(s).spatialMark,shifted);assert.equal(spatialManifestationPresence(s,'a').foundation,'first-horizon');
  }
 });
+
+
+test('a proven personal pocket becomes a portable aperture and later an independently paid Inner World opening',async()=>{
+ const {currentFixture,resolve,validate,inspectSpatialMethod,nativeProgressionOptions}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ // Earn the ordinary pocket and later World Boundary using the current native law.
+ const trained=reachApex(apex(true),16);act(trained,exit(trained));refill(trained);delete trained.actors.b;
+ let s={...currentFixture('personal-pocket-aperture'),...trained,revision:0,history:{},targets:{}};
+ const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Pocket artisan'),...a.living};
+ s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
+ for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
+ const known=use('fold','west');known.context.requiresKnowledge=['fact-west'];
+ s.targets={fold:known,road:{location:'yard',progress:0,travel:{to:'unanchored',cost:1,seconds:2}},back:{location:'unanchored',progress:0,travel:{to:'yard',cost:1,seconds:2}},enter:enter(s),exit:{...t('leave-inner-world',{subject:'seed',seconds:6},'inner-entry')},worldWard:t('raise-world-boundary',{subject:'seed',seconds:6},'inner-entry'),boundary:t('raise-boundary',{subject:'west',seconds:4})};
+ validate(s);
+ const req=(n,id,intent,inputs)=>({requestId:'pocket-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
+ const step=(id,intent='cultivate-dimensional',inputs)=>{const request=req(s,id,intent,inputs),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;validate(s);return out;};
+ step('fold','attempt');
+ const proof=inspectSpatialMethod(s,'a','player',{name:'Folded Cabinet',template:'fold',junctions:['junction-1','junction-2'],personal:true});assert.ok(proof.ready,JSON.stringify(proof));step(proof.targetId,'attempt',proof.inputs);
+ const design={name:'Cabinet Between Horizons',appearance:'An ivory door folded into the palm',method:proof.methodId};
+ const shape=t('shape-pocket-aperture',{subject:'vault',anchor:'west',expression:{...design,mode:'mobile'},seconds:4});
+ const inner=t('shape-pocket-aperture',{subject:'vault',expression:{...design,mode:'interior'},seconds:4},'inner-entry');
+ const storeAway=t('store-pocket',{subject:'vault',aperture:true,item:'ore',amount:3,seconds:2},'unanchored');
+ const retrieveAway=t('retrieve-pocket',{subject:'vault',aperture:true,item:'ore',amount:1,seconds:2},'unanchored');
+ const retrieveInside=t('retrieve-pocket',{subject:'vault',aperture:true,item:'ore',amount:2,seconds:2},'inner-entry');
+ // New authored targets are genuine native opportunities; no goods or proof are inserted.
+ Object.assign(s.targets,{shape,inner,storeAway,retrieveAway,retrieveInside});validate(s);
+ if(m(s).boundary?.until<=s.time)step('boundary');
+ const before=m(s).sru,stock=s.goods.stocks.a.ore;step('shape');assert.ok(m(s).sru<before);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(m(s).pocketForm.transfers,0);
+ const early=structuredClone(s);early.actors.a.location='inner-entry';assert.equal(plan(early,inner).reason,'dimensional-capability');
+ step('road','move');assert.equal(s.actors.a.location,'unanchored');
+ assert.equal(plan(s,t('store-pocket',{subject:'vault',anchor:'west',item:'ore',amount:3},'unanchored')).reason,'dimensional-capability');
+ step('storeAway');assert.equal(s.goods.stocks.a.ore,stock-3);assert.equal(s.goods.stocks.vault.ore,3);assert.equal(m(s).pocketAperture.remaining,2);
+ const expired=structuredClone(s);expired.time=m(expired).pocketAperture.until;assert.equal(plan(expired,retrieveAway).reason,'dimensional-capability');
+ const options=nativeProgressionOptions(s,'a','player');assert.ok(options.some(x=>x.kind==='retrieve-pocket'&&x.aperture&&x.item==='ore'));
+ const dismiss=options.find(x=>x.kind==='dismiss-pocket-aperture');assert.ok(dismiss);step(dismiss.targetId);assert.equal(m(s).pocketAperture.remaining,0);
+ step('back','move');step('enter');assert.equal(s.actors.a.location,'inner-entry');
+ if(m(s).inner.boundary.until-s.time<10){s.time=m(s).inner.boundary.until;step('worldWard');}
+ const ward=m(s).inner.boundary.remaining;step('inner');assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
+ step('retrieveInside');assert.equal(s.goods.stocks.a.ore,stock-1);assert.equal(s.goods.stocks.vault.ore,1);assert.equal(m(s).pocketForm.transfers,2);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(v(s).attainment.number,16);
+ step('exit');assert.equal(v(s).pocket.personalForm.presence.active,false);assert.equal(Object.keys(s.goods.stocks).filter(k=>k==='vault').length,1);validate(s);
+});
