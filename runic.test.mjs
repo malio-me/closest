@@ -1367,6 +1367,16 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   duel.targets.reciprocal={location:'yard',progress:0,context:{...c('rival',2,0),requiresKnowledge:['fact-manual']},arcaneUse:{spell:'spell-6',application:'heat'},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
   duel.actors.rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
   const native=prepareRunicUse(duel,{actorId:'a'},duel.targets.networkAttack);assert.equal(native.reason,undefined,JSON.stringify(native));assert.equal(native.donor,other);assert.ok(native.donorCharge>0);
+  // A prior contact may exhaust the exact committed donor before a
+  // networked attack completes. Failure must never overdraft that core.
+  {
+   const exhausted=structuredClone(duel);exhausted.runicArtifacts[other].charge=0;
+   const interrupted=interruptedRunicUse(exhausted,'a',native,0);
+   assert.equal(interrupted.donor,undefined);assert.equal(interrupted.donorCharge,undefined);
+   const donorBefore=structuredClone(exhausted.runicArtifacts[other]);
+   applyRunicUse(exhausted,interrupted,false);
+   assert.deepEqual(exhausted.runicArtifacts[other],donorBefore);validate(exhausted);
+  }
   const comparisonOpening=structuredClone(duel);
   duel.runicArtifacts[root].charge=native.charge;duel.runicArtifacts[other].charge=native.donorCharge;validate(duel);
   const request=q(duel,'networkAttack','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
@@ -1413,6 +1423,32 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   assert.equal(runicConcentrationFits(advanced,attack,plan,2),false);
   const overload=resolve(advanced,q(advanced,'advanced-overload','attempt'),'player');
   assert.notEqual(overload.result.status,'committed');assert.deepEqual(overload.state,advanced);
+  // Actual hostile preparation: a faster independent reply can stop
+  // lattice formation. The same design remains reusable and its real
+  // committed core wear/charge and mana are paid even on failure.
+  {
+   const {prepareRunic}=await import('./runic.mjs');
+   let contested=structuredClone(advanced);
+   const observed=resolve(contested,q(contested,'probe','attempt'),'player');
+   assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));contested=observed.state;
+   const request=q(contested,'lattice-raise'),prepared=prepareRunic(contested,request,contested.targets['lattice-raise']);
+   assert.equal(prepared.reason,undefined,JSON.stringify(prepared));assert.ok(prepared.latticeDebit);
+   const interrupted=resolveEncounter(contested,request,'player');
+   assert.equal(interrupted.result.status,'committed',JSON.stringify(interrupted.result));
+   assert.equal(interrupted.result.success,false,JSON.stringify(interrupted.result));
+   assert.equal(interrupted.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(interrupted.result));
+   assert.equal(interrupted.result.nativeExchange.reaction.actorId,'rival');
+   assert.ok(interrupted.result.nativeExchange.reaction.damage>0);
+   assert.equal(interrupted.state.time,contested.time+2);
+   assert.equal(interrupted.state.revision,contested.revision+2);
+   assert.equal(interrupted.state.actors.a.mana,contested.actors.a.mana-prepared.action.cost+(interrupted.result.nativeExchange.reaction.ownManaDelta??0));
+   assert.equal(interrupted.state.runicArtifacts[root].charge,contested.runicArtifacts[root].charge-prepared.latticeDebit.charge);
+   assert.equal(interrupted.state.runicArtifacts[root].integrity,contested.runicArtifacts[root].integrity-prepared.latticeDebit.wear);
+   assert.deepEqual(interrupted.state.runicArtifacts[root].personalLattice,contested.runicArtifacts[root].personalLattice);
+   assert.deepEqual(interrupted.state.runicArtifacts[advancedId],contested.runicArtifacts[advancedId]);
+   assert.equal(interrupted.state.runic.a.order,contested.runic.a.order);
+   assert.deepEqual(resolveEncounter(interrupted.state,request,'player'),interrupted);validate(interrupted.state);
+  }
   // The same physical delivery, with and without actual paid lattice
   // activation. Re-establish witnessed danger after the workshop interval.
   const measured=[];
