@@ -4483,6 +4483,30 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-restoration',motive:'survival',priority:20,repeat:true,done:false});
   }
  }
+ // Release relay repairs are also tactical preparations, but unlike a
+ // projected echo they restore a fixed aperture of the raised array.
+ if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+  const actorId=q.actorId,m=s.arcane?.[actorId],v=m?.advanced?.release,root=v?.signature,seen=new Set();
+  if(v?.disabledOutlets?.length&&m.advanced.personalReleases?.[root]?.mode==='relay'){
+   for(const option of nativeOptions){
+    const c=option.arcaneCast;
+    if(c?.manifestation!=='release'||!v.disabledOutlets.includes(c.relay)||!c.opponent||!awareness.threats.has(c.opponent)||seen.has(c.relay))continue;
+    const check=(state,cast)=>{const x=composeCombat(state,actorId,cast,awareness);return x?planAction({...state,targets:{...state.targets,[x.id]:x.target}},{...q,targetId:x.id,intent:'attempt'},principal):{reason:'combat-composition'};};
+    // A usable body cast or surviving aperture does not justify repair
+    // for this same spell/opponent merely to accumulate another option.
+    const {relay,...direct}=c;
+    if(!check(s,{arcaneCast:direct}).reason||nativeOptions.some(x=>x.arcaneCast?.spell===c.spell&&x.arcaneCast.application===c.application&&x.arcaneCast.opponent===c.opponent&&x.arcaneCast.manifestation==='release'&&Number.isInteger(x.arcaneCast.relay)&&!v.disabledOutlets.includes(x.arcaneCast.relay)&&!check(s,x).reason))continue;
+    const t={location:a.location,progress:0,arcane:{law:m.law,kind:'restore-release-outlet',subject:root,expression:{index:relay},seconds:6,dc:8}};
+    const id='native-training-'+hash(['arcane',t]).slice(0,32),planning={...s,targets:{...s.targets,[id]:t}},p=planAction(planning,{...q,targetId:id,intent:'cultivate-arcane'},principal);
+    if(p.reason)continue;
+    const restored={...v,disabledOutlets:v.disabledOutlets.filter(i=>i!==relay)};if(!restored.disabledOutlets.length)delete restored.disabledOutlets;
+    const preview={...s,time:s.time+p.action.seconds,actors:{...s.actors,[actorId]:{...a,mana:a.mana-p.action.cost}},arcane:{...s.arcane,[actorId]:{...m,advanced:{...m.advanced,release:restored}}}};
+    if(check(preview,option).reason)continue;
+    seen.add(relay);if(!s.targets[id])growth.targets[id]=t;
+    growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-restoration',motive:'survival',priority:20,repeat:true,done:false});
+   }
+  }
+ }
  // A rival who was actually attacked through a projected outlet can
  // attempt to cut that observed tether. Do not search current opposing
  // positions or private learned forms: stale observations simply fail
