@@ -1,5 +1,5 @@
 import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
-import {historicalRunic,interruptedRunicUse} from './runic.mjs';
+import {historicalRunic,interruptedRunicUse,interruptedRunicPreparation} from './runic.mjs';
 import {historicalDimensional} from './dimensional.mjs';
 import {historicalGenesis} from './transmutation.mjs';
 import {genesisMethodProven} from './transmutation-apex.mjs';
@@ -2738,6 +2738,14 @@ function contestedNative(s,q,p){
    kind==='raise-world'?m?.apex?.personalWorlds?.[root]?.witnessed.includes(root):false;
   if(established)return true;
  }
+ // Actual proved personal Runic deployments are local, paid preparations.
+ // The native failure owner retains the exact committed core and donors.
+ if(q.intent==='cultivate-runic'&&p.runic&&Object.keys(t).every(k=>['location','progress','runic'].includes(k))&&
+  ['raise-personal-lattice','inscribe-personal-threshold','arm-personal-formation'].includes(t.runic?.kind)){
+  const site=s.runicSites?.[t.runic.subject],v=s.runicArtifacts?.[t.runic.subject];
+  if(site&&!site.portable&&!site.host&&site.location===s.actors[a].location&&v?.owner===a&&v.proven&&
+   (p.runic.latticeDebit||p.runic.thresholdUse||p.runic.formationUse))return true;
+ }
  // Newly attained contextual recovery uses the same native failure owner
  // as the existing local action. Only the actor's own resources and
  // unhosted proved workpiece are involved; no service grant is consumed.
@@ -2761,7 +2769,7 @@ function contestedNative(s,q,p){
  }
  return false;
 }
-function earlyReaction(s,q,p,echoDefender){
+function planEarlyReaction(s,q,p,echoDefender,restDefender){
  // A held person has direct knowledge of their own restraint. They may
  // independently finish a feasible escape before its planned renewal or
  // escalation; voluntary surrender acceptance is not a contested hold.
@@ -2779,8 +2787,14 @@ function earlyReaction(s,q,p,echoDefender){
   const actor=s.actors[q.actorId];
   if(!actor.combatCoordinates)return null;
   const ownThreats=actor.agency?.combatTactics?combatAwareness(s,q.actorId).threats:null;
-  b=Object.keys(s.actors).filter(id=>id!==q.actorId&&s.actors[id].location===actor.location&&s.actors[id].combatCoordinates&&s.actors[id].controller==='world'&&s.actors[id].agency?.combatTactics&&s.actors[id].agency.routine&&s.actors[id].living?.health.hp&&(!ownThreats||ownThreats.has(id))&&combatAwareness(s,id).threats.has(q.actorId))
-   .sort((x,y)=>combatAwareness(s,y).threats.get(q.actorId).time-combatAwareness(s,x).threats.get(q.actorId).time||(x<y?-1:x>y?1:0))[0];
+  const defenders=Object.keys(s.actors).filter(id=>id!==q.actorId&&s.actors[id].location===actor.location&&s.actors[id].combatCoordinates&&s.actors[id].controller==='world'&&s.actors[id].agency?.combatTactics&&s.actors[id].agency.routine&&s.actors[id].living?.health.hp&&(!ownThreats||ownThreats.has(id))&&combatAwareness(s,id).threats.has(q.actorId))
+   .sort((x,y)=>combatAwareness(s,y).threats.get(q.actorId).time-combatAwareness(s,x).threats.get(q.actorId).time||(x<y?-1:x>y?1:0));
+  if(!restDefender){
+   const candidates=defenders.map(id=>planEarlyReaction(s,q,p,undefined,id)).filter(Boolean);
+   return candidates.sort((x,y)=>x.seconds-y.seconds)[0]??null;
+  }
+  if(!defenders.includes(restDefender))return null;
+  b=restDefender;
  }
  const foe=s.actors[b];
  // Ordinary routine cadence is not an inability to react to a perceived
@@ -2852,6 +2866,9 @@ function earlyReaction(s,q,p,echoDefender){
  // resolving the first journal entry. No deduction yet: the original
  // resolver pays that cost once, after the shared contact instant.
  const selected=simultaneous?{...chosen,planned:{...chosen.planned,combat:{...chosen.planned.combat,committedContactMana:p.action.cost,committedContactSU:p.soulAccess?.su??0,...(p.technique?.personalBlade?{committedBlade:{root:p.technique.bladeRoot,uses:p.technique.bladeUses}}:{}),committedContactCRU:p.covenant?.cru??0,committedContactCovenantStrain:p.covenant?.strain??0,committedContactSacredUses:(p.mysticism?.source===q.actorId&&['use-domain','use-mandate','use-sanctum'].includes(p.mysticism.kind)||['use-incarnation','use-sovereign'].includes(p.mysticism?.kind))?(p.mysticism.combatUses??1):0,committedContactSanctificationUses:p.mysticism?.kind==='use-sanctified'&&p.mysticism.source===q.actorId?(p.mysticism.combatUses??1):0,committedContactDivineUses:p.godhood?.kind==='use-manifestation'?(p.godhood.combatUses??1):0,...(chosen.planned.combat.ward&&p.dimensional?{ward:{...chosen.planned.combat.ward,committedSru:p.dimensional.sru,committedStrain:p.dimensional.strain}}:{}),...(chosen.planned.combat.biological&&p.transmutation?{biological:{...chosen.planned.combat.biological,committedGcu:p.transmutation.gcu,committedMetabolic:p.transmutation.metabolic,committedStrain:p.transmutation.strain}}:{})}}}:chosen;
+ // Deliberate without committing. Competing defenders are compared by
+ // actual feasible completion time, and only the selected response settles.
+ return {seconds:chosen.planned.action.seconds,settle:()=>{
  const out=resolveAction(s,turn,'world',false,{...selected,immediateResponse:true});
  if(out.state===s||out.result.status!=='committed')return null;
  const c=out.result.combat,before=s.actors[q.actorId],after=out.state.actors[q.actorId],manaDelta=after.mana-before.mana;
@@ -2861,6 +2878,21 @@ function earlyReaction(s,q,p,echoDefender){
  // Only the player's actual resource changes and visible response are
  // projected, not the opponent's reserve, roll or undisclosed capability.
  return {state:out.state,simultaneous,report:{actorId:b,kind:c.kind,at:out.state.time,...(cue==='visible-preparation'?{awareness:cue}:{}),...(manaDelta?{ownManaDelta:manaDelta}:{}),...(staminaDelta?{ownStaminaDelta:staminaDelta}:{}),...((after&&out.state.souls?.[q.actorId]?.su)!==s.souls?.[q.actorId]?.su?{ownSoulDelta:out.state.souls[q.actorId].su-s.souls[q.actorId].su}:{}),...(c.kind==='strike'?{hit:c.hit,damage:c.damage,...(c.armor?{ownArmor:c.armor}:{})}:['guard','control'].includes(c.kind)?{mode:c.mode,established:c.established,...(c.disarmed?{disarmed:c.disarmed}:{})}:c.kind==='reinforce'?{established:c.established,...(c.established?{until:c.until}:{})}:{moved:c.moved,...(c.moved?{to:c.to,...(c.spatialExchange?{spatialExchange:c.spatialExchange}:{})}:{})})}};
+ }};
+}
+function earlyReaction(s,q,p){
+ const candidates=[planEarlyReaction(s,q,p)].filter(Boolean),chorus=p.t.soulAccess;
+ if(chorus?.chorus&&preparableStrike(s,p)){
+  for(const peer of chorusEchoRecipients(s,q.actorId,p.combat.opponent,chorus.chorus,chorus.chorusApplication,p.action.seconds)){
+   const candidate=planEarlyReaction(s,q,p,peer);
+   if(candidate)candidates.push(candidate);
+  }
+ }
+ // Stable order retains primary priority only for genuinely tied times.
+ for(const candidate of candidates.sort((x,y)=>x.seconds-y.seconds)){
+  const reaction=candidate.settle();if(reaction)return reaction;
+ }
+ return null;
 }
 // In-scene NPC institutional responses reuse the same registered actions and owners.
 // Only the trusted GM can select these responses; autonomous scheduling is unchanged.
@@ -3062,17 +3094,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // player-initiated encounters. A selected reaction cannot recurse, and
  // contextual NPC attacks are already owned and validated by selectNpc.
  if(allowReaction&&!creationState&&(!npc||npc.combatTactics===true)&&(!contextualTarget||q.inputs?.composition||npc&&q.targetId.startsWith('composed-combat-')||planned.combat?.kind==='recover'||contestedNative(s,q,planned))){
-  let reaction=earlyReaction(s,q,planned);
-  // Retain the single shared response window. If the primary target has
-  // no feasible response, an exposed, previously attacked linked peer may
-  // independently choose a faster native ward before the echo settles.
-  const chorus=planned.t.soulAccess;
-  if(!reaction&&chorus?.chorus&&preparableStrike(s,planned)){
-   for(const peer of chorusEchoRecipients(s,q.actorId,planned.combat.opponent,chorus.chorus,chorus.chorusApplication,planned.action.seconds)){
-    reaction=earlyReaction(s,q,planned,peer);
-    if(reaction)break;
-   }
-  }
+  const reaction=earlyReaction(s,q,planned);
   if(reaction){
    const startedAt=s.time,scheduledAt=startedAt+planned.action.seconds;
    s=reaction.state;
@@ -3108,6 +3130,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     }
     const spatial=s.dimensional?.[id],law=spatial&&s.dimensionalLaws[spatial.law],dimensional=planned.dimensional&&law?{...planned.dimensional,sru:Math.min(planned.dimensional.sru,spatial.sru),strain:Math.min(planned.dimensional.strain,Math.max(0,law.strain-spatial.strain))}:null;
     const runicUse=planned.runicUse?interruptedRunicUse(s,id,planned.runicUse,cost,portableSpiritUse(s,id,planned.t)):null;
+    const runic=planned.runic?interruptedRunicPreparation(s,id,planned.runic,cost):null;
     const genesis=s.transmutation?.[id],genesisLaw=genesis&&s.transmutationLaws[genesis.law];
     const transmutation=planned.transmutation&&genesisLaw?{...planned.transmutation,gcu:Math.min(genesis.gcu,planned.transmutation.gcu),metabolic:Math.min(genesis.metabolic,planned.transmutation.metabolic),strain:Math.min(planned.transmutation.strain,Math.max(0,genesisLaw.strain-genesis.strain)),metamorph:!!planned.transmutation.metamorph&&!!genesis.form?.remaining}:null;
     // Interruption never resurrects a revoked grant or spends a different
@@ -3121,7 +3144,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     const availableManifestation=mp&&sacred?.manifestation?.site===mp.p.site&&sacred.manifestation.until>=s.time?Math.min(uses,sacred.manifestation.remaining):0;
     const mysticism=mp&&sacred&&(sacredRite||availableManifestation>=uses)?{...mp,charge:Math.min(mp.charge,sacred.charge),...(mp.kind==='sanctify'?{combatUses:availableManifestation}:{})}:null;
     const divine=s.divineFirmaments?.[id],godhood=planned.godhood&&divine?{...planned.godhood,deu:Math.min(divine.deu,planned.godhood.deu)}:null;
-    planned={...planned,a,arcaneUse,technique,soul:soulTraining,soulAccess,dimensional,runicUse,transmutation,covenant,mysticism,godhood,action:{...planned.action,cost,seconds:0},exertion:{...planned.exertion,cost:stamina,mana:cost},certain:false};
+    planned={...planned,a,arcaneUse,technique,soul:soulTraining,soulAccess,dimensional,runic,runicUse,transmutation,covenant,mysticism,godhood,action:{...planned.action,cost,seconds:0},exertion:{...planned.exertion,cost:stamina,mana:cost},certain:false};
    }else planned=rechecked;
    }
   }
