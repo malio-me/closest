@@ -1352,7 +1352,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   for(const key of ['a','rival']){const h=duel.actors[key].living.health;h.hp=h.maxHp;if(Number.isSafeInteger(h.maxStamina))h.stamina=h.maxStamina;}
   const c=(actorId,seconds,cost)=>({actorId,description:'Known local contact',dc:1,cost,seconds,uses:1,requiresKnowledge:[],successFacts:[]});
   duel.targets.probe={location:'yard',progress:0,context:c('a',1,1),combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',repeatable:true}};
-  duel=step(duel,'probe','attempt');
+  const observed=resolve(duel,q(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
   duel.targets.networkAttack={location:'yard',progress:0,context:c('a',2,0),runicUse:{site:root,application:'warm',network:true},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
   duel.targets.reciprocal={location:'yard',progress:0,context:{...c('rival',2,0),requiresKnowledge:['fact-manual']},arcaneUse:{spell:'spell-6',application:'heat'},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
   duel.actors.rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];

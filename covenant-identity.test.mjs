@@ -321,7 +321,7 @@ test('a spirit and practitioner independently authorize and manifest a renewable
   duel.arcane={rival:structuredClone(mage.arcane.a)};
   for(const id of [a,'rival']){const h=duel.actors[id].living.health;h.hp=h.maxHp;if(Number.isSafeInteger(h.maxStamina))h.stamina=h.maxStamina;}
   duel.targets.probe={location:'grove',progress:0,context:{...context(a,'Observed opponent'),seconds:1},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',repeatable:true}};
-  duel=actIn(duel,a,'attempt','probe','player');
+  const observed=resolve(duel,req(duel,a,'attempt','probe'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
   duel.targets.projectedAttack={location:'grove',progress:0,context:context(a,'Deliver the authorized wind spirit contact'),covenantUse:{law:'cv',pact:'pact2',mode:'projection'},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'spiritual',scaling:'native'}};
   duel.targets.projectedGrant=auth('projectedAttack','project-spirit','hill');duel.targets.projectedGrant.covenant.dc=1;
   duel.targets.reciprocal={location:'grove',progress:0,context:{...context('rival','Return a prepared spell'),cost:0,requiresKnowledge:['fact-manual']},arcaneUse:{spell:'spell-6',application:'heat'},combat:{kind:'strike',opponent:a,damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
