@@ -1098,7 +1098,7 @@ test('independent Martial courier originates a personal movement expression and 
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
  add(s,'courier-raise');const before=s.martial.a.vital;s=turn(s,'courier-raise').state;assert.equal(s.martial.a.vital,before-12);
  const expiry=s.martial.a.personalBlades.until,motor=manifestationLocomotion(s,'a').find(x=>x.foundation===k);assert.ok(motor);
- const route={location:'yard',progress:0,context:{actorId:'a',description:'Carry a time-sensitive dispatch along the known road',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:motor.speed*10,y:0},requires:['movement'],repeatable:true}};
+ const route={location:'yard',progress:0,context:{actorId:'a',description:'Carry a time-sensitive dispatch along the known road',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:motor.speed*10,y:0},requires:['movement'],repeatable:true}};
  const plan=prepareCombat(s,{actorId:'a',intent:'attempt'},route,2);assert.equal(plan.manifestationMotion?.foundation,k,JSON.stringify(plan));
  const registered=gm(s,{targets:{'courier-road':route}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  add(s,'courier-road','attempt');const arrived=turn(s,'courier-road');s=arrived.state;

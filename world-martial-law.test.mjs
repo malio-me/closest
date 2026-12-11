@@ -241,6 +241,8 @@ test('Thousandfold innate parallel flow sustains separately earned bodily manife
   const target={location:s.actors.a.location,progress:0,martial:{law:martialWorldLaw,kind:'raise-personal-blades',subject:guard,seconds:3,cost:0,dc:8,vitalCost:10}};
   const reg=resolve(s,{requestId:'npc-body-registration-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:{'npc-root-mantle':target}}},'gm');
   assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+  // Disposable fixture changes control; player-only persona cannot follow it.
+  delete s.personas.a;
   s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:30,diligence:90,caution:70,compassion:60,sociability:20},relationships:{},goals:[{id:'protect-self',targetId:'npc-root-mantle',intent:'cultivate-martial',motive:'duty',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:s.time}};
   validate(s);const turn=nextNpcTurn(s,'world');assert.ok(turn);
   const out=resolve(s,turn,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'npc-root-mantle');assert.equal(out.state.martial.a.vital,s.martial.a.vital-12);assert.deepEqual(resolve(out.state,turn,'world'),out);validate(out.state);
