@@ -2411,9 +2411,9 @@ test('a First Arcana cartographer guides witnessed celestial apertures rather th
  const {inspectArcaneManifestation,inspectSpellApplication}=await import('./engine.mjs');
  let s=advancedReady(13,currentApexSetup(evolutionSetup('eyes-first-arcana')));
  s=step(fill(s),'express');s=step(fill(s),'study-wind');
+ const peer=structuredClone(s.actors.a),peerArcane=structuredClone(s.arcane.a);
  let subject;[s,subject]=await personalManifestationFormula(s,'Wandering Celestial Atlas',s.arcaneSpells['spell-13'].components.map(k=>k==='flame'?'wind':k));
  s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
- const peer=structuredClone(s.actors.a),peerArcane=structuredClone(s.arcane.a);
  const task=(point,application,description)=>({location:'yard',progress:0,context:{actorId:'a',description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[]},arcaneUse:{spell:'spell-13',application,point}});
  const reg=gm(s,{targets:{'atlas-first':task({x:50,y:0},'illuminate','Illuminate an inaccessible eastern star inscription'),'atlas-second':task({x:12,y:44},'illuminate','Trace the northern star inscription')}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
@@ -2434,6 +2434,29 @@ test('a First Arcana cartographer guides witnessed celestial apertures rather th
  };
  s=use(s,'atlas-first').state;
  const old=structuredClone(s.arcane.a.advanced.personalReleases[subject]),until=s.arcane.a.advanced.release.until,body=structuredClone(s.actors.a.combatCoordinates);
+ // The same law is available to a genuinely autonomous caster. The
+ // current observed threat and the funded array determine its choice.
+ {
+  const {inspectCombatComposition}=await import('./engine.mjs');
+  let npc=structuredClone(s);npc.actors.b={...structuredClone(peer),controller:'defender',combatCoordinates:{location:'yard',x:2,y:0}};npc.arcane.b=structuredClone(peerArcane);
+  for(const actor of Object.values(npc.actors)){const h=actor.living?.health;if(h){h.hp=h.maxHp;h.stamina=h.maxStamina;}}
+  npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  npc.world.entities.atlasRival={kind:'person',name:'Known pursuer',summary:'Local arcanist',links:[{kind:'actor',id:'b'}],revision:npc.revision};
+  npc.world.facts['fact-atlas-rival']={entityId:'atlasRival',kind:'fact',text:'Known pursuer',discovery:'narrative',revision:npc.revision};npc.actors.a.knowledge.push('fact-atlas-rival');
+  npc.targets['atlas-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+  validate(npc);const contact=resolve(npc,{...q(npc,'atlas-probe','attempt'),actorId:'b'},'defender');assert.equal(contact.result.status,'committed',JSON.stringify(contact.result));npc=contact.state;
+  npc.actors.b.combatCoordinates={location:'yard',x:12,y:44};npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);
+  const cast={arcaneCast:{spell:subject,application:'move',opponent:'b',tempo:'quick',investment:1,manifestation:'release',relay:0}};
+  assert.equal(inspectCombatComposition(npc,'a','gm',cast).ready,false);
+  const request=nextNpcTurn(npc,'world');assert.ok(request);
+  const guided=resolve(npc,request,'world');assert.equal(guided.result.status,'committed',JSON.stringify(guided.result));
+  assert.equal(guided.result.arcaneCultivation?.kind,'guide-release-outlet',JSON.stringify(guided.result));assert.ok(guided.result.success,JSON.stringify(guided.result));
+  assert.equal(guided.result.manaDelta,-Math.ceil(av(s).spells[subject].mu/3));assert.equal(guided.state.time,npc.time+6);
+  assert.equal(guided.state.actors.b.living.health.hp,npc.actors.b.living.health.hp);
+  assert.deepEqual(guided.state.actors.a.combatCoordinates,body);assert.equal(guided.state.arcane.a.advanced.release.until,until);
+  assert.ok(inspectCombatComposition(guided.state,'a','gm',cast).ready);assert.deepEqual(resolve(guided.state,request,'world'),guided);validate(guided.state);
+ }
+
  assert.equal(inspectArcaneManifestation(s,'a','player',{...guide,expression:{index:0,point:{x:25,y:0}}}).ready,false);
  assert.equal(inspectArcaneManifestation(s,'a','player',{...guide,expression:{index:0,point:{x:-12,y:0}}}).ready,false);
  const disabled=structuredClone(s);disabled.arcane.a.advanced.release.disabledOutlets=[0];assert.equal(inspectArcaneManifestation(disabled,'a','player',guide).ready,false);

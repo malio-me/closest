@@ -29,7 +29,7 @@ const relayDesign=x=>only(x,['mode','form','anchors','evolves'])&&x.mode==='rela
 const sameRelay=(a,b)=>a.form===b.form&&a.anchors.length===b.anchors.length&&a.anchors.every((p,i)=>p.x===b.anchors[i].x&&p.y===b.anchors[i].y);
 const relayPoints=(origin,x)=>x.anchors.map(p=>({x:origin.x+p.x,y:origin.y+p.y}));
 // The learned arrangement and the presently guided apertures are distinct.
-const deployedRelayPoints=(v,x)=>v.outletPositions??relayPoints(v.origin,x);
+export const deployedRelayPoints=(v,x)=>v.outletPositions??relayPoints(v.origin,x);
 const expressionValid=(s,p,x)=>(relayDesign(x)||only(x,['mode','secondary','evolves'])&&['mantle','confluence'].includes(x.mode)&&(x.mode==='mantle'?!own(x,'secondary'):typeof x.secondary==='string'&&x.secondary!==p&&s.arcaneSpells[x.secondary]?.law===s.arcaneSpells[p]?.law))&&(!own(x,'evolves')||typeof x.evolves==='string'&&s.arcaneSpells[p]?.evolves===x.evolves);
 const mobileRelease=x=>x.mode==='mantle'||x.mode==='confluence'&&!!x.evolves;
 // A refracting screen is a learned geometric application of a personal
