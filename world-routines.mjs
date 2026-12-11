@@ -40,13 +40,13 @@ function unlawfulOpportunityAllowed(s,a,id,t){
  return s.actors[t.goods.theft.actor]===a&&p.ambition>=p.compassion+Math.floor(p.caution*(known?1:0.5));
 }
 export function opportunityGoals(s,a){return Object.entries(s.targets).filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&unlawfulOpportunityAllowed(s,a,id,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
-import {prepareTravel,validNaturalPassage,validRouteCompletion} from './travel-law.mjs';
+import {prepareTravel,prepareManifestedTravel,validNaturalPassage,validRouteCompletion} from './travel-law.mjs';
 export {prepareTravel};
 // Reverse shortest-time distances over known, presently affordable routes.
 // Every executed leg is independently checked again; no speculative movement.
 export function routeToward(s,a,destination){
  if(a.location===destination)return [];
- const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a);const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(!t.treatyAccess||actorId&&!prepareTreatyAccess(s,t,actorId)?.reason)&&(!t.beastUtility||t.beastUtility.actor===actorId)&&(!t.wildlifeInstinct||t.wildlifeInstinct.actor===actorId)&&t.travel.cost<=a.mana&&!prepareTravel(a,t,s).reason&&(!t.dimensionalGateAccess||actorId&&a.location===t.location&&!prepareGateTravel(s,actorId,t)?.reason));
+ const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a);const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(!t.treatyAccess||actorId&&!prepareTreatyAccess(s,t,actorId)?.reason)&&(!t.beastUtility||t.beastUtility.actor===actorId)&&(!t.wildlifeInstinct||t.wildlifeInstinct.actor===actorId)&&t.travel.cost<=a.mana&&!prepareManifestedTravel(a,t,s).reason&&(!t.dimensionalGateAccess||actorId&&a.location===t.location&&!prepareGateTravel(s,actorId,t)?.reason));
  const dist=new Map([[destination,0]]);
  for(let i=0;i<routes.length;i++){
   let changed=false;

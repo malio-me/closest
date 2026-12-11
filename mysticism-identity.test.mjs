@@ -124,3 +124,32 @@ test('Sanctuary Crown may embody the same sacred vessel at a second shrine only 
  const before=m(s).charge,proofs=[...m(s).proofs],dp=s.divinities.god.dp;act(s,begin);assert.equal(m(s).charge,before-8);assert.equal(m(s).manifestation.site,'other-shrine');assert.equal(m(s).vessel.site,site);assert.deepEqual(m(s).proofs,proofs);assert.equal(s.divinities.god.dp,dp);
  const task={...use,location:'hill',mysticismUse:{law:'my',site:'other-shrine',mode:'manifestation'}},remaining=m(s).manifestation.remaining;act(s,task);assert.equal(m(s).manifestation.remaining,remaining-1);assert.equal(plan(s,{...task,mysticismUse:{law:'my',site,mode:'manifestation'}}).reason,'mysticism-capability');validateMysticism(s);
 });
+
+
+test('a personally shaped sacred passage embodiment requires its exact approved petition and spends the native manifested reserve on real route capability',async()=>{
+ const {prepareTravel,prepareManifestedTravel,localNaturalRoutes}=await import('./travel-law.mjs');
+ const {consumeSacredTraversal}=await import('./mysticism-middle.mjs');
+ const s=setup('SS');s.mysticismLaws.my=withMysticismRefinement(s.mysticismLaws.my);s.embodiedAscension=true;
+ bless(s);charge(s);approve(s,'intercession',b);act(s,t('offer-intercession'));act(s,t('accept-intercession'),b);rite(s,'vessel','form-vessel');charge(s);
+ assert.equal(grade(s),5);
+ const form=t('manifest',{expression:{owner:a,name:'Lotus of the Pilgrim',appearance:'A trail of radiant lotus petals carrying the pilgrim over the current',capability:'swim-current'}});
+ const rival=t('manifest',{expression:{...form.mysticism.expression,name:'Other form',capability:'climb-rock'}});
+ s.targets.form=form;s.targets.rival=rival;validateMysticism(s);
+ assert.equal(plan(s,form).reason,'mysticism-capability');approve(s,'manifestation');assert.equal(plan(s,form).reason,'mysticism-capability');
+ act(s,answer('decline'),g);const petitionExact=t('petition',{purpose:'manifestation',mission:'form'});
+ act(s,petitionExact);assert.equal(plan(s,form).reason,'mysticism-capability');act(s,answer(),g);
+ assert.equal(plan(s,rival).reason,'mysticism-capability');assert.equal(plan(s,t('manifest')).reason,'mysticism-capability');
+ const paid=plan(s,form),failed=structuredClone(s);assert.ok(!paid.reason,JSON.stringify(paid));act(failed,failed.targets.form,a,false);assert.equal(failed.mysticismRequests.a.status,'spent');assert.equal(m(failed).manifestation,undefined);assert.equal(m(failed).charge,m(s).charge-paid.charge);
+ const out=act(s,form);assert.equal(out.personalManifestation.name,'Lotus of the Pilgrim');assert.equal(grade(s),6);assert.equal(s.mysticismRequests.a.status,'spent');
+ const route={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:10,requires:['movement'],natural:['swim-current'],knowledge:'shrine-fact'}};
+ s.targets.route=route;assert.equal(prepareTravel(s.actors.a,route,s).reason,'racial-capability');
+ const traversal=prepareManifestedTravel(s.actors.a,route,s);assert.ok(!traversal.reason,JSON.stringify(traversal));assert.equal(traversal.sacredTraversal.mission,'form');assert.ok(localNaturalRoutes(s,a).find(x=>x.targetId==='route').available);
+ const wrong={...route,travel:{...route.travel,natural:['climb-rock']}};assert.equal(prepareManifestedTravel(s.actors.a,wrong,s).reason,'racial-capability');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=[];assert.equal(prepareManifestedTravel(unknown.actors.a,route,unknown).reason,'route-unknown');
+ const injured=structuredClone(s);injured.actors.a.living.health.injuries=[{id:'wound',site:'leg',description:'Injured leg',blocks:['exertion']}];assert.equal(prepareManifestedTravel(injured.actors.a,route,injured).reason,'racial-capability');
+ const expired=structuredClone(s);expired.time=m(expired).manifestation.until-5;assert.equal(prepareManifestedTravel(expired.actors.a,route,expired).reason,'racial-capability');
+ const revoked=structuredClone(s);act(revoked,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(prepareManifestedTravel(revoked.actors.a,route,revoked).reason,'racial-capability');
+ const before=m(s).manifestation.remaining,chargeBefore=m(s).charge;s.time+=traversal.action.seconds;s.actors.a.location=traversal.to;s.actors.a.mana-=traversal.action.cost;
+ const receipt=consumeSacredTraversal(s,a,traversal.sacredTraversal);assert.equal(receipt.remaining,before-1);assert.equal(m(s).charge,chargeBefore);assert.equal(s.actors.a.location,'bank');
+ assert.equal(mysticismView(s,a).mysticism.manifestation.personal.name,'Lotus of the Pilgrim');validateMysticism(s);
+});
