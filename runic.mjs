@@ -222,6 +222,20 @@ export function runicManifestationPresence(s,a,site,seconds=0,funding=0,applicat
  }
  return candidates.sort((a,b)=>b.outputPercent-a.outputPercent||a.foundation.localeCompare(b.foundation))[0]??null;
 }
+// An amplified contact reuses the same witnessed native supply grammar.
+// This is one contact, with increased total energy and ordinary supplier
+// wear; never multiply an empty receiver while retaining the old deficit.
+export function amplifyLatticeFunding(s,a,t,p,f){
+ const bad={reason:'runic-capability'},u=t.runicUse,v=s.runicArtifacts?.[p.site];
+ if(!p.latticeSupply||!u||u.site!==p.site||!v||!int(f,2,4))return bad;
+ const total=(BigInt(p.charge)+BigInt(p.latticeSupply.charge))*BigInt(f);
+ if(total>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
+ const charge=Math.min(v.charge,Number(total)),deficit=Number(total)-charge;
+ if(!deficit)return bad;
+ const presence=runicManifestationPresence(s,a,p.site,t.context.seconds,deficit,u.application);
+ if(!presence)return bad;
+ return {charge,latticeSupply:{site:presence.supplySite??presence.foundation,charge:deficit},presence,modifier:p.modifier-(p.presence?.control??0)+presence.control,...(presence.member&&presence.foundation!==p.site?{latticeApplication:u.application}:{})};
+}
 function validPersonalFormation(s,k,v,p,l){const f=v.personalFormation,z=s.runicSites[k];return !!l.refinementLaw&&!!p.personal&&v.owner===p.personal&&v.proven&&v.networked&&!!v.donor&&!z.portable&&!z.host&&only(f,['region','minimumPressure','application','until'])&&s.worldScopes?.[f.region]?.kind==='region'&&scopeContains(s,f.region,z.location)&&int(f.minimumPressure,1,100)&&int(f.until,1,Number.MAX_SAFE_INTEGER)&&f.until-s.time<=180&&['brace','reinforce','anchor'].includes(f.application)&&v.personalApplications.includes(f.application);}
 function prepareRunicBase(s,q,t){const a=q.actorId,m=s.runic?.[a],p=t.runic,bad={reason:'runic-capability'};const l=s.runicLaws[p.law],k=p.kind,hostSite=s.runicSites?.[p.subject];const body=mobileArtifact(s,a),signature=hostSite&&s.runicPatterns[hostSite.pattern]?.personal;
  if(signature&&(signature!==a||!['inscribe','charge-core','repair-artifact','calibrate-artifact','link-core','transfer-charge','arm-personal-formation','inscribe-personal-threshold','develop-personal-lattice','raise-personal-lattice','evolve-personal-lattice','develop-lattice-reserve'].includes(k)))return bad;

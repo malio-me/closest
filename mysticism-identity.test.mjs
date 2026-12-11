@@ -204,7 +204,7 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  s.targets.radiance=t('manifest',{dc:1,expression:{owner:a,name:'Sun of the silent choir',appearance:'A wreath of suspended golden bells emitting a single radiant note',capability:'radiance',channel:'spiritual'}});
  s.targets.askRadiance=t('petition',{purpose:'manifestation',mission:'radiance',dc:1});
  step(a,'cultivate-mysticism','askRadiance','player');step(g,'cultivate-mysticism','answer','gm');
- step(a,'cultivate-mysticism','radiance','player');s.targets.replenish=t('prepare-rite',{amount:3,dc:1});step(a,'cultivate-mysticism','replenish','player');s.targets.road={location:'temple',progress:0,travel:{to:'bank',cost:1,seconds:4,knowledge:'fact-shrine'}};
+ step(a,'cultivate-mysticism','radiance','player');s.targets.replenish=t('prepare-rite',{amount:6,seconds:6,dc:1});step(a,'cultivate-mysticism','replenish','player');s.targets.road={location:'temple',progress:0,travel:{to:'bank',cost:1,seconds:4,knowledge:'fact-shrine'}};
  step(a,'move','road','player');s.actors.b.location='bank';s.actors.a.combatCoordinates={location:'bank',x:0,y:0};s.actors.b.combatCoordinates={location:'bank',x:45,y:0};
  s.targets.spar={location:'bank',progress:0,context:{actorId:a,description:'Known local sparring opponent',seconds:5,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:b,damage:1,damageKind:'kinetic'}};
  validate(s);
@@ -213,6 +213,12 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  assert.equal(inspectCombatComposition(s,a,'player',{sacredCast:{...cast.sacredCast,damageKind:'magical'}}).ready,false);
  const distant=structuredClone(s);distant.actors.b.combatCoordinates.x=61;assert.equal(inspectCombatComposition(distant,a,'player',cast).ready,false);
  const revoked=structuredClone(s);revoked.mysticism.a.manifestation.remaining=0;assert.equal(inspectCombatComposition(revoked,a,'player',cast).ready,false);
- const option=inspectCombatComposition(s,a,'player',cast);assert.ok(option.ready,JSON.stringify(option));const reserve=m(s).manifestation.remaining,chargeBefore=m(s).charge;
- const q={...req(a,'attempt',option.targetId),inputs:option.inputs},out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.mysticism.radiance.name,'Sun of the silent choir');assert.equal(out.state.mysticism.a.manifestation.remaining,reserve-1);assert.equal(out.state.mysticism.a.charge,chargeBefore-out.result.mysticism.chargeSpent);assert.deepEqual(resolve(out.state,q,'player'),out);validate(out.state);
+ const ordinaryCast=inspectCombatComposition(s,a,'player',cast);assert.ok(ordinaryCast.ready,JSON.stringify(ordinaryCast));
+ const concentrated={sacredCast:{...cast.sacredCast,investment:2}},option=inspectCombatComposition(s,a,'player',concentrated);assert.ok(option.ready,JSON.stringify(option));
+ const reserve=m(s).manifestation.remaining,chargeBefore=m(s).charge,unitCharge=ordinaryCast.expenditure.find(x=>x.resource==='sacred-charge').amount;
+ assert.equal(option.expenditure.find(x=>x.resource==='sacred-charge').amount,2*unitCharge);
+ assert.equal(option.expenditure.find(x=>x.resource==='sacred-manifestation-uses').amount,2);assert.ok(option.funding.uses<=Math.floor(reserve/2));
+ const poor=structuredClone(s);m(poor).charge=unitCharge;assert.equal(inspectCombatComposition(poor,a,'player',concentrated).ready,false);assert.ok(inspectCombatComposition(poor,a,'player',cast).ready);
+ const spent=structuredClone(s);m(spent).manifestation.remaining=1;assert.equal(inspectCombatComposition(spent,a,'player',concentrated).ready,false);assert.ok(inspectCombatComposition(spent,a,'player',cast).ready);
+ const q={...req(a,'attempt',option.targetId),inputs:option.inputs},out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.mysticism.radiance.name,'Sun of the silent choir');assert.equal(out.state.mysticism.a.manifestation.remaining,reserve-2);assert.equal(out.result.mysticism.chargeSpent,2*unitCharge);assert.equal(out.state.mysticism.a.charge,chargeBefore-out.result.mysticism.chargeSpent);assert.deepEqual(resolve(out.state,q,'player'),out);validate(out.state);
 });

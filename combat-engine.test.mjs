@@ -1714,5 +1714,5 @@ test('shared spatial combat funding counts the selected marker, never parallel u
  assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'spatial-marker-uses',site:'near'}]});
  assert.deepEqual(combatExpenditure(p).find(x=>x.resource==='spatial-marker-uses'),{resource:'spatial-marker-uses',amount:1,owner:'near',onSuccess:true});
  const pressure=ownedCostPressure(s,'a',p);p.dimensional.spatialExchange.id='far';assert.equal(fundingCeiling(s,'a',p).uses,6);assert.ok(ownedCostPressure(s,'a',p)<pressure);
- s.dimensional.parallelSpatialMark.remaining=0;assert.equal(fundingCeiling(s,'a',p).uses,0);
+ s.dimensional.a.parallelSpatialMark.remaining=0;assert.equal(fundingCeiling(s,'a',p).uses,0);
 });

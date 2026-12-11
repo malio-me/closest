@@ -1307,7 +1307,17 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  assert.equal(funded.latticeSupply.site,root);assert.equal(funded.presence.foundation,root);
  competing.runicArtifacts[root].charge=0;
  assert.equal(prepareRunicUse(competing,{actorId:'a'},task).reason,'runic-capability');
- const {applyRunicUse}=await import('./runic.mjs');const prior=dry.runicArtifacts[root].charge,wear=dry.runicArtifacts[root].integrity;const routed=applyRunicUse(dry,supply,true);assert.equal(routed.latticeSupply.chargeDelta,-normal.charge);assert.equal(dry.runicArtifacts[root].charge,prior-normal.charge);assert.equal(dry.runicArtifacts[root].integrity,wear-1);validate(dry);
+ // The established funded route must supply the whole amplified energy,
+ // not just the unchanged deficit of an empty member.
+ const {applyRunicUse,amplifyLatticeFunding}=await import('./runic.mjs');
+ const amplified=amplifyLatticeFunding(dry,'a',task,supply,2);assert.equal(amplified.reason,undefined,JSON.stringify(amplified));
+ assert.equal(amplified.charge+amplified.latticeSupply.charge,2*(supply.charge+supply.latticeSupply.charge));assert.equal(amplified.latticeSupply.site,root);
+ const weak=structuredClone(dry);weak.runicArtifacts[root].charge=supply.latticeSupply.charge;
+ assert.equal(amplifyLatticeFunding(weak,'a',task,supply,2).reason,'runic-capability');
+ const paid=structuredClone(dry),balance=paid.runicArtifacts[root].charge;
+ const twice=applyRunicUse(paid,{...supply,...amplified,wear:supply.wear*2},true);
+ assert.equal(twice.latticeSupply.chargeDelta,-amplified.latticeSupply.charge);assert.equal(paid.runicArtifacts[root].charge,balance-amplified.latticeSupply.charge);assert.equal(paid.runicArtifacts[member].integrity,dry.runicArtifacts[member].integrity-supply.wear*2);validate(paid);
+ const prior=dry.runicArtifacts[root].charge,wear=dry.runicArtifacts[root].integrity;const routed=applyRunicUse(dry,supply,true);assert.equal(routed.latticeSupply.chargeDelta,-normal.charge);assert.equal(dry.runicArtifacts[root].charge,prior-normal.charge);assert.equal(dry.runicArtifacts[root].integrity,wear-1);validate(dry);
  const noField=structuredClone(dry);noField.time=expiry;assert.ok(prepareRunicUse(noField,{actorId:'a'},task).reason);
  const depleted=structuredClone(s);depleted.runicArtifacts[root].charge=0;assert.equal(runicManifestationPresence(depleted,'a',member),null);
  const expired=structuredClone(s);expired.time=expiry;assert.equal(runicManifestationPresence(expired,'a',member),null);assert.deepEqual(expired.runicArtifacts[root].personalLattice.members,[member]);assert.deepEqual(expired.runicArtifacts[root].personalLattice.witnessedApplications,{[member]:['illuminate']});validate(expired);
