@@ -2693,4 +2693,40 @@ test('a novice shapes a personal seed and later earns its sustained evolution wi
  assert.equal(s.arcane.a.middle.personalProjections[child].evolves,root);assert.equal(s.arcane.a.middle.personalProjections[child].uses,0);
  s=execute(s,{kind:'guide-projection',subject:child,expression:{x:14,y:0}});s=cast(s,'grown-reading',child);
  assert.equal(s.arcane.a.middle.personalProjections[child].uses,1);assert.ok(s.arcane.a.middle.sustainProofs.includes(child));assert.equal(s.arcane.a.middle.personalProjections[root].uses,1);assert.equal(s.arcane.a.circle,7);assert.ok(s.actors.a.knowledge.includes('fact-grown-reading'));validate(s);
+ s.time=s.arcane.a.middle.sustained.until;
+ for(let i=8;i<=10;i++){
+  s=fill(s);if(i!==8)s=step(s,'study-'+(i===9?'harmonize':'converge'));
+  for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);
+  for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);
+  s=midProof(fill(s),i);s=step(s,'circle-'+i);
+ }
+ for(let i=11;i<=12;i++){
+  s=fill(s);s=step(s,'study-'+(i===11?'integrate':'motion'));
+  for(const k of ['weave','practice','prove','refine'])s=step(s,k+'-'+i);
+  for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);
+  s=advancedProof(fill(s),i);s=step(s,'circle-'+i);
+ }
+ s=step(fill(s),'study-unfold');s=step(fill(s),'study-vigor');
+ for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-13');
+ let release;[s,release]=await personalManifestationFormula(s,'Wings of the Lantern Sovereign',s.arcaneSpells['spell-13'].components.map(k=>k==='flame'?'vigor':k));
+ const design={kind:'raise-release',subject:release,expression:{mode:'mantle',precursor:child}};
+ s=fill(s);
+ assert.equal(inspectArcaneManifestation(s,'a','player',design).ready,false);
+ s=execute(s,grown);
+ const before=structuredClone(s.arcane.a.middle.personalProjections),projectionExpiry=s.arcane.a.middle.sustained.until;
+ const p=inspectArcaneManifestation(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+ assert.equal(p.manaCost,s.arcaneLaws.ac.advanced.releaseCost+av(s).spells[release].mu+s.arcaneLaws.ac.advanced.integrationCost);
+ const poor=structuredClone(s);poor.actors.a.mana=p.manaCost-1;assert.equal(inspectArcaneManifestation(poor,'a','player',design).ready,false);
+ s=execute(s,design);
+ assert.equal(s.arcane.a.middle.sustained.until,s.time);assert.ok(s.time<projectionExpiry);assert.deepEqual(s.arcane.a.middle.personalProjections,before);
+ assert.equal(s.arcane.a.advanced.personalReleases[release].precursor,child);assert.deepEqual(s.arcane.a.advanced.personalReleases[release].witnessed,[]);
+ const practical=gm(s,{targets:{'lantern-wings-proof':{...structuredClone(s.targets['cast-13']),progress:0,arcaneUse:{spell:release,application:'illuminate',manifestation:'release'}}}});
+ assert.equal(practical.result.status,'committed',JSON.stringify(practical.result));s=practical.state;
+ const use=inspectSpellApplication(s,'a','player','lantern-wings-proof',release);assert.ok(use.ready,JSON.stringify(use));
+ const request={...q(s,use.targetId,use.intent),inputs:use.inputs},out=resolve(s,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
+ assert.deepEqual(s.arcane.a.advanced.personalReleases[release].witnessed,[release]);assert.equal(s.arcane.a.circle,12);assert.deepEqual(s.arcane.a.middle.personalProjections,before);
+ s.time=s.arcane.a.advanced.release.until;s=fill(s);
+ const learned=structuredClone(s.arcane.a.advanced.personalReleases[release]),again=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-release'&&x.subject===release);
+ assert.ok(again);assert.equal(again.manaCost,s.arcaneLaws.ac.advanced.releaseCost+av(s).spells[release].mu);
+ s=step(s,again.targetId);assert.deepEqual(s.arcane.a.advanced.personalReleases[release],learned);validate(s);
 });
