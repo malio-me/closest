@@ -2818,7 +2818,9 @@ function earlyReaction(s,q,p){
   // ward. In particular the existing Soul owner severs hostile chorus
   // links when formation succeeds. The choice uses the prior observed
   // channel, never a private list of current linked recipients.
-  if(!restraint&&!resting&&!first&&awareness.threats.get(q.actorId)?.kind==='spiritual'&&
+  if(!restraint&&!resting&&!first&&p.t.soulAccess?.chorus&&
+   s.souls?.[q.actorId]?.manifestations?.chorus?.links.includes(b)&&
+   combatAwareness(s,b).threats.get(q.actorId)?.kind==='spiritual'&&
    x.t.soul?.kind==='raise-soul-ward'&&x.soul&&Object.keys(x.t).every(k=>['location','progress','soul'].includes(k)))
    return x.action.seconds<p.action.seconds;
   if(!localExchange(x))return false;

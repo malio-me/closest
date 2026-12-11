@@ -1173,6 +1173,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  const named=(id,application)=>({...cast(id),soulAccess:{...cast(id).soulAccess,chorusApplication:application}});
  const reg=gm(s,{entities,facts,targets:{'three-bells':t('manifest-soul-chorus',{expression,su:18,seconds:3}),'bell-b':cast('b'),'bell-c':cast('c'),'develop-focus':t('develop-soul-chorus',{expression:focus,su:8,seconds:3}),'develop-dispersion':t('develop-soul-chorus',{expression:dispersion,su:8,seconds:3}),'bell-focus':named('b','single-bell'),'bell-dispersion':named('b','scattered-bells'),'release-bell-c':t('release-soul-chorus',{expression:{id:expression.id,owner:'a',link:'c'},su:2,seconds:3}),'release-bell-d':t('release-soul-chorus',{expression:{id:expression.id,owner:'a',link:'d'},su:2,seconds:3}),'dismiss-bells':t('release-soul-chorus',{expression:{id:expression.id,owner:'a'},su:2,seconds:3}),'peer-raise-ward':t('raise-soul-ward',{su:10}),'peer-lower-ward':t('lower-soul-ward')}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;for(const id of ['b','c','d'])s.actors.a.knowledge.push('fact-peer-'+id);validate(s);
  reject(s,'develop-focus');s=step(s,'three-bells');reject(s,'develop-focus');const choice={soulCast:{form:'domain',opponent:'b',tempo:'quick',investment:1,chorus:expression.id}};assert.ok(inspectCombatComposition(s,'a','player',choice).ready);
+ const chorusOpening=structuredClone(s);
  for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
   if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
@@ -1197,19 +1198,20 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
    // during the incoming attack's longer preparation. A freshly severed
    // link cannot distribute that contact to its other former peer.
    {
-    let duel=structuredClone(s);const peer=duel.actors.b;
+    let duel=structuredClone(chorusOpening);const peer=duel.actors.c;
     peer.controller='world';peer.agency={personality:{ambition:10,diligence:100,caution:100,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
-    for(const id of ['a','b']){const h=duel.actors[id].living.health;h.stamina=h.maxStamina;}
-    const observed=resolve(duel,q(duel,'bell-b','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
-    assert.ok(duel.actors.b.living.health.hp>0);assert.ok(duel.souls.a.manifestations.chorus.links.includes('b'));
-    duel.actors.b.agency.goals=[{id:'sever-linked-contact',targetId:'peer-raise-ward',intent:'cultivate-soul',motive:'survival',priority:100,repeat:false,done:false}];
-    const {prepareSoul}=await import('./soul.mjs'),ward=prepareSoul(duel,{actorId:'b',targetId:'peer-raise-ward'},duel.targets['peer-raise-ward']);assert.equal(ward.reason,undefined,JSON.stringify(ward));
-    validate(duel);const request=q(duel,'bell-b','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+    // Witness each actual contact once. A second pre-ward hit can destroy
+    // the defender's coherence and make native ward formation impossible.
+    for(const id of ['bell-b','bell-c']){const observed=resolve(duel,q(duel,id,'attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));assert.ok(observed.result.success,JSON.stringify(observed.result));duel=observed.state;}
+    assert.ok(duel.actors.c.living.health.hp>0);assert.deepEqual(duel.souls.a.manifestations.chorus.links,['b','c']);
+    duel.actors.c.agency.goals=[{id:'sever-linked-contact',targetId:'peer-raise-ward',intent:'cultivate-soul',motive:'survival',priority:100,repeat:false,done:false}];
+    const {prepareSoul}=await import('./soul.mjs'),ward=prepareSoul(duel,{actorId:'c',targetId:'peer-raise-ward'},duel.targets['peer-raise-ward']);assert.equal(ward.reason,undefined,JSON.stringify(ward));
+    validate(duel);const request=q(duel,'bell-c','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
     const response=out.result.combat.exchange?.reaction;assert.equal(response?.kind,'soul-ward',JSON.stringify(out.result));assert.equal(response.established,true);assert.equal(response.at,duel.time+ward.action.seconds);
     assert.equal(out.state.time,duel.time+2);assert.equal(out.state.revision,duel.revision+2);
-    assert.ok(out.state.souls.b.su<=duel.souls.b.su-ward.p.su);assert.equal(out.state.souls.b.ward.until,response.at+300);
+    assert.ok(out.state.souls.c.su<=duel.souls.c.su-ward.p.su);assert.equal(out.state.souls.c.ward.until,response.at+300);
     assert.equal(out.state.souls.a.su,duel.souls.a.su-24);
-    assert.deepEqual(out.result.combat.soulChorus?.echoes??[],[]);assert.deepEqual(out.state.souls.c,duel.souls.c);assert.deepEqual(out.state.souls.d,duel.souls.d);
+    assert.deepEqual(out.result.combat.soulChorus?.echoes??[],[]);assert.deepEqual(out.state.souls.b,duel.souls.b);assert.deepEqual(out.state.souls.d,duel.souls.d);
     assert.equal(out.state.souls.a.manifestations.personalChoruses[expression.id].transmissions,duel.souls.a.manifestations.personalChoruses[expression.id].transmissions);
     const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
    }

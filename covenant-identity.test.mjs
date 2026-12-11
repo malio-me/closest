@@ -335,6 +335,31 @@ test('a spirit and practitioner independently authorize and manifest a renewable
   assert.equal(out.state.actors.rival.living.health.hp,duel.actors.rival.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.hp,duel.actors.a.living.health.hp-out.result.combat.exchange.reaction.damage);
   const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
   console.log('Earned Covenant projection versus Circle VII '+JSON.stringify({output:out.result.combat.offense.potentialDamage,damage:out.result.combat.damage,replyDamage:out.result.combat.exchange.reaction.damage,cru:native.cru,strain:native.strain,elapsed:4,opening:{covenant:duel.actors.a.living.health.hp,arcane:duel.actors.rival.living.health.hp}}));
+  // Compare the renewal interval, rather than treating the first burst
+  // as a freely repeatable action. The opposed mage has its own turn.
+  let sustained=out.state;const start=sustained.time,records=[];
+  sustained.targets.followup={...structuredClone(duel.targets.projectedAttack),progress:0};
+  sustained.targets.freshGrant=auth('followup','project-spirit','hill');sustained.targets.freshGrant.covenant.dc=1;
+  assert.equal(getPlan(sustained,sustained.targets.followup,a,'followup').reason,'covenant-capability');
+  const beforeGrant=structuredClone(sustained),fresh=getPlan(sustained,sustained.targets.freshGrant,b,'freshGrant');assert.equal(fresh.reason,undefined,JSON.stringify(fresh));
+  sustained=actIn(sustained,b,'cultivate-covenant','freshGrant','spirit-owner');
+  assert.equal(m(sustained,b).cru,m(beforeGrant,b).cru-fresh.cru);assert.equal(m(sustained,b).strain,m(beforeGrant,b).strain+fresh.strain);
+  assert.equal(sustained.time,beforeGrant.time+fresh.action.seconds);
+  assert.equal(sustained.actors.a.living.health.hp,beforeGrant.actors.a.living.health.hp);
+  // Give the mage an independently selected action during the renewal
+  // sequence. Record its real choice and outcome rather than force a hit.
+  const npcRequest=req(sustained,'rival','npc-turn','rival'),reply=resolve(sustained,npcRequest,'world');
+  assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));assert.ok(reply.result.npcAction,JSON.stringify(reply.result));validate(reply.state);
+  records.push({action:reply.result.npcAction.targetId,damage:reply.result.combat?.damage??0,elapsed:reply.state.time-sustained.time});sustained=reply.state;
+  if(sustained.actors.a.living.health.hp>0&&sustained.actors.rival.living.health.hp>0){
+   const next=getPlan(sustained,sustained.targets.followup,a,'followup');
+   if(!next.reason){
+    const follow=req(sustained,a,'attempt','followup'),second=resolveEncounter(sustained,follow,'player');assert.equal(second.result.status,'committed',JSON.stringify(second.result));validate(second.state);
+    assert.equal(second.state.covenantPacts.pact2.state.permission,undefined);assert.equal(m(second.state).cru,m(sustained).cru-next.cru);
+    records.push({action:'followup',damage:second.result.combat.damage,reply:second.result.combat.exchange?.reaction?.damage??0,elapsed:second.state.time-sustained.time});sustained=second.state;
+   }else records.push({action:'followup',blocked:next.reason});
+  }
+  console.log('Covenant renewal cycle '+JSON.stringify({records,elapsed:sustained.time-start,remaining:{covenant:sustained.actors.a.living.health.hp,arcane:sustained.actors.rival.living.health.hp},spiritCRU:m(sustained,b).cru,practitionerCRU:m(sustained).cru}));
  }
  const formation=step(a,'npc-turn',a);assert.equal(formation.npcAction.targetId,'guardian');assert.equal(formation.covenant.guardian.name,'Living veil');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(s.targets.guardian.context.uses,1);
  const hit=step('attacker','attempt','strike','attacker');assert.equal(hit.combat.covenantProtection.guardian,true);assert.equal(s.covenantPacts.pact2.state.guardian.remaining,0);
