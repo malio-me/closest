@@ -1332,6 +1332,40 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  const twice=applyRunicUse(paid,{...supply,...amplified,wear:supply.wear*2},true);
  assert.equal(twice.latticeSupply.chargeDelta,-amplified.latticeSupply.charge);assert.equal(paid.runicArtifacts[root].charge,balance-amplified.latticeSupply.charge);assert.equal(paid.runicArtifacts[member].integrity,dry.runicArtifacts[member].integrity-supply.wear*2);validate(paid);
  const prior=dry.runicArtifacts[root].charge,wear=dry.runicArtifacts[root].integrity;const routed=applyRunicUse(dry,supply,true);assert.equal(routed.latticeSupply.chargeDelta,-normal.charge);assert.equal(dry.runicArtifacts[root].charge,prior-normal.charge);assert.equal(dry.runicArtifacts[root].integrity,wear-1);validate(dry);
+ // Independently earned Arcane opposition to a witnessed, linked local
+ // core network. Unlike a remote delegated array, all funding remains
+ // with its artificer. Compare the real paid common contact.
+ {
+  const {resolveEncounter}=await import('./engine.mjs');
+  const {middleSetup:acSetup,midReady:acReady,midProof:acProof,step:acStep,fill:acFill}=await import('./arcane-test-fixture.mjs');
+  const mage=acFill(acStep(acProof(acReady(6,acSetup(3,undefined,true)),6),'circle-6'));
+  let duel=structuredClone(original);
+  duel.time=Math.max(duel.time,mage.time);
+  const entities={},facts={};
+  for(const [key,v] of Object.entries(mage.world.entities))if(!duel.world.entities[key]){const {revision,...rest}=v;entities[key]=rest;}
+  for(const [key,v] of Object.entries(mage.world.facts))if(!duel.world.facts[key]){const {revision,...rest}=v;facts[key]=rest;}
+  const registration=gm(duel,{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells,targets:{'combat-link':t('link-core',root,{other}),'combat-witness':{...context(root,'warm'),runicUse:{site:root,application:'warm',network:true}}}});assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));duel=registration.state;
+  duel=step(duel,'combat-link');duel=step(duel,'combat-witness','attempt');assert.equal(duel.runicArtifacts[root].networked,true);
+  duel.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+  duel.actors.rival={...structuredClone(mage.actors.a),controller:'world',location:'yard',attribute:100,proficiency:0,combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+  duel.arcane={rival:structuredClone(mage.arcane.a)};
+  for(const key of ['a','rival']){const h=duel.actors[key].living.health;h.hp=h.maxHp;if(Number.isSafeInteger(h.maxStamina))h.stamina=h.maxStamina;}
+  const c=(actorId,seconds,cost)=>({actorId,description:'Known local contact',dc:1,cost,seconds,uses:1,requiresKnowledge:[],successFacts:[]});
+  duel.targets.probe={location:'yard',progress:0,context:c('a',1,1),combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',repeatable:true}};
+  duel=step(duel,'probe','attempt');
+  duel.targets.networkAttack={location:'yard',progress:0,context:c('a',2,0),runicUse:{site:root,application:'warm',network:true},combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+  duel.targets.reciprocal={location:'yard',progress:0,context:{...c('rival',2,0),requiresKnowledge:['fact-manual']},arcaneUse:{spell:'spell-6',application:'heat'},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+  duel.actors.rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+  const native=prepareRunicUse(duel,{actorId:'a'},duel.targets.networkAttack);assert.equal(native.reason,undefined,JSON.stringify(native));assert.equal(native.donor,other);assert.ok(native.donorCharge>0);
+  duel.runicArtifacts[root].charge=native.charge;duel.runicArtifacts[other].charge=native.donorCharge;validate(duel);
+  const request=q(duel,'networkAttack','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
+  assert.equal(out.state.time,duel.time+2);assert.equal(out.state.revision,duel.revision+2);assert.equal(out.state.runicArtifacts[root].charge,0);assert.equal(out.state.runicArtifacts[other].charge,0);
+  assert.equal(out.state.runicArtifacts[root].integrity,duel.runicArtifacts[root].integrity-native.wear);assert.equal(out.state.runicArtifacts[other].integrity,duel.runicArtifacts[other].integrity-1);
+  assert.equal(out.state.actors.rival.living.health.hp,duel.actors.rival.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.hp,duel.actors.a.living.health.hp-out.result.combat.exchange.reaction.damage);
+  assert.equal(out.state.runic.a.order,duel.runic.a.order);assert.ok(out.state.actors.rival.mana<duel.actors.rival.mana);
+  assert.deepEqual(resolveEncounter(out.state,request,'player'),{state:out.state,result:out.result});validate(out.state);
+  console.log('Earned Runic network versus Circle VI '+JSON.stringify({output:out.result.combat.offense.potentialDamage,damage:out.result.combat.damage,replyDamage:out.result.combat.exchange.reaction.damage,rootCharge:native.charge,donorCharge:native.donorCharge,elapsed:2,health:{runic:out.state.actors.a.living.health.hp,arcane:out.state.actors.rival.living.health.hp}}));
+ }
  const noField=structuredClone(dry);noField.time=expiry;assert.ok(prepareRunicUse(noField,{actorId:'a'},task).reason);
  const depleted=structuredClone(s);depleted.runicArtifacts[root].charge=0;assert.equal(runicManifestationPresence(depleted,'a',member),null);
  const expired=structuredClone(s);expired.time=expiry;assert.equal(runicManifestationPresence(expired,'a',member),null);assert.deepEqual(expired.runicArtifacts[root].personalLattice.members,[member]);assert.deepEqual(expired.runicArtifacts[root].personalLattice.witnessedApplications,{[member]:['illuminate']});validate(expired);

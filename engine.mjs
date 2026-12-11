@@ -2516,11 +2516,30 @@ function personalArcaneContact(s,p){
   Object.keys(u).every(k=>['spell','application','manifestation'].includes(k))&&!v.origin&&!v.field&&!v.sustained&&!s.arcaneSpells[u.spell]?.sustained);
 }
 // A paid local projected figure or relay delivers through an exact
-// native origin. Earlier responses can recheck that origin; equal-time
-// settlement retains the narrower independently owned direct-cast gates.
+// native origin. Earlier responses can recheck that origin; witnessed
+// owner-bound outlets may also settle independently committed contacts.
 function projectedArcaneContact(s,p){
  const u=p.t.arcaneUse,v=p.arcaneUse;
  return !!(s.embodiedAscension===true&&u&&v?.relay&&!v.origin&&!v.field&&(v.personalProjection&&u.projection||v.personalRelease&&u.manifestation==='release'&&Object.hasOwn(u,'relay')));
+}
+// No new proof or independently owned donor is created at common contact.
+function witnessedArcaneOutlet(s,p){
+ if(!projectedArcaneContact(s,p))return false;
+ const v=p.arcaneUse,m=s.arcane?.[p.t.context.actorId],x=m?.middle?.personalProjections?.[v.personalProjection],r=m?.advanced?.personalReleases?.[v.personalRelease];
+ return x?x.uses>0&&x.outletWitnesses?.includes(v.relay.index)&&(v.spell===v.personalProjection||x.applications?.[v.spell]>0):!!r?.witnessed.includes(v.spell)&&r.relayWitnesses?.includes(v.relay.index);
+}
+function runicContactSites(p){
+ const u=p.runicUse;
+ return u?[...new Set([u.site,u.donor,u.latticeSupply?.site].filter(Boolean))]:[];
+}
+function ownedRunicContact(s,p){
+ const t=p.t,u=p.runicUse,a=t.context.actorId;
+ if(!u||u.apex||!Object.keys(t.runicUse).every(k=>['site','application','network'].includes(k)))return false;
+ if(u.donor&&(!t.runicUse.network||!s.runicArtifacts?.[u.site]?.networked))return false;
+ return runicContactSites(p).every(id=>{
+  const site=s.runicSites?.[id],v=s.runicArtifacts?.[id];
+  return !!site&&!site.host&&(site.portable||site.location===t.location)&&v?.owner===a&&v.proven;
+ });
 }
 function preparableStrike(s,p){
  const t=p.t,c=t.combat;
@@ -2547,8 +2566,7 @@ function preparableStrike(s,p){
  if(t.soulAccess)return c.damageKind==='spiritual'&&!!p.soulAccess&&!p.soulAccess.consume;
  if(t.dimensionalUse)return c.damageKind==='magical'&&!!p.dimensional&&!p.dimensional.proof&&!p.dimensional.authorityUsed&&!p.dimensional.travel;
  if(t.runicUse){
-  const u=p.runicUse,v=u&&s.runicArtifacts?.[u.site],site=u&&s.runicSites?.[u.site];
-  return c.damageKind==='magical'&&!!v&&v.owner===t.context.actorId&&v.proven&&!!site&&!site.host&&(site.portable||site.location===t.location)&&!u.apex&&!u.donor&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k));
+  return c.damageKind==='magical'&&ownedRunicContact(s,p);
  }
  if(t.transmutationUse)return c.damageKind==='kinetic'&&p.transmutation?.metamorph&&!p.transmutation.proof&&!p.transmutation.consume&&!p.transmutation.vital;
  // Single-pact consent is bound to this exact registered application.
@@ -2576,10 +2594,9 @@ function independentContact(s,plan,incoming){
  // These personal manifestations consume only the prepared SU, with no
  // origin use, shared authority grant or apex identity expenditure.
  const projection=['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&c.damageKind==='spiritual'&&plan.soulAccess?.su>0&&!plan.soulAccess.coherence&&!plan.soulAccess.consume&&!t.soulAccess.chorus;
- // A direct proven inscription spends only its owner's actual local
- // artifact charge/wear (or mana), never a donor, formation or delegated
- // source. The existing preparableStrike gate owns the physical access.
- const directRunic=!!(t.runicUse&&c.damageKind==='magical'&&!c.weapon&&plan.runicUse&&!plan.runicUse.apex&&!plan.runicUse.donor&&s.runicArtifacts?.[plan.runicUse.site]?.owner===a);
+ // Local established networks can spend their own physically separate
+ // cores at contact. A foreign/delegated source remains excluded.
+ const directRunic=!!(t.runicUse&&c.damageKind==='magical'&&!c.weapon&&ownedRunicContact(s,plan));
  // A previously attained local spatial weave/fold settles only the
  // practitioner's own SRU, strain and failure wear. Personal boundaries
  // can spend only uncommitted resonance; shared sanctuaries stay excluded.
@@ -2607,8 +2624,8 @@ function independentContact(s,plan,incoming){
  // themselves create another reactive resource owner. Keep other traits,
  // weapon activation, delegated and state-changing effects outside this path.
  const directArcane=!!(m&&t.arcaneUse&&c.damageKind==='magical'&&!c.weapon&&
-  (Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))&&!plan.arcaneUse?.manifestation||personalArcaneContact(s,plan))&&
-  !plan.arcaneUse?.origin&&!plan.arcaneUse?.field&&!plan.arcaneUse?.sustained&&m.stability>=2);
+  (Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))&&!plan.arcaneUse?.manifestation||personalArcaneContact(s,plan)||witnessedArcaneOutlet(s,plan))&&
+  !plan.arcaneUse?.origin&&!plan.arcaneUse?.field&&(!plan.arcaneUse?.sustained||witnessedArcaneOutlet(s,plan))&&m.stability>=2);
  const traits=x.living.development?.constitutions??[];
  const personalArcaneTraits=directArcane&&traits.every(k=>k.nativeLaw==='arcane-v1'&&['infinite-astral-mana-heart','heavens-perfect-circuit'].includes(k.id));
  const personalGenesisTraits=directGenesis&&traits.every(k=>k.nativeLaw==='transmutation-v1'&&k.origin==='acquired'&&k.id==='genesis-imprint-'+s.transmutation[a].refinement);
@@ -2629,7 +2646,7 @@ function independentContact(s,plan,incoming){
 function simultaneousStrikes(s,p,other){
  if(!independentContact(s,p,other)||!independentContact(s,other,p))return false;
  const items=[p,other].flatMap(x=>Object.values(s.goods?.equipment?.[x.t.context.actorId]??{}));
- const inscriptions=[p,other].map(x=>x.runicUse?.site).filter(Boolean);
+ const inscriptions=[p,other].flatMap(runicContactSites);
  return new Set(items).size===items.length&&new Set(inscriptions).size===inscriptions.length;
 }
 // First-contact cues are local observations, not knowledge of a target

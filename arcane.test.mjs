@@ -2285,6 +2285,27 @@ test('an individually authored early Arcane projection guides a real remote cast
    assert.equal(out.state.actors.b.mana,battle.actors.b.mana-plan.action.cost);assert.equal(out.result.manaDelta,-preview.expenditure.find(x=>x.resource==='mana').amount);
    assert.deepEqual(out.state.arcane.a.middle.personalProjections,history);assert.deepEqual(resolveEncounter(out.state,req,'player'),{state:out.state,result:out.result});validate(out.state);
   }
+  // An independently committed direct spell can meet an established
+  // projected release at the same instant, without moving the caster or
+  // consuming the projection itself. Earlier severance remains above.
+  {
+   const battle=structuredClone(duel);battle.time=Math.max(battle.time,battle.actors.a.combatRecovery?.until??0);
+   const rival=battle.actors.b;rival.agency.personality={ambition:100,diligence:80,caution:0,compassion:10,sociability:10};
+   // The rival witnessed the outlet but has no independently known
+   // caster identity fact for a native severance operation in this branch.
+   rival.knowledge=rival.knowledge.filter(k=>k!=='fact-caster');
+   const spec={arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}};
+   const p=inspectCombatComposition(battle,'a','player',spec);assert.ok(p.ready,JSON.stringify(p));
+   battle.targets['reciprocal-projection']={location:'yard',progress:0,context:{actorId:'b',description:'Return a prepared spell',dc:1,cost:0,seconds:p.seconds,uses:1,requiresKnowledge:['fact-manual'],successFacts:[]},arcaneUse:{spell:'spell-6',application:'heat'},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+   rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal-projection',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+   validate(battle);const req={...q(battle,p.targetId,'attempt'),inputs:p.inputs},out=resolveEncounter(battle,req,'player');
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));assert.equal(out.result.combat.exchange.reaction.kind,'strike');
+   assert.equal(out.state.time,battle.time+p.seconds);assert.equal(out.state.revision,battle.revision+2);assert.equal(out.result.manaDelta,-p.expenditure.find(x=>x.resource==='mana').amount);
+   assert.deepEqual(out.state.actors.a.combatCoordinates,battle.actors.a.combatCoordinates);assert.equal(out.state.arcane.a.middle.sustained.until,battle.arcane.a.middle.sustained.until);
+   assert.equal(out.state.arcane.a.middle.personalProjections[id].uses,battle.arcane.a.middle.personalProjections[id].uses+(out.result.success?1:0));
+   assert.equal(out.state.actors.b.living.health.hp,battle.actors.b.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.hp,battle.actors.a.living.health.hp-out.result.combat.exchange.reaction.damage);
+   assert.deepEqual(resolveEncounter(out.state,req,'player'),{state:out.state,result:out.result});validate(out.state);
+  }
   const request=nextNpcTurn(duel,'world');assert.ok(request);
   const cut=resolve(duel,request,'world');assert.equal(cut.result.status,'committed',JSON.stringify(cut.result));
   assert.equal(cut.result.arcaneCultivation?.kind,'sever-projection',JSON.stringify(cut.result));assert.ok(cut.result.success,JSON.stringify(cut.result));
