@@ -217,3 +217,26 @@ test('integrated Renewal Heart grows a personal seed heart early; ordinary refin
  const lung=t('grow-renewal-form',{subject:'renewal-seed',expression:{...design,id:'mist-lung',name:'Mist Lung',organs:['lung']}});
  assert.ok(!plan(ordinary,lung).reason,JSON.stringify(plan(ordinary,lung)));act(ordinary,lung);assert.deepEqual(m(ordinary).form.spares,['lung']);assert.equal(v(ordinary).stage.number,9);assert.equal(plan(ordinary,use('metamorphic')).reason,'genesis-capability');validateTransmutation(ordinary);
 });
+
+
+test('an independent integrated Renewal Heart originates its own reserve after real self-restoration and replenishes sacrificed anatomy',async()=>{
+ const {currentFixture,validate,resolve,nextNpcTurn}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const trained=heritage(setup(),'heart-of-unending-renewal');trained.transmutationLaws.lt=withGenesisRefinement(l(trained));trained.embodiedAscension=true;
+ prepareVII(trained);act(trained,integration('heart','lung'));refill(trained);
+ let s={...currentFixture('independent-renewal-seed'),...trained,revision:0,history:{},targets:{},world:{gm:'gm',entities:{},facts:{}}};
+ const a=s.actors.a;a.controller='world';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Living artisan'),...a.living};
+ a.living.health.injuries.push({id:'new-heart-wound',site:'heart',description:'Damage to the cultivated heart'});
+ a.agency={personality:{ambition:100,diligence:100,caution:100,compassion:20,sociability:20},relationships:{},goals:[{id:'repair-heart',targetId:'repair',intent:'cultivate-transmutation',motive:'survival',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ s.targets.repair=t('restore-organ',{subject:'new-heart-wound',organ:'heart'});validate(s);
+ const step=()=>{s.time=Math.max(s.time,s.actors.a.agency.routine.nextAt);const request=nextNpcTurn(s,'world');assert.ok(request);const out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'world'),out);s=out.state;validate(s);return out.result;};
+ const repaired=step();assert.equal(repaired.transmutation.restoredInjury,'new-heart-wound');assert.equal(m(s).personalForms,undefined);assert.ok(!s.actors.a.living.health.injuries.some(x=>x.id==='new-heart-wound'));
+ const unmotivated=structuredClone(s);unmotivated.actors.a.agency.memory=[];unmotivated.time=unmotivated.actors.a.agency.routine.nextAt;
+ const idle=nextNpcTurn(unmotivated,'world');if(idle){const result=resolve(unmotivated,idle,'world');assert.equal(result.state.transmutation.a.personalForms,undefined);}
+ const stock=s.goods.stocks.a.biomass,created=step();assert.ok(created.transmutation.personalForm,JSON.stringify(created));const id=m(s).form.signature;
+ assert.deepEqual(m(s).form.spares,['heart']);assert.equal(m(s).form.kind,'renewal-seed');assert.equal(s.goods.stocks.a.biomass,stock-created.transmutation.consumed.amount);
+ s.targets.contact={location:'garden',progress:0,context:{actorId:'a',description:'Complete the hazardous garden duty',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},physical:{onSuccess:{damage:4,damageKind:'kinetic',injury:{site:'heart',description:'Fresh heart trauma'}}}};
+ s.actors.a.agency.goals.push({id:'garden-duty',targetId:'contact',intent:'attempt',motive:'duty',priority:100,repeat:false,done:false});
+ const hp=s.actors.a.living.health.hp;step();assert.equal(s.actors.a.living.health.hp,hp-4);assert.deepEqual(m(s).form.spares,[]);assert.deepEqual(m(s).personalForms[id].witnessed,['heart']);
+ const prior=s.goods.stocks.a.biomass,regrown=step();assert.equal(regrown.transmutation.metamorphicRenewal.kind,'regrow');assert.equal(s.goods.stocks.a.biomass,prior-regrown.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['heart']);assert.equal(v(s).stage.number,7);assert.equal(s.actors.a.living.health.hp,hp-4);
+});

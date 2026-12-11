@@ -4306,6 +4306,44 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   }
  }
  const portable=contextualTraining(s,actorId);
+ // Actual self-restoration may motivate protective reserve anatomy.
+ // Do not repeatedly grow temporary organs on quiet turns.
+ const biology=s.transmutation?.[actorId];
+ if(s.embodiedAscension===true&&biology?.proofs.length>=7&&s.transmutationLaws[biology.law]?.refinementLaw){
+  const forms=biology.personalForms??{},body=biology.form,active=body?.signature&&body.until>s.time,health=a.living.health;
+  const offer=(id,target,motive,priority)=>{
+   if(authored.has(id)||!plainTraining(target,'transmutation')||target.secret)return false;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:target}};
+   if(planAction(planning,{actorId,targetId:id,intent:'cultivate-transmutation'},principal).reason)return false;
+   add('transmutation',target,id,motive,priority);return true;
+  };
+  if(!Object.keys(forms).length&&!active){
+   const organs=[...new Set(n.memory.filter(x=>x.actorId===actorId&&x.outcome==='success'&&x.intent==='cultivate-transmutation'&&s.targets[x.targetId]?.transmutation?.kind==='restore-organ').map(x=>s.targets[x.targetId].transmutation.organ))].filter(k=>biology.integrated?.includes(k));
+   let offered=false;
+   for(const [id,target] of localTargets){
+    const p=target.transmutation,x=p?.expression;
+    if(!['grow-renewal-form','activate-metamorphosis'].includes(p?.kind)||!x||x.owner!==actorId||x.evolves||!x.organs.every(k=>organs.includes(k)))continue;
+    if(offer(id,target,'growth',50)){offered=true;break;}
+   }
+   if(!offered)for(const organ of organs){
+    const id='renewal-'+hash([actorId,biology.law,organ]).slice(0,32),expression={id,owner:actorId,name:(a.living.name+' · '+organ+' of renewal').slice(0,80),appearance:('A cultivated spare '+organ+' formed within '+a.living.name+'’s living anatomy').slice(0,240),organs:[organ]};
+    const target={location:a.location,progress:0,transmutation:{law:biology.law,kind:'grow-renewal-form',subject:'renewal-seed',expression,seconds:6,dc:8}};
+    if(offer('native-training-'+hash(['transmutation',target]).slice(0,32),target,'growth',50))break;
+   }
+  }
+  if(active&&forms[body.signature]&&!forms[body.signature].evolves){
+   const design=forms[body.signature];
+   const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='transmutation').map(([id,x])=>[id,x.target])];
+   for(const [id,target] of candidates){
+    const p=target.transmutation;if(p?.subject!==body.signature)continue;
+    if(p.kind==='replace-organ'&&health.injuries.some(x=>x.site===p.organ)){
+     if(offer(id,target,'survival',80))break;
+    }else if(p.kind==='regrow-organ'&&health.hp<health.maxHp&&design.witnessed.includes(p.organ)){
+     if(offer(id,target,'survival',55))break;
+    }
+   }
+  }
+ }
  for(const [id,x] of Object.entries(portable)){
   if(x.key==='soul'&&x.target.soul.kind==='restore-soul-vessel'){offerVesselRecovery(id,x.target);continue;}
   if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
