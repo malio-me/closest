@@ -160,8 +160,8 @@ export function protectCovenantExposure(s,a,t,physical,success){
  // sovereign ward, not an extra stacked shield or a second spirit action.
  if(!p?.capacity&&covenantField(s,t.location)?.mode!=='silent'){
   const g=personalGuardian(s,a,e.damageKind);
-  if(g){const absorbed=Math.min(e.damage,g.capacity);s.covenantPacts[g.pact].state.guardian.remaining=0;
-   return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,guardian:true,pact:g.pact,spirit:g.spirit,remaining:0}};}
+  if(g){const absorbed=Math.min(e.damage,g.capacity);s.covenantPacts[g.pact].state.guardian.remaining--;
+   return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,guardian:true,pact:g.pact,spirit:g.spirit,remaining:g.remaining-1}};}
  }
  if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
  if(!p?.capacity)return {plan:physical};

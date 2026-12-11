@@ -13,7 +13,7 @@ const t=(kind,extra={})=>({location:'grove',progress:0,covenant:{law:'cv',kind,s
 const p=(kind,subject='pact')=>t(kind,{subject});
 const use={location:'grove',progress:0,context:{actorId:a,seconds:4,cost:2,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},covenantUse:{law:'cv',pact:'pact'}};
 const m=(s,x=a)=>s.covenant[x],v=(s,x=a)=>covenantView(s,x).covenant,plan=(s,x,who=a)=>prepareCovenant(s,{actorId:who},x);
-function act(s,x,who=a,success=true){validateCovenantTarget(s,x);const q={actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p=prepareCovenant(s,q,x);assert.equal(p.reason,undefined,JSON.stringify({target:x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyCovenant(s,q,p,success);if(success&&p.travel)s.actors[who].location=p.travel.to;if(x.context&&q.targetId)s.targets[q.targetId]={...x,context:{...x.context,uses:x.context.uses-1}};validateCovenant(s);return r;}
+function act(s,x,who=a,success=true){validateCovenantTarget(s,x);const q={actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p=prepareCovenant(s,q,x);assert.equal(p.reason,undefined,JSON.stringify({target:x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyCovenant(s,q,p,success);if(success&&p.travel)s.actors[who].location=p.travel.to;if(x.context&&q.targetId&&!x.covenantUse?.guardian)s.targets[q.targetId]={...x,context:{...x.context,uses:x.context.uses-1}};validateCovenant(s);return r;}
 function refill(s,who=a){while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);while(m(s,who).cru<v(s,who).resonance.capacity)act(s,t('resonate',{amount:4}),who);while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);}
 function open(s,k){refill(s);act(s,t('open-position',{subject:k}));}
 function learn(s,k){refill(s);act(s,t('study',{subject:k,effort:6}));}
@@ -210,4 +210,34 @@ test('jointly authored spirit guardian requires exact independent grant and give
  const owner=m(s).cru,spiritReserve=m(s,b).cru;const protectedHit=protectCovenantExposure(s,a,scene,physical,true);
  assert.equal(protectedHit.report.guardian,true);assert.equal(protectedHit.report.absorbed,capacity);assert.equal(protectedHit.plan.onSuccess.damage,5);assert.ok(protectedHit.plan.onSuccess.injury);assert.equal(m(s).cru,owner);assert.equal(m(s,b).cru,spiritReserve);
  assert.equal(protectCovenantExposure(s,a,scene,physical,true).report,undefined);assert.equal(v(s).personalGuardians[0].active,false);validateCovenant(s);
+});
+
+
+test('remote guardian projection and enduring harmonic heart use separate fresh grants, real native costs and finite contact reserves',async()=>{
+ const {protectCovenantExposure}=await import('./covenant-apex.mjs');
+ const {repeatableGuardian}=await import('./covenant-middle.mjs');
+ const {applyContext}=await import('./world-registry.mjs');
+ function train(traits=[]){const s=heritage(universe(),...traits);s.covenantLaws.cv=withCovenantRefinement(s.covenantLaws.cv);s.embodiedAscension=true;readyVII(s);return s;}
+ const s=train([element]);s.actors.spirit.location='hill';
+ const guardian={name:'Distant rain lantern',appearance:'A translucent lantern hanging from a thread of wind',channel:'magical'};
+ const target={...structuredClone(projection),covenantUse:{...projection.covenantUse,guardian}};
+ s.targets.distant=target;const grant=auth('distant','project-spirit','hill');
+ const ordinary=train();ordinary.actors.spirit.location='hill';ordinary.targets.distant=structuredClone(target);
+ assert.equal(getPlan(ordinary,grant,b).reason,'covenant-capability');
+ assert.equal(v(s).grade.number,6);assert.ok(repeatableGuardian(s,target));
+ assert.equal(getPlan(s,target,a,'distant').reason,'covenant-capability');act(s,grant,b);
+ const launch=getPlan(s,target,a,'distant');assert.ok(!launch.reason,JSON.stringify(launch));
+ const formed=act(s,target);assert.equal(formed.guardian.source,'hill');assert.equal(v(s).grade.number,6);assert.equal(s.actors.spirit.location,'hill');
+ // The full engine's context owner preserves a reusable design, not permission.
+ s.targets.distant.context.uses=1;applyContext(s,{actorId:a,targetId:'distant'},{successFacts:[]},true);assert.equal(s.targets.distant.context.uses,1);
+ const scene={location:'grove',combatImpact:true},impact={onSuccess:{damage:6,damageKind:'magical'}};
+ const moved=structuredClone(s);moved.actors.spirit.location='far';assert.equal(protectCovenantExposure(moved,a,scene,impact,true).report,undefined);
+ const hit=protectCovenantExposure(s,a,scene,impact,true);assert.equal(hit.report.remaining,0);
+ assert.equal(getPlan(s,s.targets.distant,a,'distant').reason,'covenant-capability');refill(s);refill(s,b);act(s,grant,b);assert.ok(!getPlan(s,s.targets.distant,a,'distant').reason);act(s,s.targets.distant);
+ const h=heritage(universe(),heart);h.covenantLaws.cv=withCovenantRefinement(h.covenantLaws.cv);h.embodiedAscension=true;readyVIII(h);h.actors.spirit.location='grove';refill(h);refill(h,b);
+ const local={...structuredClone(cooperative),covenantUse:{...cooperative.covenantUse,guardian:{...guardian,enduring:true}}};h.targets.enduring=local;
+ act(h,auth('enduring'),b);const costs=getPlan(h,local,a,'enduring');assert.ok(!costs.reason);assert.equal(costs.guardian.remaining,2);act(h,local);
+ const first=protectCovenantExposure(h,a,scene,impact,true);assert.equal(first.report.remaining,1);assert.equal(v(h).personalGuardians[0].active,true);
+ const second=protectCovenantExposure(h,a,scene,impact,true);assert.equal(second.report.remaining,0);assert.equal(protectCovenantExposure(h,a,scene,impact,true).report,undefined);
+ validateCovenant(s);validateCovenant(h);
 });

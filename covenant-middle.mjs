@@ -32,24 +32,30 @@ function targetUse(s,k,p,mode){const t=permissionTarget(s,k);return t?.covenantU
 const label=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 export function validGuardianUse(s,t){
  const p=t.covenantUse,x=p?.guardian,b=s.covenantPacts?.[p?.pact],l=s.covenantLaws?.[p?.law];
- return s.embodiedAscension===true&&!!l?.refinementLaw&&p.mode==='cooperative'&&b?.law===p.law&&t.context?.actorId===b.initiator&&!t.combat&&!t.secret&&only(p,['law','pact','mode','guardian'])&&only(x,['name','appearance','channel'])&&label(x.name,80)&&label(x.appearance,240)&&['kinetic','magical','spiritual'].includes(x.channel)&&t.context.successFacts.length===0&&int(t.context.uses,0,1);
+ return s.embodiedAscension===true&&!!l?.refinementLaw&&['cooperative','projection'].includes(p.mode)&&b?.law===p.law&&t.context?.actorId===b.initiator&&!t.combat&&!t.secret&&only(p,['law','pact','mode','guardian'])&&only(x,['name','appearance','channel','enduring'])&&(!own(x,'enduring')||x.enduring===true)&&label(x.name,80)&&label(x.appearance,240)&&['kinetic','magical','spiritual'].includes(x.channel)&&only(t.context,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'])&&Array.isArray(t.context.successFacts)&&t.context.successFacts.length===0&&int(t.context.uses,0,1);
 }
 const guardianLimit=(s,a,l,m)=>12*covenantAscension(s,l,m);
+const enduringGuardian=(s,a,l,m)=>rank(m)>=7&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience');
+function guardianEligible(s,a,l,m,c,t){
+ const p=t.covenantUse;
+ return (p.mode==='projection'?rank(m)>=8&&c.projected||naturalProjection(s,a,l,m):rank(m)>=7&&c.coordinated)&&(!p.guardian.enduring||enduringGuardian(s,a,l,m));
+}
+export function repeatableGuardian(s,t){return !!t?.covenantUse?.guardian&&validGuardianUse(s,t);}
 function guardianLive(s,k,b){
  const c=b.state,g=c?.guardian,t=s.targets[g?.target];
- return !!g&&g.remaining>0&&g.until>s.time&&c.status==='fulfilled'&&c.channeled&&c.until>s.time&&local(s,b.initiator,b.spirit)&&known(s,b.initiator,b.fact)&&known(s,b.spirit,b.fact)&&t?.covenantUse?.pact===k&&validGuardianUse(s,t);
+ return !!g&&g.remaining>0&&g.until>s.time&&c.status==='fulfilled'&&c.channeled&&c.until>s.time&&(t?.covenantUse?.mode==='projection'?live(s,b.initiator)&&live(s,b.spirit)&&s.actors[b.initiator].location===t.location&&s.actors[b.spirit].location===g.source&&g.source!==t.location:local(s,b.initiator,b.spirit))&&known(s,b.initiator,b.fact)&&known(s,b.spirit,b.fact)&&t?.covenantUse?.pact===k&&validGuardianUse(s,t);
 }
 export function personalGuardian(s,a,channel){
  const matches=Object.entries(s.covenantPacts??{}).flatMap(([k,b])=>{
   const g=b.state?.guardian,t=s.targets[g?.target];
-  return b.initiator===a&&guardianLive(s,k,b)&&t.covenantUse.guardian.channel===channel?[{pact:k,spirit:b.spirit,...t.covenantUse.guardian,...g}]:[];
+  return b.initiator===a&&guardianLive(s,k,b)&&t.covenantUse.guardian.channel===channel?[{pact:k,spirit:b.spirit,...t.covenantUse.guardian,mode:t.covenantUse.mode,...g}]:[];
  });
  return matches.sort((a,b)=>b.capacity-a.capacity||a.pact.localeCompare(b.pact))[0]??null;
 }
 export function guardianView(s,a){
  return Object.entries(s.covenantPacts??{}).flatMap(([k,b])=>{
   const g=b.state?.guardian,t=s.targets[g?.target];
-  return member(b,a)&&known(s,a,b.fact)&&g&&t?.covenantUse?.guardian?[{pact:k,owner:b.initiator,spirit:b.spirit,...structuredClone(t.covenantUse.guardian),...structuredClone(g),active:guardianLive(s,k,b)}]:[];
+  return member(b,a)&&known(s,a,b.fact)&&g&&t?.covenantUse?.guardian?[{pact:k,owner:b.initiator,spirit:b.spirit,...structuredClone(t.covenantUse.guardian),mode:t.covenantUse.mode,...structuredClone(g),active:guardianLive(s,k,b)}]:[];
  });
 }
 export function validMiddleActor(s,a,l,m){const r=rank(m);
@@ -70,7 +76,7 @@ export function validMiddlePact(s,k,p){const c=p.state;if(!c)return true;const l
  if(own(c,'projected')&&(c.projected!==true||r<8||!c.coordinated))return false;
  if(own(c,'embodied')&&(c.embodied!==true||r<8||!c.projected))return false;
  if(own(c,'embodimentUsed')&&(c.embodimentUsed!==true||r<9||!c.embodied))return false;
- if(own(c,'guardian')){const g=c.guardian,t=s.targets[g?.target];if(!sealed||c.status!=='fulfilled'||!c.channeled||!c.coordinated||r<7||!only(g,['target','until','remaining','capacity'])||!t||t.covenantUse?.pact!==k||!validGuardianUse(s,t)||!int(g.until,1,c.until)||g.until-s.time>60||!int(g.remaining,0,1)||!int(g.capacity,1,guardianLimit(s,p.initiator,l,mFor(s,p.initiator))))return false;}
+ if(own(c,'guardian')){const g=c.guardian,t=s.targets[g?.target];if(!sealed||c.status!=='fulfilled'||!c.channeled||!only(g,['target','until','remaining','capacity','source'])||!t||t.covenantUse?.pact!==k||!validGuardianUse(s,t)||!guardianEligible(s,p.initiator,l,mFor(s,p.initiator),c,t)||(t.covenantUse.mode==='projection'?typeof g.source!=='string'||g.source===t.location:own(g,'source'))||!int(g.until,1,c.until)||g.until-s.time>60||!int(g.remaining,0,t.covenantUse.guardian.enduring?2:1)||!int(g.capacity,1,guardianLimit(s,p.initiator,l,mFor(s,p.initiator))))return false;}
  return true;
 }
 export const middleKinds=['propose-amendment','accept-amendment','reject-amendment','seal-amendment','offer-attunement','accept-attunement','authorize-technique','project-spirit','revoke-technique','embody-spirit','propose-renewal','accept-renewal','reject-renewal','seal-renewal','dismiss-guardian'];
@@ -141,9 +147,9 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(a!==spirit||!target||target.context?.actorId!==initiator||target.context.uses!==1||!live(s,initiator)||target.location!==s.actors[initiator].location||remote===local(s,a,initiator)||c.permission?.until>s.time||ir<(remote&&!natural?7:mode==='embodiment'?8:6)||!c.extended||remote&&!natural&&!c.coordinated||mode==='embodiment'&&!c.embodied||s.time>MAX-p.seconds-120)return bad;
  if(p.target.startsWith('covenant-combat-')&&!s.targets[p.target+'-prepare']?.progress)return bad;
  const focus=methodFocus(s,target,im);if(focus===null)return bad;
- const guardian=target.covenantUse.guardian;if(guardian&&(!validGuardianUse(s,target)||ir<7||!c.coordinated||guardianLive(s,pactId,b)))return bad;
+ const guardian=target.covenantUse.guardian;if(guardian&&(!validGuardianUse(s,target)||!guardianEligible(s,initiator,l,im,c,target)||guardianLive(s,pactId,b)))return bad;
  const until=Math.min(c.until,s.time+p.seconds+120);if(until<s.time+p.seconds+target.context.seconds)return bad;
- return spend((remote?8:6)+focus+(guardian?4:0),(remote?3:2)+focus+(guardian?1:0),{pactId,permission:{mode,target:p.target,until,source:s.actors[a].location},action:{...plan.action,cost:remote?4:2}});}
+ return spend((remote?8:6)+focus+(guardian?4+(guardian.enduring?4:0):0),(remote?3:2)+focus+(guardian?1+(guardian.enduring?1:0):0),{pactId,permission:{mode,target:p.target,until,source:s.actors[a].location},action:{...plan.action,cost:remote?4:2}});}
  if(k==='embody-spirit'){
  const route=s.targets[p.route],leg=prepareTravel(s.actors[a],route??{});
  if(a!==spirit||s.spirits?.[a]?.artifact||ir<8||!c.projected||!live(s,initiator)||local(s,a,initiator)||route?.location!==s.actors[a].location||leg.reason||leg.to!==s.actors[initiator].location||plan.action.seconds<leg.action.seconds)return bad;
@@ -152,9 +158,9 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  const mode=p.mode,n=mode==='cooperative'?7:mode==='projection'?8:9,x=c.permission,remote=mode==='projection',natural=remote&&naturalProjection(s,a,l,m),conventional=gate(n)&&(!remote||c.coordinated);
  if(a!==initiator||!conventional&&!natural||!x||x.mode!==mode||x.target!==q.targetId||x.until<s.time+plan.action.seconds||!live(s,spirit)||s.actors[spirit].location!==x.source||remote===local(s,a,spirit)||!c.extended||remote&&!natural&&!c.coordinated||mode==='embodiment'&&!c.embodied)return bad;
  const focus=methodFocus(s,t,m);if(focus===null)return bad;
- if(p.guardian){if(r<7||!c.coordinated||!validGuardianUse(s,t)||s.targets[q.targetId]!==t||guardianLive(s,pactId,b)||s.time>MAX-plan.action.seconds-60)return bad;
+ if(p.guardian){if(!validGuardianUse(s,t)||!guardianEligible(s,a,l,m,c,t)||s.targets[q.targetId]!==t||guardianLive(s,pactId,b)||s.time>MAX-plan.action.seconds-60)return bad;
   const until=Math.min(c.until,s.time+plan.action.seconds+60);if(until<=s.time+plan.action.seconds)return bad;
-  return spend(18,6,{pactId,consumePermission:true,guardian:{target:q.targetId,until,remaining:1,capacity:guardianLimit(s,a,l,m)}});}
+  return spend((remote?24:18)+(p.guardian.enduring?12:0),(remote?8:6)+(p.guardian.enduring?3:0),{pactId,consumePermission:true,guardian:{target:q.targetId,until,remaining:p.guardian.enduring?2:1,capacity:guardianLimit(s,a,l,m),...(remote?{source:x.source}:{})}});}
  return spend((mode==='cooperative'?10:mode==='projection'?14:18)+2*focus,(mode==='cooperative'?4:mode==='projection'?5:6)+focus,{pactId,consumePermission:true,manifestation:mode,modifier:plan.modifier+2*focus+(mode==='cooperative'?6:mode==='projection'?8:10)+(m.transformation===pactId&&mFor(s,spirit)?.aspect?.pact===pactId?3:0),proof:conventional&&r===n-1?middleProofs[n-6]:null});}
  return bad;
 }

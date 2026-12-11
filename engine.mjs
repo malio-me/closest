@@ -717,6 +717,18 @@ function contextualTraining(s,actorId){
     if(!peer||pact.law!==spiritLaw.law||!actor.knowledge.includes(pact.fact)||s.actors[peer]?.location!==actor.location||c?.status!=='fulfilled'||!c.channeled||c.until<=s.time)continue;
     for(const kind of ['propose-renewal','accept-renewal','reject-renewal','seal-renewal'])established('covenant',kind,{subject},4);
    }
+   // A guardian's partner may independently consider an exact proposal
+   // or dismiss their existing expression even across projection distance.
+   for(const [subject,b] of Object.entries(s.covenantPacts??{})){
+    if(b.law!==spiritLaw.law||!actor.knowledge.includes(b.fact)||![b.initiator,b.spirit].includes(actorId))continue;
+    if(b.state?.guardian)established('covenant','dismiss-guardian',{subject},4);
+    if(b.spirit!==actorId)continue;
+    for(const [target,t] of Object.entries(s.targets)){
+     if(!t.covenantUse?.guardian||t.covenantUse.pact!==subject||!t.context.uses)continue;
+     const kind=t.covenantUse.mode==='projection'?'project-spirit':'authorize-technique';
+     established('covenant',kind,{subject,target},4);
+    }
+   }
    const subject=spiritLaw.perceived,peer=s.actors[subject],message=s.spiritMessages?.[actorId];
    if(peer?.location===actor.location&&peer.living?.health.hp&&actor.knowledge.includes(s.spirits?.[subject]?.fact)){
     if(spiritLaw.proofs.length===1&&message?.spirit===subject&&message.until>=s.time+8)established('covenant','receive-communion',{subject},8);
@@ -2798,7 +2810,7 @@ function nativeApplicationPlanner(q){
 function localNpcNativeApplication(s,a,t){
  if(!t?.context||t.location!==s.actors[a].location||Object.hasOwn(t,'secret')||t.context.actorId!==a||!t.context.uses||t.context.requiresKnowledge.some(k=>!s.actors[a].knowledge.includes(k)))return false;
  if(ordinarySoulObservation(t)||ordinarySpatialApplication(t,true)||ordinaryGenesisApplication(t,true))return true;
- if(ordinaryCovenantApplication(t)&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===a)return true;
+ if((ordinaryCovenantApplication(t)||t.covenantUse?.guardian)&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===a)return true;
  if(t.arcaneUse&&Object.keys(t).every(k=>['location','progress','context','arcaneUse'].includes(k))&&Object.keys(t.arcaneUse).every(k=>['spell','application','point'].includes(k)))return true;
  if(t.runicUse&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k))&&s.runicArtifacts?.[t.runicUse.site]?.owner===a)return true;
  return false;
@@ -4164,6 +4176,14 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   }
  }
  if(!Object.values(trainingOwners).some(owner=>s[owner]?.[actorId])&&(!Object.keys(a.career??{}).length||!s.goods?.stocks[actorId]))return {choices,targets,shares,applications};
+ // A spirit's explicit, already resolved grant may motivate the
+ // practitioner's own optional growth. Never infer a new authorization
+ // from a generic relationship or automatically charge either partner.
+ for(const [id,t] of localTargets){
+  const u=t.covenantUse,b=s.covenantPacts?.[u?.pact];
+  if(!u?.guardian||b?.initiator!==actorId||b.state?.permission?.target!==id||authored.has(id))continue;
+  if(!planAction(s,{actorId,targetId:id,intent:'attempt'},principal).reason)choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:40,repeat:false,done:false});
+ }
  // Actual useful tasks compete with invention. Select only a known local
  // unfinished observation with a genuine new finding; never fabricate a
  // context, reward, resource or result to exercise a personal method.
