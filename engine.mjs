@@ -689,7 +689,7 @@ function contextualTraining(s,actorId){
    }
    const body=genesis.form;
    for(const [id,form] of Object.entries(genesis.personalForms??{})){
-    const {owner,name,appearance,organs,evolves}=form,expression={id,owner,name,appearance,organs:[...organs],...(evolves?{evolves}:{})};
+    const {owner,name,appearance,organs,evolves,response}=form,expression={id,owner,name,appearance,organs:[...organs],...(evolves?{evolves}:{}),...(response?{response}:{})};
     // Use the actual saved expression and native planner; do not invent
     // new organ anatomy, materials or a recipient's consent.
     const propose=(kind,fields,seconds=6)=>{

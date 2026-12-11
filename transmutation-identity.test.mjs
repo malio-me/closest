@@ -240,3 +240,39 @@ test('an independent integrated Renewal Heart originates its own reserve after r
  const hp=s.actors.a.living.health.hp;step();assert.equal(s.actors.a.living.health.hp,hp-4);assert.deepEqual(m(s).form.spares,[]);assert.deepEqual(m(s).personalForms[id].witnessed,['heart']);
  const prior=s.goods.stocks.a.biomass,regrown=step();assert.equal(regrown.transmutation.metamorphicRenewal.kind,'regrow');assert.equal(s.goods.stocks.a.biomass,prior-regrown.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['heart']);assert.equal(v(s).stage.number,7);assert.equal(s.actors.a.living.health.hp,hp-4);
 });
+
+test('an individually shaped ablative Genesis carapace spends real cultivated bone on substantial kinetic contact, not on ordinary wounds',async()=>{
+ const {replaceInjuredOrgan,genesisManifestationPresence}=await import('./transmutation-advanced.mjs');
+ const s=setup();s.transmutationLaws.lt=withGenesisRefinement(l(s));s.embodiedAscension=true;validateTransmutation(s);
+ prepareIX(s,'kinetic');act(s,refine('resilience'));refill(s);
+ const design={id:'ivory-mandala',owner:'a',name:'Ivory Mandala',appearance:'Overlapping pale rosettes of living bone',organs:['bone'],response:'ablative'};
+ const activate=t('grow-renewal-form',{subject:'renewal-seed',expression:design});
+ assert.equal(v(s).stage.number,9);
+ assert.throws(()=>validateTransmutationTarget(s,t('grow-renewal-form',{subject:'renewal-seed',expression:{...design,organs:['heart']}})),/invalid advanced Genesis target/);
+ const material=s.goods.stocks.a.biomass,paid=plan(s,activate);
+ assert.ok(!paid.reason,JSON.stringify(paid));
+ const failed=structuredClone(s);act(failed,activate,false);assert.equal(m(failed).personalForms,undefined);assert.equal(failed.goods.stocks.a.biomass,material-paid.consume.amount);
+ const opening=act(s,activate);assert.equal(opening.personalForm.response,'ablative');assert.equal(s.goods.stocks.a.biomass,material-paid.consume.amount);
+ assert.equal(genesisManifestationPresence(s,'a'),null);
+ assert.equal(v(s).personalForms[0].response,'ablative');assert.deepEqual(m(s).form.spares,['bone']);
+ const h=s.actors.a.living.health;h.hp=h.maxHp;
+ const damage=Math.max(3,Math.ceil(h.maxHp/5)),contact={onSuccess:{damage,damageKind:'kinetic',injury:{site:'arm',description:'Heavy impact'}}};
+ for(const outcome of [{damage:1},{damage,damageKind:'magical'},{damage,damageKind:'spiritual'},{damage,fatal:true}]){
+  assert.equal(replaceInjuredOrgan(s,'a',{onSuccess:{...contact.onSuccess,...outcome}},true).report,undefined);
+  assert.deepEqual(m(s).form.spares,['bone']);
+ }
+ const expiry=m(s).form.until,absorbed=Math.min(Math.floor(damage/3),Math.max(1,Math.floor(h.maxHp/10))),before=h.hp;
+ const impact=replaceInjuredOrgan(s,'a',contact,true);
+ assert.equal(impact.report.kind,'ablation');assert.equal(impact.report.absorbed,absorbed);assert.deepEqual(m(s).form.spares,[]);
+ assert.equal(impact.plan.onSuccess.damage,damage-absorbed);assert.deepEqual(impact.plan.onSuccess.injury,contact.onSuccess.injury);
+ assert.equal(applyPhysical(s.actors.a,impact.plan,true).hpDelta,-(damage-absorbed));assert.equal(h.hp,before-damage+absorbed);
+ assert.equal(replaceInjuredOrgan(s,'a',contact,true).report,undefined);assert.deepEqual(m(s).personalForms[design.id].witnessed,['bone']);
+ assert.equal(plan(s,t('develop-personal-form',{subject:design.id,expression:{id:'false-renewal',name:'False Renewal',mode:'renewal',organ:'bone'}})).reason,'genesis-capability');
+ const regrow=t('regrow-organ',{subject:design.id,organ:'bone'}),restock=plan(s,regrow),stock=s.goods.stocks.a.biomass;
+ assert.ok(!restock.reason,JSON.stringify(restock));act(s,regrow);assert.equal(s.goods.stocks.a.biomass,stock-restock.consume.amount);assert.equal(m(s).form.until,expiry);
+ assert.deepEqual(m(s).form.spares,['bone']);
+ const expired=structuredClone(s);expired.time=expiry;
+ assert.equal(replaceInjuredOrgan(expired,'a',contact,true).report,undefined);assert.equal(plan(expired,regrow).reason,'genesis-capability');
+ validateTransmutation(s);
+ const forged=structuredClone(s);m(forged).personalForms[design.id].response='free-defense';assert.throws(()=>validateTransmutation(forged),/invalid Genesis actor/);
+});

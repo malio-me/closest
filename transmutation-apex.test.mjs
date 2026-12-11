@@ -299,7 +299,7 @@ test('a witnessed reserve-organ form can evolve into a living nursery that gives
  const actual=commit({...req('actual-contact','c','impactC'),intent:'attempt'},'recipient');
  assert.equal(actual.health.metamorphicRenewal.implanted,true);assert.equal(npc.genesisImplants.c.status,'spent');assert.equal(npc.actors.c.living.health.hp,initialHp-4);assert.equal(npc.transmutation.c,undefined);assert.ok(!npc.actors.c.living.health.injuries.some(x=>x.site==='heart'));
  npc=saved;npc.actors.c.location='far';
- npc.targets.discardC={location:'far',progress:0,transmutation:{law:'lt',kind:'discard-genesis-reserve',subject:'reserveC',healer:'a',seconds:2,dc:0}};
+ npc.targets.discardC={location:'far',progress:0,transmutation:{law:'lt',kind:'discard-genesis-reserve',subject:'reserveC',healer:'a',seconds:2,dc:1}};
  const removed=commit(req('discard-own','c','discardC'),'recipient');assert.equal(removed.transmutation.discardedReserve,true);assert.equal(npc.genesisImplants.c.status,'discarded');assert.equal(npc.actors.c.living.health.hp,initialHp);assert.equal(npc.transmutation.c,undefined);
 
 });
