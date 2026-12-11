@@ -1253,7 +1253,7 @@ test('a personally invented proven Arcane formula can be developed into a paid n
    const composition={arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'heavy',investment:1,manifestation:'release'}};
    for(const mode of ['guard','reciprocal']){
     const state=structuredClone(duel),preview=inspectCombatComposition(state,'a','player',composition);assert.ok(preview.ready,JSON.stringify(preview));
-    state.targets['release-response']={location:'yard',progress:0,context:{actorId:'b',description:'Respond to the observed release',dc:1,cost:0,seconds:mode==='guard'?1:preview.seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:mode==='guard'?{kind:'guard',mode:'brace',repeatable:true}:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30},...(mode==='reciprocal'?{arcaneUse:{spell:'spell-12',application:'heat'}}:{})};
+    state.targets['release-response']={location:'yard',progress:0,context:{actorId:'b',description:'Respond to the observed release',dc:1,cost:mode==='guard'?1:0,seconds:mode==='guard'?1:preview.seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:mode==='guard'?{kind:'guard',mode:'brace',repeatable:true}:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30},...(mode==='reciprocal'?{arcaneUse:{spell:'spell-12',application:'heat'}}:{})};
     state.actors.b.agency.goals=[{id:'release-response',intent:'attempt',targetId:'release-response',motive:'survival',priority:100,repeat:true,done:false}];
     validate(state);
     const request={...q(state,preview.targetId,'attempt'),inputs:preview.inputs},out=resolveEncounter(state,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
