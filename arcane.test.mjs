@@ -2628,3 +2628,67 @@ test('a World Magus evolves a personal World of Two Horizons to reconstruct surv
  const learned=structuredClone(s.arcane.a.apex.personalWorlds[root]);s=execute(s,worldDesign).state;
  assert.deepEqual(s.arcane.a.apex.personalWorlds[root],learned);assert.equal(s.actors.a.location,body);validate(s);
 });
+
+test('a novice shapes a personal seed and later earns its sustained evolution without granting a Circle or sustained proof',async()=>{
+ const {inspectOriginalFormula,inspectArcaneManifestation,inspectSpellApplication}=await import('./engine.mjs');
+ let s=ready(currentApexSetup());
+ for(let i=1;i<=2;i++){
+  s=fill(s);
+  if(i===2){s=step(s,'study-focus');for(const k of ['weave','practice','prove'])s=step(s,k+'-2');}
+  for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);
+  s=step(s,'circle-'+i);
+ }
+ s=step(fill(s),'study-extend');s=step(fill(s),'study-shape');s=step(fill(s),'study-light');
+ const learn=(state,design)=>{
+  const p=inspectOriginalFormula(state,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);state=out.state;
+  while(state.arcane.a.spells[p.spellId].practice<av(state).spells[p.spellId].requiredPractice)state=step(fill(state),p.spellId+'-practice');
+  return [step(fill(state),p.spellId+'-prove'),p.spellId];
+ };
+ let root,child;[s,root]=learn(s,{name:'The Little Lantern Moth',components:['light','lance','shape']});
+ s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ const task=(fact,point)=>({location:'yard',progress:0,context:{actorId:'a',description:'Read a distant disclosed inscription by magical light',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[fact]},arcaneUse:{spell:root,application:'illuminate',point}});
+ const reg=gm(s,{facts:{'fact-seed-reading':{entityId:'mechanism',kind:'fact',text:'The hidden inscription becomes legible',discovery:'resolved'},'fact-grown-reading':{entityId:'mechanism',kind:'fact',text:'A second inscription becomes legible',discovery:'resolved'}},targets:{'seed-reading':task('fact-seed-reading',{x:32,y:0}),'grown-reading':task('fact-grown-reading',{x:42,y:0})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const initial={kind:'sustain-spell',subject:root,expression:{mode:'seed',name:'Lantern Moth',appearance:'A palm-sized moth of pale light'}};
+ const execute=(state,design)=>{
+  const p=inspectArcaneManifestation(state,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);return out.state;
+ };
+ const cast=(state,target,spell)=>{
+  const p=inspectSpellApplication(state,'a','player',target,{spell,projection:true});assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);return out.state;
+ };
+ assert.equal(inspectArcaneManifestation(s,'a','player',{...initial,expression:{...initial.expression,mode:'projection'}}).ready,false);
+ assert.equal(inspectSpellApplication(s,'a','player','seed-reading',{spell:root,projection:true}).ready,false);
+ s=execute(s,initial);assert.equal(s.arcane.a.middle.sustained.until,s.time+12);
+ const until=s.arcane.a.middle.sustained.until;
+ s=execute(s,{kind:'guide-projection',subject:root,expression:{x:4,y:0}});
+ assert.equal(inspectSpellApplication(s,'a','player','seed-reading',root).ready,false);
+ assert.equal(inspectArcaneManifestation(s,'a','player',{kind:'guide-projection',subject:root,expression:{x:7,y:0}}).ready,false);
+ s=cast(s,'seed-reading',root);
+ assert.equal(s.arcane.a.middle.personalProjections[root].uses,1);assert.equal(s.arcane.a.middle.sustainProofs,undefined);assert.equal(s.arcane.a.circle,2);assert.equal(s.arcane.a.middle.sustained.until,until);assert.ok(s.actors.a.knowledge.includes('fact-seed-reading'));
+ s.time=until;s=fill(s);
+ // Advance through the actual conventional anatomy and Circle proofs;
+ // the small personal manifestation never substitutes for them.
+ for(let i=3;i<=5;i++){
+  s=fill(s);if(i===5)s=step(s,'study-stabilize');
+  for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);
+  for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);s=step(s,'circle-'+i);
+ }
+ for(let i=6;i<=7;i++){
+  s=fill(s);s=step(s,'study-'+(i===6?'align':'light'));
+  for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);
+  for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);s=midProof(s,i);s=step(s,'circle-'+i);
+ }
+ s=step(fill(s),'study-persist');
+ [s,child]=learn(s,{name:'The Lantern Moth Unfurled',components:['light','lance','shape','persist'],sustained:true,evolves:root});
+ s=fill(s);
+ const grown={kind:'sustain-spell',subject:child,expression:{mode:'projection',name:'The Lantern Moth Unfurled',appearance:'A luminous moth with broad glass wings',evolves:root}};
+ const unproved=structuredClone(s);unproved.arcane.a.middle.personalProjections[root].uses=0;delete unproved.arcane.a.middle.personalProjections[root].outletWitnesses;
+ assert.equal(inspectArcaneManifestation(unproved,'a','player',grown).ready,false);
+ s=execute(s,grown);assert.equal(s.arcane.a.middle.sustained.until,s.time+s.arcaneLaws.ac.middle.sustainDuration);
+ assert.equal(s.arcane.a.middle.personalProjections[child].evolves,root);assert.equal(s.arcane.a.middle.personalProjections[child].uses,0);
+ s=execute(s,{kind:'guide-projection',subject:child,expression:{x:14,y:0}});s=cast(s,'grown-reading',child);
+ assert.equal(s.arcane.a.middle.personalProjections[child].uses,1);assert.ok(s.arcane.a.middle.sustainProofs.includes(child));assert.equal(s.arcane.a.middle.personalProjections[root].uses,1);assert.equal(s.arcane.a.circle,7);assert.ok(s.actors.a.knowledge.includes('fact-grown-reading'));validate(s);
+});

@@ -498,8 +498,8 @@ function contextualTraining(s,actorId){
     // Previously acquired projected figures can be reconstructed without
     // the original venue. Independent tactical practitioners can also
     // propose a first expression of their own shaped sustained formula.
-    if(arc.circle>=7&&spell.sustained&&spell.components.includes('shape')&&spell.components.includes('persist')&&(projection||actor.agency?.combatTactics&&actor.combatCoordinates?.location===actor.location)){
-     const seconds=Math.max(8,spell.seconds),expression=projection?{mode:projection.mode,name:projection.name,appearance:projection.appearance}:{mode:'projection',name:spell.name.slice(0,80),appearance:'A shaped magical figure expressing '+spell.name.slice(0,160)};
+    if((projection?.mode==='seed'||arc.circle>=7&&spell.sustained&&spell.components.includes('shape')&&spell.components.includes('persist'))&&(projection||actor.agency?.combatTactics&&actor.combatCoordinates?.location===actor.location)){
+     const seconds=Math.max(8,spell.seconds),expression=projection?{mode:projection.mode,name:projection.name,appearance:projection.appearance,...(projection.evolves?{evolves:projection.evolves}:{})}:{mode:'projection',name:spell.name.slice(0,80),appearance:'A shaped magical figure expressing '+spell.name.slice(0,160)};
      const target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'sustain-spell',subject,expression,seconds,dc:8}};
      if(!prepareArcane(s,{actorId},target).reason)established('arcane','sustain-spell',{subject,expression},seconds);
     }
