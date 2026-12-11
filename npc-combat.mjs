@@ -37,13 +37,23 @@ const outgoing=new Set(['combat-hit','combat-miss','combat-countered','combat-su
 const horizon=90;
 const present=(s,a,b)=>b!==a&&s.actors[b]?.location===s.actors[a].location;
 const recent=(s,e)=>s.time-e.time<=horizon;
+// Identify only a recognized formula used in an actual observed attack.
+// For composite forms this is deliberately conservative: the native
+// counter planner must confirm the exact funded foundation. No opponent
+// manifestation records are enumerated to infer an unknown root.
+function recognizedArcaneLayer(s,a,t){
+ const u=t.arcaneUse;if(!u?.spell)return null;
+ const form=['release','domain'].includes(u.manifestation)?u.manifestation:!u.manifestation&&(u.projection||s.arcaneSpells[u.spell]?.sustained)?'sustained':null;
+ const spell=form==='sustained'&&typeof u.projection==='string'?u.projection:u.spell;
+ return form&&s.arcaneSpells[spell]?.manual&&s.actors[a].knowledge.includes(s.arcaneSpells[spell].manual)?{form,spell}:null;
+}
 export function combatAwareness(s,a){
  const n=s.actors[a].agency,threats=new Map(),history=[],defences=[];
  for(let i=n.memory.length-1;i>=0;i--){
   const e=n.memory[i];if(!recent(s,e))continue;
   const t=s.targets[e.targetId],c=t?.combat;
   if(!['strike','area','control'].includes(c?.kind)&&!(c?.kind==='guard'&&c.redirect===true))continue;
-  if(observed.has(e.outcome)&&(c.kind==='guard'&&c.redirect===true||(c.kind==='area'?c.opponents.includes(a):c.opponent===a))&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{})});
+  if(observed.has(e.outcome)&&(c.kind==='guard'&&c.redirect===true||(c.kind==='area'?c.opponents.includes(a):c.opponent===a))&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
   if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1});
  }
@@ -116,6 +126,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  if(g.tactic==='projection-restoration')return 40+Math.floor((traits.ambition-caution)/2)+Math.floor(traits.diligence/10)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='projection-severance')return 70+Math.floor((caution+traits.diligence)/4)-Math.floor(hurt/2)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='world-layer-resistance')return 65+Math.floor((traits.ambition+traits.diligence)/4)-Math.floor(hurt/2)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+ if(g.tactic==='world-layer-overwrite')return 75+Math.floor((traits.ambition+traits.diligence)/4)-Math.floor(hurt/2)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='retreat')return hurt+Math.floor(hurt*caution/100)+caution+fear-70-Math.floor(traits.ambition/2)+(exhausted?40:0)+failedResistance(awareness)*Math.floor((caution+traits.diligence)/5)-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(!c){
   const d=recoveryDefinition(s,a,s.targets[g.targetId]);
