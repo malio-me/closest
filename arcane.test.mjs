@@ -2680,8 +2680,10 @@ test('a novice shapes a personal seed and later earns its sustained evolution wi
   assert.throws(()=>inspectArcaneManifestation(npc,'a','player',design),/unauthorized/);
   assert.ok(inspectArcaneManifestation(npc,'a','gm',design).ready);
   npc.actors.a.agency.goals=[{id:'prepare-wasp',intent:'cultivate-arcane',targetId:'wasp-expression',motive:'duty',priority:100,repeat:false,done:false}];
-  validate(npc);
-  const request=nextNpcTurn(npc,'world');assert.ok(request);const activated=resolve(npc,request,'world');assert.ok(activated.result.success,JSON.stringify(activated.result));
+  // The GM's preceding training action schedules the next independent
+  // turn. Advance the disposable fixture to that actual due boundary.
+  npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);validate(npc);
+  const request=nextNpcTurn(npc,'world');assert.ok(request,JSON.stringify({time:npc.time,nextAt:npc.actors.a.agency.routine.nextAt}));const activated=resolve(npc,request,'world');assert.ok(activated.result.success,JSON.stringify(activated.result));
   assert.equal(activated.result.npcAction.targetId,'wasp-expression');assert.equal(activated.state.arcane.a.middle.personalProjections[id].mode,'seed');assert.equal(activated.state.arcane.a.middle.personalProjections[id].uses,0);assert.deepEqual(resolve(activated.state,request,'world'),activated);npc=activated.state;
   const guide=inspectArcaneManifestation(npc,'a','gm',{kind:'guide-projection',subject:id,expression:{x:4,y:0}});assert.ok(guide.ready,JSON.stringify(guide));npc=pay(npc,guide.targetId,guide.inputs);
   npc.actors.a.agency.goals.push({id:'finish-wasp-duty',intent:'attempt',targetId:'wasp-duty',motive:'duty',priority:100,repeat:false,done:false});
