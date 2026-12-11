@@ -1237,6 +1237,30 @@ test('a personally invented proven Arcane formula can be developed into a paid n
   const reg=gm(n,{targets:{mantle:target,'mantle-work':{...structuredClone(n.targets['cast-13']),progress:0,context:{...structuredClone(n.targets['cast-13'].context),uses:1},arcaneUse:{spell:subject,application:'heat',manifestation:'release'}}}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));n=reg.state;
   const before=n.actors.a.mana,request=q(n,'mantle');n=host(n,request);assert.equal(n.arcane.a.advanced.release.signature,subject);assert.equal(n.actors.a.mana,before-n.arcaneLaws.ac.advanced.releaseCost-av(n).spells[subject].mu);assert.deepEqual(n.arcane.a.advanced.personalReleases[subject].witnessed,[]);
   const app=inspectSpellApplication(n,'a','player','mantle-work',subject);assert.ok(app.ready,JSON.stringify(app));const req={...q(n,'mantle-work','attempt'),inputs:app.inputs};n=host(n,req);assert.equal(n.history[req.requestId].result.spellUse.personalRelease,subject);assert.deepEqual(n.arcane.a.advanced.personalReleases[subject].witnessed,[subject]);
+  // The personally shaped release must enter the same real response
+  // window as ordinary magic: earlier paid guard, or equal-time reciprocal
+  // contact with the already committed MU reserved against protection.
+  {
+   const {inspectCombatComposition}=await import('./engine.mjs');
+   let duel=structuredClone(n);const h=duel.actors.a.living.health;h.hp=h.maxHp;h.stamina=h.maxStamina;
+   duel.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+   duel.actors.b={...structuredClone(relayPeerBody),controller:'world',combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:90,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+   duel.arcane.b=structuredClone(relayPeerArcane);duel.actors.b.living.health.hp=duel.actors.b.living.health.maxHp;duel.actors.b.living.health.stamina=duel.actors.b.living.health.maxStamina;
+   duel.world.entities['release-peer']={kind:'person',name:'Known rival',summary:'Known local rival',links:[{kind:'actor',id:'b'}],revision:duel.revision};
+   duel.world.facts['fact-release-peer']={entityId:'release-peer',kind:'fact',text:'Known rival',discovery:'narrative',revision:duel.revision};duel.actors.a.knowledge.push('fact-release-peer');
+   duel.targets['release-probe']={location:'yard',progress:0,context:{actorId:'a',description:'Probe the rival',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true}};
+   duel=resolve(duel,q(duel,'release-probe','attempt'),'player').state;validate(duel);
+   const composition={arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'heavy',investment:1,manifestation:'release'}};
+   for(const mode of ['guard','reciprocal']){
+    const state=structuredClone(duel),preview=inspectCombatComposition(state,'a','player',composition);assert.ok(preview.ready,JSON.stringify(preview));
+    state.targets['release-response']={location:'yard',progress:0,context:{actorId:'b',description:'Respond to the observed release',dc:1,cost:0,seconds:mode==='guard'?1:preview.seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:mode==='guard'?{kind:'guard',mode:'brace',repeatable:true}:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30},...(mode==='reciprocal'?{arcaneUse:{spell:'spell-12',application:'heat'}}:{})};
+    state.actors.b.agency.goals=[{id:'release-response',intent:'attempt',targetId:'release-response',motive:'survival',priority:100,repeat:true,done:false}];
+    validate(state);
+    const request={...q(state,preview.targetId,'attempt'),inputs:preview.inputs},out=resolveEncounter(state,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+    const ex=out.result.combat.exchange;assert.equal(ex?.reaction.kind,mode==='guard'?'guard':'strike',JSON.stringify(out.result));assert.equal(!!ex.simultaneous,mode==='reciprocal');assert.equal(out.state.time,state.time+preview.seconds);
+    assert.equal(out.result.spellUse.personalRelease,subject);assert.equal(out.result.manaDelta,-preview.expenditure.find(x=>x.resource==='mana').amount);assert.deepEqual(resolveEncounter(out.state,request,'player'),out);validate(out.state);
+   }
+  }
   const moved=structuredClone(n);moved.actors.a.location='astral';assert.equal(av(moved).advanced.release.active,true);const conventional=structuredClone(moved);delete conventional.arcane.a.advanced.release.signature;assert.equal(av(conventional).advanced.release.active,false);
   const stale=structuredClone(n);stale.time=stale.arcane.a.advanced.release.until;assert.equal(av(stale).advanced.release.active,false);assert.deepEqual(stale.arcane.a.advanced.personalReleases[subject].witnessed,[subject]);validate(n);
   // A proved mobile mantle can evolve into a fixed spatial array.
