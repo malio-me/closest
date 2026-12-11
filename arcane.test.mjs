@@ -1268,6 +1268,22 @@ test('a personally invented proven Arcane formula can be developed into a paid n
   assert.deepEqual(av(n).advanced.release.anchors,[{x:24,y:0},{x:-12,y:0}]);reject(n,'lantern-direct','combat-out-of-reach','attempt');reject(n,'lantern-west','combat-out-of-reach','attempt');reject(n,'lantern-missing','arcane-capability','attempt');
   const choice=(relay)=>inspectCombatComposition(n,'a','player',{arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'committed',investment:1,manifestation:'release',relay}});assert.equal(choice(1).ready,false);const preview=choice(0);assert.ok(preview.ready,JSON.stringify(preview));
   const request={...q(n,preview.targetId,'attempt'),inputs:preview.inputs},used=host(n,request),receipt=used.history[request.requestId].result;assert.deepEqual(receipt.spellUse.relay,{index:0,origin:{x:24,y:0}});assert.equal(receipt.combat.contact.distance,26);assert.deepEqual(used.actors.a.combatCoordinates,n.actors.a.combatCoordinates);assert.deepEqual(used.arcane.a.advanced.personalReleases[subject].relayWitnesses,[0]);assert.equal(used.actors.a.mana,n.actors.a.mana+receipt.manaDelta);validate(used);
+  // One ordinary positioned task can be performed through the learned
+  // spatial architecture; the GM does not register a bespoke relay task.
+  {
+   const {inspectSpellApplication,inspectNativeApplications}=await import('./engine.mjs');
+   const ordinary={location:'yard',progress:0,context:{actorId:'a',description:'Heat a remote forge mechanism',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-relay-forge']},arcaneUse:{spell:'spell-13',application:'heat',point:{x:50,y:0}}};
+   const reg=gm(n,{facts:{'fact-relay-forge':{entityId:'mechanism',text:'The remote forge mechanism warms',kind:'fact',discovery:'resolved'}},targets:{'remote-forge':ordinary}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const state=reg.state;
+   const selection={spell:subject,manifestation:'release',relay:0},p=inspectSpellApplication(state,'a','player','remote-forge',selection);assert.ok(p.ready,JSON.stringify(p));
+   assert.equal(inspectSpellApplication(state,'a','player','remote-forge',subject).ready,false);
+   assert.equal(inspectSpellApplication(state,'a','player','remote-forge',{...selection,relay:1}).ready,false);
+   const disabled=structuredClone(state);disabled.arcane.a.advanced.release.disabledOutlets=[0];assert.equal(inspectSpellApplication(disabled,'a','player','remote-forge',selection).ready,false);
+   assert.ok(inspectNativeApplications(state,'a','player').options.some(x=>x.targetId==='remote-forge'&&x.relay===0&&x.inputs.spellApplication.spell===subject));
+   const request={...q(state,'remote-forge','attempt'),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+   assert.deepEqual(out.result.spellUse.relay,{index:0,origin:{x:24,y:0}});assert.equal(out.result.spellUse.personalRelease,subject);assert.equal(out.result.manaDelta,-p.manaCost);
+   assert.deepEqual(out.state.actors.a.combatCoordinates,state.actors.a.combatCoordinates);assert.equal(out.state.targets['remote-forge'].context.uses,0);assert.deepEqual(out.state.targets['remote-forge'].arcaneUse,ordinary.arcaneUse);
+   assert.ok(out.state.actors.a.knowledge.includes('fact-relay-forge'));assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+  }
   // A rival with known grammar can collapse just one actual outlet.
   {
    const {inspectArcaneManifestation}=await import('./engine.mjs');
@@ -2007,6 +2023,27 @@ test('an individually authored early Arcane projection guides a real remote cast
  assert.equal(cast(s).ready,false);reject(s,'beyond');const expiry=s.arcane.a.middle.sustained.until,before=s.actors.a.mana;s=step(s,'guide');assert.equal(s.actors.a.mana,before-Math.ceil(mu/3));assert.equal(s.arcane.a.middle.sustained.until,expiry);
  assert.equal(cast(s,false).ready,false);const p=cast(s);assert.ok(p.ready,JSON.stringify(p));const request={...q(s,p.targetId,p.intent),inputs:p.inputs},hit=resolve(s,request,'player');assert.ok(hit.result.success,JSON.stringify(hit.result));assert.equal(hit.result.spellUse.personalProjection,id);assert.deepEqual(hit.result.combat.contact.origin,{x:14,y:0});assert.equal(hit.result.combat.contact.distance,26);
  assert.deepEqual(hit.state.actors.a.combatCoordinates,s.actors.a.combatCoordinates);assert.equal(hit.state.arcane.a.middle.personalProjections[id].uses,1);assert.deepEqual(resolve(hit.state,request,'player'),hit);validate(hit.state);
+ // A shaped projection makes a real known task reachable without
+ // changing the caster's location or rewriting the task's physical point.
+ {
+  const {inspectSpellApplication,inspectNativeApplications}=await import('./engine.mjs');
+  const ordinary={location:'yard',progress:0,context:{actorId:'a',description:'Release a distant heat-sensitive catch',dc:1,cost:0,seconds:s.arcaneSpells[id].seconds,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-project-catch']},arcaneUse:{spell:'spell-1',application:'heat',point:{x:40,y:0}}};
+  const reg=gm(s,{facts:{'fact-project-catch':{entityId:'mechanism',text:'The distant catch releases',kind:'fact',discovery:'resolved'}},targets:{'project-catch':ordinary}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const state=reg.state;
+  const selection={spell:id,projection:true},p=inspectSpellApplication(state,'a','player','project-catch',selection);assert.ok(p.ready,JSON.stringify(p));
+  assert.equal(inspectSpellApplication(state,'a','player','project-catch','spell-1').ready,false);
+  assert.equal(inspectSpellApplication(state,'a','player','project-catch',{...selection,outlet:1}).ready,false);
+  assert.ok(inspectNativeApplications(state,'a','player').options.some(x=>x.targetId==='project-catch'&&x.projection===true&&x.inputs.spellApplication.spell===id));
+  const stale=structuredClone(state);stale.time=expiry;assert.equal(inspectSpellApplication(stale,'a','player','project-catch',selection).ready,false);
+  const request={...q(state,'project-catch','attempt'),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.equal(out.result.spellUse.personalProjection,id);assert.deepEqual(out.result.spellUse.relay,{index:0,origin:{x:14,y:0}});assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(out.state.actors.a.combatCoordinates,state.actors.a.combatCoordinates);
+  assert.equal(out.state.targets['project-catch'].context.uses,0);assert.deepEqual(out.state.targets['project-catch'].arcaneUse,ordinary.arcaneUse);assert.ok(out.state.actors.a.knowledge.includes('fact-project-catch'));assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+  // The same independently owned problem is feasible for an NPC through
+  // its own learned spatial method, not an authored manifestation choice.
+  const npc=structuredClone(state);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:false};
+  const h=npc.actors.a.living.health;h.hp=h.maxHp;h.stamina=h.maxStamina;
+  const {inspectSpellApplication:inspect}=await import('./engine.mjs');assert.ok(inspect(npc,'a','gm','project-catch',selection).ready);
+  validate(npc);
+ }
  // The rival must survive the first contact; subsequent casts are not
  // allowed against a defeated target. Use its independently attained body.
  assert.ok(hit.state.actors.b.living.health.hp>0,JSON.stringify(hit.result.combat));
