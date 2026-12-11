@@ -153,3 +153,48 @@ test('a personally shaped sacred passage embodiment requires its exact approved 
  const receipt=consumeSacredTraversal(s,a,traversal.sacredTraversal);assert.equal(receipt.remaining,before-1);assert.equal(m(s).charge,chargeBefore);assert.equal(s.actors.a.location,'bank');
  assert.equal(mysticismView(s,a).mysticism.manifestation.personal.name,'Lotus of the Pilgrim');validateMysticism(s);
 });
+
+test('independent sacred petitioner and patron manifest, cross and evolve a witnessed personal route capability through actual transactions',async()=>{
+ const {currentFixture,resolve,validate,nativeProgressionOptions}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const trained=grant(setup('SS'),wings);trained.mysticismLaws.my=withMysticismRefinement(trained.mysticismLaws.my);trained.embodiedAscension=true;
+ bless(trained);charge(trained);approve(trained,'intercession',b);act(trained,t('offer-intercession'));act(trained,t('accept-intercession'),b);rite(trained,'vessel','form-vessel');fill(trained);
+ let s={...currentFixture('sacred-personal-journey'),...trained,revision:1,history:{},targets:{}};
+ s.world={gm:'gm',entities:{shrine:{kind:'temple',name:'Pilgrim shrine',summary:'Known shrine',links:[],revision:1}},facts:{'shrine-fact':{entityId:'shrine',kind:'fact',text:'Known sacred shrine and local paths',discovery:'narrative',revision:1}}};
+ s.divinities.god={origin:'traditional',dp:7,revision:1};
+ for(const id of Object.keys(s.actors)){const x=s.actors[id];Object.assign(x,{controller:id===a?'world':id===g?'world':id,attribute:100,proficiency:0,living:{...ordinaryHuman(id),...x.living,...(id===g?{origin:'divine'}:{})}});}
+ const agency=goals=>({personality:{ambition:100,diligence:100,caution:80,compassion:80,sociability:50},relationships:{},goals,memory:[],consents:[],shareable:[],carePolicy:'never'});
+ s.actors.a.agency=agency([{id:'journey',targetId:'river',intent:'move',motive:'duty',priority:90,repeat:false,done:false}]);
+ s.actors.god.agency=agency([]);
+ const form=t('manifest',{dc:1,expression:{owner:a,name:'River petals',appearance:'Luminous petals beneath the feet',capability:'swim-current'}});
+ s.targets.form=form;
+ s.targets.answer=t('answer',{subject:a,dc:1},'heaven');s.targets.decline=t('decline',{subject:a,dc:1},'heaven');
+ s.targets.river={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:4,requires:['movement'],natural:['swim-current'],knowledge:'shrine-fact'}};
+ s.targets.return={location:'bank',progress:0,travel:{to:'temple',cost:1,seconds:4,knowledge:'shrine-fact'}};
+ s.targets.obstruction={location:'temple',progress:0,context:{actorId:a,description:'Remove a fallen stone bridge',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:['shrine-fact'],successFacts:[]}};
+ s.targets.gap={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:4,requiresCompletion:'obstruction',knowledge:'shrine-fact'}};
+ s.targets.evolved=t('manifest',{dc:1,expression:{owner:a,name:'Bridge of the pilgrim',appearance:'A translucent bridge woven from luminous petals',capability:'bridge',evolves:'form',route:'gap'}});
+ s.targets.dismiss=t('dismiss-manifestation',{dc:1});
+ validate(s);
+ const req=(who,intent,targetId)=>({requestId:'sacred-'+s.revision+'-'+who,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:who,intent,targetId});
+ const step=(who,intent,targetId,principal='world')=>{const q=req(who,intent,targetId),out=resolve(s,q,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,principal),out);return out.result;};
+ const ask=step(a,'npc-turn',a);assert.equal(ask.mysticism.kind,'petition');assert.equal(s.mysticismRequests.a.mission,'form');
+ assert.equal(s.mysticismRequests.a.status,'pending');assert.equal(resolve(s,req(g,'cultivate-mysticism','answer'),'player').result.reason,'unauthorized');
+ step(g,'cultivate-mysticism','decline','gm');assert.equal(s.mysticismRequests.a.status,'declined');assert.equal(plan(s,s.targets.form).reason,'mysticism-capability');
+ // The actor's new chosen request remains separate from the patron's decision.
+ step(a,'npc-turn',a);step(g,'cultivate-mysticism','answer','gm');
+ const formed=step(a,'npc-turn',a);assert.equal(formed.mysticism.personalManifestation.name,'River petals');
+ const before=m(s).manifestation.remaining;
+ const cross=step(a,'npc-turn',a);assert.equal(cross.movement.sacredTraversal.mission,'form');assert.equal(m(s).manifestation.remaining,before-1);assert.equal(s.actors.a.location,'bank');
+ // Exercise ordinary and evolved expressions as the same independent owner.
+ const x=s.actors.a;delete x.agency;x.controller='player';
+ step(a,'move','return','player');step(a,'cultivate-mysticism','dismiss','player');
+ s.targets.askBridge=t('petition',{purpose:'manifestation',mission:'evolved',dc:1});
+ assert.equal(grade(s),6);assert.ok(!plan(s,s.targets.askBridge).reason);
+ const unwitnessed=structuredClone(s);unwitnessed.history={};assert.equal(plan(unwitnessed,unwitnessed.targets.askBridge).reason,'mysticism-capability');
+ const ordinary=structuredClone(s);ordinary.actors.a.living.development.constitutions=[];assert.equal(plan(ordinary,ordinary.targets.askBridge).reason,'mysticism-capability');
+ step(a,'cultivate-mysticism','askBridge','player');step(g,'cultivate-mysticism','answer','gm');
+ assert.ok(nativeProgressionOptions(s,a,'player').some(o=>o.targetId==='evolved'&&o.expression.capability==='bridge'));
+ step(a,'cultivate-mysticism','evolved','player');const uses=m(s).manifestation.remaining;
+ const bridged=step(a,'move','gap','player');assert.equal(bridged.movement.sacredTraversal.capability,'bridge');assert.equal(m(s).manifestation.remaining,uses-1);assert.equal(s.targets.obstruction.progress,0);assert.equal(s.actors.a.location,'bank');assert.equal(grade(s),6);
+});

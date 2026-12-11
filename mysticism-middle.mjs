@@ -23,14 +23,28 @@ const naturalSanctuary=(s,a,l,m)=>grade(m)>=6&&innateMystic(s,a,l,'crown-of-the-
 const vesselAt=(s,a,l,m,site)=>m.vessel?.site===site||!!m.vessel&&grade(m)>=5&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
 // A personal embodiment is a specific patron-approved design, not a
 // general permission to invent a new capability after assent.
-const passageForm=x=>only(x,['owner','name','appearance','capability'])&&typeof x.owner==='string'&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240&&['swim-current','climb-rock'].includes(x.capability);
+const passageForm=x=>only(x,['owner','name','appearance','capability','evolves','route'])&&typeof x.owner==='string'&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240&&(['swim-current','climb-rock'].includes(x.capability)&&!own(x,'evolves')&&!own(x,'route')||x.capability==='bridge'&&typeof x.evolves==='string'&&typeof x.route==='string');
+function bridgeDesign(s,p){
+ const x=p.expression,parent=s.targets[x.evolves]?.mysticism,t=s.targets[x.route],r=t?.travel;
+ return parent?.kind==='manifest'&&parent.law===p.law&&parent.site===p.site&&passageForm(parent.expression)&&parent.expression.owner===x.owner&&parent.expression.capability!=='bridge'&&!!r?.requiresCompletion&&!r.natural&&!r.rift&&!t.secret&&!t.dimensionalGateAccess&&!t.opportunity&&Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&!!r.knowledge;
+}
+function bridgeReady(s,a,l,m,p){
+ if(p.expression.capability!=='bridge')return true;
+ const x=p.expression;
+ return (grade(m)>=7||grade(m)>=6&&innateMystic(s,a,l,'seraphic-incarnation-bloodline','manifestation'))&&known(s,a,s.targets[x.route].travel.knowledge)&&Object.values(s.history??{}).some(h=>h.result?.success&&h.result.movement?.sacredTraversal?.mission===x.evolves);
+}
 export function personalSacredMission(s,a,k,id){
  const t=s.targets[id],p=t?.mysticism,l=s.mysticismLaws?.[p?.law];
- return !!l?.refinementLaw&&s.embodiedAscension===true&&p.kind==='manifest'&&p.site===k&&passageForm(p.expression)&&p.expression.owner===a&&mFor(s,a)?.law===p.law&&!t.secret;
+ return !!l?.refinementLaw&&s.embodiedAscension===true&&p.kind==='manifest'&&p.site===k&&passageForm(p.expression)&&p.expression.owner===a&&mFor(s,a)?.law===p.law&&!t.secret&&(p.expression.capability!=='bridge'||bridgeDesign(s,p));
 }
 export function prepareSacredTraversal(s,a,t){
  const m=mFor(s,a),v=m?.manifestation,r=t.travel,x=s.targets[v?.mission]?.mysticism?.expression,actor=s.actors[a];
- if(!r?.natural?.length||t.secret||r.rift||t.dimensionalGateAccess||t.opportunity||r.requiresCompletion||!r.knowledge||!known(s,a,r.knowledge)||actor?.location!==t.location||grade(m)<6||!v?.mission||!active(v,s,r.seconds)||!live(s,a)||!live(s,m.patron)||!personalSacredMission(s,a,v.site,v.mission)||!r.natural.includes(x.capability)||naturalAccess(actor.living,[x.capability],s)||!r.natural.filter(k=>k!==x.capability).every(k=>naturalAccess(actor.living,[k],s)))return null;
+ if(!r||t.secret||r.rift||t.dimensionalGateAccess||t.opportunity||!r.knowledge||!known(s,a,r.knowledge)||actor?.location!==t.location||grade(m)<6||!v?.mission||!active(v,s,r.seconds)||!live(s,a)||!live(s,m.patron)||!personalSacredMission(s,a,v.site,v.mission))return null;
+ if(x.capability==='bridge'){
+  if(s.targets[x.route]!==t||!r.requiresCompletion||s.targets[r.requiresCompletion]?.progress!==0||actor.living.health.injuries.some(i=>i.blocks?.includes('movement')))return null;
+  return {mission:v.mission,name:x.name,capability:x.capability,route:x.route};
+ }
+ if(!r.natural?.length||r.requiresCompletion||!r.natural.includes(x.capability)||naturalAccess(actor.living,[x.capability],s)||!r.natural.filter(k=>k!==x.capability).every(k=>naturalAccess(actor.living,[k],s)))return null;
  const blocked=x.capability==='climb-rock'?['movement','exertion','grip','climb-rock']:['movement','exertion','swim-current'];
  if(actor.living.health.injuries.some(i=>i.blocks?.some(k=>blocked.includes(k))))return null;
  return {mission:v.mission,name:x.name,capability:x.capability};
@@ -55,11 +69,11 @@ export function validateMiddleWorld(s){const sites=new Set();for(const m of Obje
 export function validMiddleTarget(s,l,t,p,fields){if(!l.middle)return false;
  if(p.kind==='revoke-authority')return fields(['site','subject'])&&mFor(s,p.subject)?.law===p.law;
  if(p.kind==='dismiss-manifestation')return fields(['site']);
- if(p.kind==='manifest'&&own(p,'expression'))return s.embodiedAscension===true&&!!l.refinementLaw&&fields(['site','expression'])&&passageForm(p.expression)&&mFor(s,p.expression.owner)?.law===p.law&&siteFor(s,p.site).location===t.location&&!t.secret;
+ if(p.kind==='manifest'&&own(p,'expression'))return s.embodiedAscension===true&&!!l.refinementLaw&&fields(['site','expression'])&&passageForm(p.expression)&&mFor(s,p.expression.owner)?.law===p.law&&siteFor(s,p.site).location===t.location&&!t.secret&&(p.expression.capability!=='bridge'||bridgeDesign(s,p));
  return fields(['site'])&&siteFor(s,p.site).location===t.location;
 }
 export function validMiddleUse(s,p,t){const l=s.mysticismLaws?.[p.law];return !!l?.middle&&middleModes.includes(p.mode)&&!!t.context&&(p.mode!=='sanctified'||siteFor(s,p.site)?.location===t.location);}
-export function middlePetition(s,a,m,l,p){if(!middlePurposes.includes(p.purpose)||!l.middle)return false;return grade(m)>=middleMinimum(s,a,l,m,p.purpose)&&siteMatches(s,m,p.site)&&(p.purpose==='legate'?missionMatches(s,a,p.site,p.mission):p.purpose==='manifestation'&&own(p,'mission')?personalSacredMission(s,a,p.site,p.mission):!own(p,'mission'));}
+export function middlePetition(s,a,m,l,p){if(!middlePurposes.includes(p.purpose)||!l.middle)return false;return grade(m)>=middleMinimum(s,a,l,m,p.purpose)&&siteMatches(s,m,p.site)&&(p.purpose==='legate'?missionMatches(s,a,p.site,p.mission):p.purpose==='manifestation'&&own(p,'mission')?personalSacredMission(s,a,p.site,p.mission)&&bridgeReady(s,a,l,m,s.targets[p.mission].mysticism):!own(p,'mission'));}
 const field=(s,k)=>Object.entries(s.mysticism??{}).find(([,m])=>m.sanctification?.site===k&&active(m.sanctification,s));
 export function prepareMiddle(s,q,t,m,l,plan,spend,certain,approved){
  const a=q.actorId,p=plan.p,k=plan.kind,site=siteFor(s,p.site),bad={reason:'mysticism-capability'};
@@ -71,7 +85,7 @@ export function prepareMiddle(s,q,t,m,l,plan,spend,certain,approved){
  if(k==='manifest'){
   const request=s.mysticismRequests?.[a],personal=p.expression;
   if(n<5||!vesselAt(s,a,l,m,p.site)||!approved('manifestation')||active(m.manifestation,s)||s.time>MAX-seconds-l.middle.manifestSeconds)return bad;
-  if(personal){if(request.mission!==q.targetId||s.targets[q.targetId]!==t||!personalSacredMission(s,a,p.site,q.targetId))return bad;return spend(12,{personalManifestation:q.targetId});}
+  if(personal){if(request.mission!==q.targetId||s.targets[q.targetId]!==t||!personalSacredMission(s,a,p.site,q.targetId)||!bridgeReady(s,a,l,m,p))return bad;return spend(personal.capability==='bridge'?20:12,{personalManifestation:q.targetId});}
   return own(request,'mission')?bad:spend(8);
  }
  if(k==='sanctify')return (n>=7||naturalSanctuary(s,a,l,m))&&approved('sanctification')&&active(m.manifestation,s,seconds)&&m.manifestation.site===p.site&&!field(s,p.site)&&!domainAt(s,p.site)&&!linkedSanctumAt(s,p.site)&&!active(m.sanctification,s)&&s.time<=MAX-seconds-l.middle.sanctifySeconds?spend(12):bad;

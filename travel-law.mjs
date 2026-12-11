@@ -38,10 +38,12 @@ export function prepareTravel(a,t,s){
 // granted function may substitute for the missing anatomical function.
 export function prepareManifestedTravel(a,t,s){
  const ordinary=prepareTravel(a,t,s);
- if(ordinary.reason!=='racial-capability'||!s)return ordinary;
+ if(!['racial-capability','route-obstructed'].includes(ordinary.reason)||!s)return ordinary;
  const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a),form=actorId&&prepareSacredTraversal(s,actorId,t);
  if(!form)return ordinary;
- const route=prepareTravel(a,{...t,travel:{...t.travel,natural:t.travel.natural.filter(k=>k!==form.capability)}},s);
+ const {requiresCompletion,...unblocked}=t.travel;
+ if(form.capability==='bridge'&&!validRouteCompletion(s,t))return ordinary;
+ const route=prepareTravel(a,{...t,travel:form.capability==='bridge'?unblocked:{...t.travel,natural:t.travel.natural.filter(k=>k!==form.capability)}},s);
  return route.reason?route:{...route,sacredTraversal:form};
 }
 // Known alternative physical passages use the ordinary movement planner.
