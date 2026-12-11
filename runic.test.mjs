@@ -1181,6 +1181,26 @@ test('a personal Runic threshold consumes real inscription charge and interrupts
  const second=move(escape.state,'walkBack');assert.equal(second.result.combat.threshold.remaining,0);assert.equal(second.state.actors.b.combatCoordinates.x,10);assert.equal(second.state.runicArtifacts[site].personalThreshold.contacts,2);
  const final=move(second.state,'finishBack');assert.equal(final.state.actors.b.combatCoordinates.x,0);assert.equal(final.result.combat.threshold,undefined);
  const free=move(final.state,'walkThrough');assert.equal(free.state.actors.b.combatCoordinates.x,20);assert.equal(free.result.combat.threshold,undefined);assert.equal(free.state.runicArtifacts[site].charge,prepaid);
+ // Evolve the demonstrated gate into a programmed signal that transfers
+ // actual energy through a separately witnessed native link.
+ s=free.state;const receiver='site-5',relay={site:receiver,amount:1};
+ const evolvedSeal=t('inscribe-personal-threshold',site,{amount:2,appearance:seal.runic.appearance,point:{x:10,y:0},seconds:4,relay});
+ const linked=gm(s,{targets:{'signal-seal':evolvedSeal,'signal-link':t('link-core',receiver,{other:site}),'signal-witness':{...context(receiver,'illuminate'),runicUse:{site:receiver,application:'illuminate',network:true}},'signal-refill':t('charge-core',site,{amount:10})}});
+ assert.equal(linked.result.status,'committed',JSON.stringify(linked.result));s=linked.state;
+ reject(s,'signal-seal');s=step(s,'signal-link');reject(s,'signal-seal');s=step(s,'signal-witness','attempt');
+ // Keep the established binding expenditure separate from the transfer.
+ if(s.runicArtifacts[site].charge<10)s=step(s,'signal-refill');
+ const program=resolve(s,q(s,'signal-seal'),'player');assert.ok(program.result.success,JSON.stringify(program.result));s=program.state;
+ assert.deepEqual(s.runicArtifacts[site].personalThreshold.relay,relay);assert.equal(s.runicArtifacts[site].personalThreshold.contacts,2);
+ const beforeSource=s.runicArtifacts[site].charge,beforeReceiver=s.runicArtifacts[receiver].charge;
+ const hit=move(s,'walkBack');assert.deepEqual(hit.result.combat.threshold.relay,{site:receiver,requested:1,transferred:1,sourceChargeDelta:-1});
+ assert.equal(hit.state.runicArtifacts[site].charge,beforeSource-1);assert.equal(hit.state.runicArtifacts[receiver].charge,beforeReceiver+1);assert.equal(hit.state.actors.b.combatCoordinates.x,10);
+ s=move(hit.state,'finishBack').state;
+ // A depleted donor does not conjure energy; the already prepaid binding
+ // still works and consumes its remaining contact.
+ const dry=structuredClone(s);dry.runicArtifacts[site].charge=0;const blocked=move(dry,'walkThrough');
+ assert.equal(blocked.result.combat.threshold.relay.transferred,0);assert.equal(blocked.state.runicArtifacts[receiver].charge,beforeReceiver+1);assert.equal(blocked.state.runicArtifacts[site].personalThreshold.remaining,0);validate(blocked.state);
+
 });
 
 test('a mature personal lattice coordinates separate real inscriptions and reinforces ordinary local work only while funded',async()=>{
