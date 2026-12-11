@@ -253,7 +253,24 @@ export function interruptedRunicUse(s,a,p,cost,permitted=false){
  if(!v||v.owner!==a&&!permitted||p.apex)return null;
  const next={...p,cost,charge:Math.min(v.charge,p.charge),wear:Math.min(v.integrity,p.wear)};
  if(p.latticeSupply){const r=s.runicArtifacts[p.latticeSupply.site];if(r?.owner===a&&r.integrity>0&&r.charge>0)next.latticeSupply={...p.latticeSupply,charge:Math.min(r.charge,p.latticeSupply.charge)};else delete next.latticeSupply;}
+ if(p.donor){const d=s.runicArtifacts[p.donor];if(d?.owner===a&&d.integrity>0&&d.charge>0)next.donorCharge=Math.min(d.charge,p.donorCharge);else{delete next.donor;delete next.donorCharge;}}
  return next;
+}
+// Interrupted personal formation settles only the originally committed
+// local core and actual still-available supplies. No replacement route,
+// successful deployment, renewed expiry or additional proof is granted.
+export function interruptedRunicPreparation(s,a,p,cost){
+ if(!p)return null;
+ if(p.latticeDebit){
+  const v=s.runicArtifacts?.[p.p.subject];
+  if(!v||v.owner!==a)return null;
+  return {...p,latticeDebit:{charge:Math.min(v.charge,p.latticeDebit.charge),wear:Math.min(v.integrity,p.latticeDebit.wear)}};
+ }
+ for(const field of ['thresholdUse','formationUse'])if(p[field]){
+  const use=interruptedRunicUse(s,a,p[field],cost);
+  return use?{...p,[field]:use}:null;
+ }
+ return p;
 }
 function validPersonalFormation(s,k,v,p,l){const f=v.personalFormation,z=s.runicSites[k];return !!l.refinementLaw&&!!p.personal&&v.owner===p.personal&&v.proven&&v.networked&&!!v.donor&&!z.portable&&!z.host&&only(f,['region','minimumPressure','application','until'])&&s.worldScopes?.[f.region]?.kind==='region'&&scopeContains(s,f.region,z.location)&&int(f.minimumPressure,1,100)&&int(f.until,1,Number.MAX_SAFE_INTEGER)&&f.until-s.time<=180&&['brace','reinforce','anchor'].includes(f.application)&&v.personalApplications.includes(f.application);}
 function prepareRunicBase(s,q,t){const a=q.actorId,m=s.runic?.[a],p=t.runic,bad={reason:'runic-capability'};const l=s.runicLaws[p.law],k=p.kind,hostSite=s.runicSites?.[p.subject];const body=mobileArtifact(s,a),signature=hostSite&&s.runicPatterns[hostSite.pattern]?.personal;
