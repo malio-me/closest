@@ -2683,6 +2683,11 @@ function preparationCue(s,q,p,b){
 function contestedNative(s,q,p){
  if(s.embodiedAscension!==true||q.inputs!=null||p.combat)return false;
  const a=q.actorId,t=p.t,d=recoveryDefinition(s,a,t);
+ // Personal identity vessels are deliberate, paid local spiritual work.
+ // An already-aware opponent can interrupt either formation or restoration;
+ // the existing Soul owner settles the exact imprint and native failure cost.
+ if(q.intent==='cultivate-soul'&&Object.keys(t).every(k=>['location','progress','soul'].includes(k))&&
+  ['manifest-soul-vessel','restore-soul-vessel'].includes(t.soul?.kind)&&p.soul?.vesselWork)return true;
  // Newly attained contextual recovery uses the same native failure owner
  // as the existing local action. Only the actor's own resources and
  // unhosted proved workpiece are involved; no service grant is consumed.
@@ -3022,7 +3027,13 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
     let technique=planned.technique&&s.martial?.[id]?{...planned.technique,cost:Math.min(planned.technique.cost,s.martial[id].vital)}:null;
     if(technique?.personalBlade){const b=bladeDeployment(s,s.martial[id],technique.technique);if(!b)technique=null;else{technique.bladeUses=Math.min(technique.bladeUses,b.remaining);if(technique.capturedForce)technique.capturedForce=Math.min(technique.capturedForce,b.captured??0);}}
     const soul=s.souls?.[id],soulAccess=planned.soulAccess&&soul?{...planned.soulAccess,su:Math.min(planned.soulAccess.su,soul.su),coherence:Math.min(planned.soulAccess.coherence,soul.coherence)}:null;
-    const soulTraining=planned.soul&&soul?{...planned.soul,p:{...planned.soul.p,su:Math.min(planned.soul.p.su,soul.su)}}:planned.soul;
+    let soulTraining=planned.soul&&soul?{...planned.soul,p:{...planned.soul.p,su:Math.min(planned.soul.p.su,soul.su)}}:planned.soul;
+    if(soulTraining?.vesselWork){
+     const work=soulTraining.vesselWork,v=soul.manifestations?.[work.slot];
+     // Failure never forms an imprint, and only the exact committed
+     // restoration may spend its existing contact. Do not switch slots.
+     soulTraining={...soulTraining,vesselWork:work.forming?{...work,essence:Math.min(work.essence,soul.essence)}:v?.method===soulTraining.p.subject&&v.remaining?work:undefined};
+    }
     const spatial=s.dimensional?.[id],law=spatial&&s.dimensionalLaws[spatial.law],dimensional=planned.dimensional&&law?{...planned.dimensional,sru:Math.min(planned.dimensional.sru,spatial.sru),strain:Math.min(planned.dimensional.strain,Math.max(0,law.strain-spatial.strain))}:null;
     const runicUse=planned.runicUse?interruptedRunicUse(s,id,planned.runicUse,cost,portableSpiritUse(s,id,planned.t)):null;
     const genesis=s.transmutation?.[id],genesisLaw=genesis&&s.transmutationLaws[genesis.law];

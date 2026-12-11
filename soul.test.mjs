@@ -1344,3 +1344,39 @@ test('congenital Myriad Incarnation embodies a witnessed personal vessel before 
  s=step(s,'vessel-travel','move');s.souls.a.coherence=1;s=step(s,'vessel-away-hit','practice');s=step(s,'vessel-away-stabilize');
  assert.ok(nativeProgressionOptions(s,'a','player').some(x=>x.kind==='restore-soul-vessel'));const before=s.actors.a.living.health,out=resolve(s,q(s,'vessel-away-recovery'),'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.state.souls.a.integrity,imprint);assert.equal(out.state.souls.a.manifestations.personalVessels[p.methodId].restorations,2);assert.deepEqual(out.state.actors.a.living.health,before);assert.equal(rank(out.state),9);assert.equal(Object.keys(out.state.actors).length,1);validate(out.state);
 });
+
+test('earned personal Soul identity vessels share the same observed hostile preparation interval',async()=>{
+ const {inspectSoulMethod}=await import('./engine.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ let s=projected(2,setup('F',false,2,null,true));s=observeEcho(s);s=step(s,'analyse','attempt');s=fill(s);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ const p=inspectSoulMethod(s,'a','player',{name:'Mirror of the Living Self',template:'analyse',facets:['facet-1','facet-2'],personal:true,form:'projection'});
+ assert.ok(p.ready,JSON.stringify(p));const proof=resolve(s,{...q(s,p.targetId,'attempt'),inputs:p.inputs},'player');assert.ok(proof.result.success,JSON.stringify(proof.result));s=fill(proof.state);
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ const design={name:'Mirror of the Living Self',appearance:'A suspended mirror reflecting the living spiritual imprint'};
+ const reg=gm(s,{targets:{vessel:t('manifest-soul-vessel',{subject:p.methodId,su:16,seconds:6,expression:design}),restoreVessel:t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const strike=(actorId,opponent,seconds,damage)=>({location:'yard',progress:0,context:{actorId,description:'Observed hostile contact',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true}});
+ function threatened(base){
+  const duel=structuredClone(base);duel.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+  duel.actors.b={controller:'world',location:'yard',attribute:1000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Hostile warden'),combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+  Object.assign(duel.actors.b.living.health,{stamina:100,maxStamina:100});
+  duel.targets.probe=strike('a','b',1,1);const observed=resolve(duel,q(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));
+  const n=observed.state;n.targets.interrupt=strike('b','a',2,intrinsicDurability(n,'a').kinetic+10);
+  n.actors.b.agency.goals=[{id:'interrupt',targetId:'interrupt',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];validate(n);return n;
+ }
+ const initial=threatened(s),req=q(initial,'vessel'),failed=resolveEncounter(initial,req,'player');
+ assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);
+ assert.equal(failed.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(failed.result));assert.ok(failed.result.nativeExchange.reaction.damage>0);
+ assert.equal(failed.state.time,initial.time+2);assert.equal(failed.state.souls.a.su,initial.souls.a.su-16);assert.equal(failed.state.souls.a.essence,initial.souls.a.essence-5);assert.equal(failed.state.souls.a.manifestations.vessel,undefined);
+ assert.deepEqual(failed.state.souls.a.proofs,initial.souls.a.proofs);const replay=resolveEncounter(failed.state,req,'player');assert.deepEqual(replay.state,failed.state);assert.deepEqual(replay.result,failed.result);validate(failed.state);
+ // In a peaceful interval the very same paid design forms normally.
+ const made=resolveEncounter(s,q(s,'vessel'),'player');assert.ok(made.result.success,JSON.stringify(made.result));assert.equal(made.state.souls.a.manifestations.vessel.remaining,1);
+ const hurt=fill(made.state);hurt.souls.a.integrity=80;hurt.souls.a.consciousness=70;
+ const ready=threatened(hurt),restore=q(ready,'restoreVessel'),stopped=resolveEncounter(ready,restore,'player');
+ assert.equal(stopped.result.status,'committed',JSON.stringify(stopped.result));assert.equal(stopped.result.success,false);assert.equal(stopped.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(stopped.result));
+ assert.equal(stopped.state.time,ready.time+2);assert.equal(stopped.state.souls.a.su,ready.souls.a.su-8);assert.equal(stopped.state.souls.a.essence,ready.souls.a.essence);
+ assert.equal(stopped.state.souls.a.manifestations.vessel.remaining,0);assert.equal(stopped.state.souls.a.manifestations.personalVessels[p.methodId].restorations,0);assert.equal(stopped.state.souls.a.integrity,ready.souls.a.integrity);assert.equal(stopped.state.souls.a.consciousness,ready.souls.a.consciousness);
+ const again=resolveEncounter(stopped.state,restore,'player');assert.deepEqual(again.state,stopped.state);assert.deepEqual(again.result,stopped.result);validate(stopped.state);
+ const restored=resolveEncounter(hurt,q(hurt,'restoreVessel'),'player');assert.ok(restored.result.success,JSON.stringify(restored.result));assert.ok(restored.state.souls.a.integrity>hurt.souls.a.integrity);assert.equal(restored.state.souls.a.manifestations.vessel.remaining,0);validate(restored.state);
+});
