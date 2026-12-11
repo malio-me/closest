@@ -248,9 +248,15 @@ test('a personal spatial marker actually exchanges places with its owner through
  const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Thread dancer'),...a.living};a.combatCoordinates={location:'east',x:0,y:0};
  s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
  for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
+ // Align the independent training clocks before the finite marker is made.
+ const {ready:arcReady,currentArcaneSetup,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ let mage=arcReady(currentArcaneSetup());
+ for(const group of ['channel','node','junction','affinity','formation'])mage=arcStep(mage,group+'-1');
+ mage=arcFill(arcStep(mage,'circle-1'));
+ s.time=Math.max(s.time,mage.time);
  const expression={id:'silken-knot',owner:'a',name:'Silken Knot',appearance:'An intricate floating red knot with a silver tassel'};
  const mark=t('manifest-spatial-mark',{subject:'east',expression,seconds:4},'east');
- const route={location:'east',progress:0,context:{actorId:'a',description:'Cross the courtyard',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:40,y:0},requires:['movement'],repeatable:true}};
+ const route={location:'east',progress:0,context:{actorId:'a',description:'Cross the courtyard',dc:1,cost:1,seconds:20,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:40,y:0},requires:['movement'],repeatable:true}};
  const develop=(id,name,mode)=>t('develop-spatial-mark',{subject:expression.id,expression:{id,name,mode},seconds:4},'east');
  s.targets={mark,route,stable:develop('still-thread','Still Thread','stability'),distant:develop('long-thread','Horizon Thread','distance')};validate(s);
  const req=(n,id,intent,inputs)=>({requestId:'thread-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
@@ -279,11 +285,7 @@ test('a personal spatial marker actually exchanges places with its owner through
  // can choose a faster paid retreat from a separately earned Arcane
  // attack. The slow intention is not a compulsory action.
  {
-  const {ready:arcReady,currentArcaneSetup,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
   const {resolveEncounter}=await import('./engine.mjs');
-  let mage=arcReady(currentArcaneSetup());
-  for(const group of ['channel','node','junction','affinity','formation'])mage=arcStep(mage,group+'-1');
-  mage=arcFill(arcStep(mage,'circle-1'));
   let duel=structuredClone(out.state);
   const entities={},facts={};
   for(const [id,x] of Object.entries(mage.world.entities))if(!duel.world.entities[id]){const {revision,...rest}=x;entities[id]=rest;}
@@ -302,6 +304,7 @@ test('a personal spatial marker actually exchanges places with its owner through
   duel.actors.a.agency.goals.push({id:'slow-response',targetId:'slow-response',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false});
   duel.targets['mage-attack']={location:'east',progress:0,context:{...context('b','Paid flame circuit',6),requiresKnowledge:['fact-manual']},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-1',application:'heat'}};
   validate(duel);
+  const available=inspectCombatComposition(duel,'a','gm',{spatialExchange:expression.id});assert.ok(available.ready,JSON.stringify(available));assert.equal(available.seconds,4);
   const marker=m(duel).spatialMark,uses=marker.remaining,before=m(duel).sru,history=m(duel).personalMarks[expression.id].exchanges,hp=duel.actors.a.living.health.hp,mu=duel.actors.b.mana;
   const request={...req(duel,'mage-attack','attempt'),actorId:'b'},battle=resolveEncounter(duel,request,'caster');assert.equal(battle.result.status,'committed',JSON.stringify(battle.result));
   const response=battle.result.combat.exchange?.reaction;

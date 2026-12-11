@@ -2688,6 +2688,17 @@ function contestedNative(s,q,p){
  // the existing Soul owner settles the exact imprint and native failure cost.
  if(q.intent==='cultivate-soul'&&Object.keys(t).every(k=>['location','progress','soul'].includes(k))&&
   ['manifest-soul-vessel','restore-soul-vessel'].includes(t.soul?.kind)&&p.soul?.vesselWork)return true;
+ // A previously witnessed personal Arcane architecture is not immune to
+ // combat while it is being formed again. The native owner decides the
+ // actual cost, feasibility and failure stability; no first proof is added.
+ if(q.intent==='cultivate-arcane'&&p.arcane&&Object.keys(t).every(k=>['location','progress','arcane'].includes(k))){
+  const x=t.arcane,m=s.arcane?.[a],kind=x.kind,root=x.subject;
+  const established=kind==='sustain-spell'?m?.middle?.personalProjections?.[root]?.uses>0:
+   kind==='raise-release'?m?.advanced?.personalReleases?.[root]?.witnessed.includes(root):
+   kind==='raise-domain'?m?.advanced?.personalDomains?.[root]?.witnessed.includes(root):
+   kind==='raise-world'?m?.apex?.personalWorlds?.[root]?.witnessed.includes(root):false;
+  if(established)return true;
+ }
  // Newly attained contextual recovery uses the same native failure owner
  // as the existing local action. Only the actor's own resources and
  // unhosted proved workpiece are involved; no service grant is consumed.

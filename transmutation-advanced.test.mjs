@@ -300,10 +300,22 @@ test('independently earned High Sage and Genesis regulation exchange native atta
  // initiating position so the independently selected Arcane reply must
  // protect its already committed metabolic and regulatory capacity.
  {
-  let duel=structuredClone(opening);
-  duel.actors.a.controller='player';delete duel.actors.a.agency;
-  duel.actors.d.controller='world';duel.actors.d.agency={personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  // Regulation is not a direct physical amplification form. Use a
+  // separately earned current-law resilience body and current-law mage;
+  // the original magical-regulation trajectory below is left intact.
+  let duel=earnedCombatOpening('kinetic',true);
+  const nativeMage=arcaneFill(arcaneStep(arcaneProof(arcaneReady(10,arcaneSetup(3,undefined,true)),10),'circle-10'));
+  duel.world=structuredClone(nativeMage.world);duel.revision=nativeMage.revision;duel.arcaneLaws=nativeMage.arcaneLaws;duel.arcaneSpells=nativeMage.arcaneSpells;duel.arcane={d:nativeMage.arcane.a};
+  duel.actors.d={...nativeMage.actors.a,controller:'world',location:'garden',attribute:100,proficiency:0,combatCoordinates:{location:'garden',x:1,y:0}};
+  duel.actors.a.controller='player';delete duel.actors.a.agency;duel.actors.a.combatCoordinates={location:'garden',x:0,y:0};
+  duel.time=Math.max(duel.time,nativeMage.time)+120;
+  duel.actors.d.agency={personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
   duel.actors.a.attribute=100;duel.actors.d.attribute=100;
+  // Disposable encounter opens with rested bodies, not training exhaustion.
+  for(const id of ['a','d'])duel.actors[id].living.health.stamina=duel.actors[id].living.health.maxStamina;
+  duel=committed(duel,'a','activate-a','cultivate-transmutation').state;
+  duel=committed(duel,'a','adapt-a','cultivate-transmutation').state;
+  duel.targets.cast=cast(10,5);
   duel.world.entities['genesis-mage']={kind:'person',name:'Known High Sage',summary:'Local opponent',links:[{kind:'actor',id:'d'}],revision:duel.revision};
   duel.world.facts['fact-genesis-mage']={entityId:'genesis-mage',kind:'fact',text:'Known High Sage',discovery:'narrative',revision:duel.revision};duel.actors.a.knowledge.push('fact-genesis-mage');
   duel.targets['genesis-observe']={location:'garden',progress:0,context:context('a',1,1),combat:{kind:'strike',opponent:'d',damage:1,damageKind:'kinetic',repeatable:true}};
@@ -324,7 +336,7 @@ test('independently earned High Sage and Genesis regulation exchange native atta
    assert.equal(after.transmutation.a.form.remaining,native.form.remaining-1);assert.equal(after.transmutation.a.adaptation.uses,native.adaptation.uses);
    assert.deepEqual(after.transmutation.a.proofs,native.proofs);assert.ok(after.actors.d.mana<n.actors.d.mana);
    assert.equal(after.actors.a.living.health.hp,n.actors.a.living.health.hp-out.result.combat.exchange.reaction.damage);
-   assert.deepEqual(resolveEncounter(after,req,'player'),{state:after,result:out.result});validate(after);
+   const replay=resolveEncounter(after,req,'player');assert.deepEqual(replay.state,after);assert.deepEqual(replay.result,out.result);validate(after);
   }
  }
  // Normal resolver advances the actor-owned native adaptation. Encounter

@@ -1353,12 +1353,15 @@ test('earned personal Soul identity vessels share the same observed hostile prep
  const p=inspectSoulMethod(s,'a','player',{name:'Mirror of the Living Self',template:'analyse',facets:['facet-1','facet-2'],personal:true,form:'projection'});
  assert.ok(p.ready,JSON.stringify(p));const proof=resolve(s,{...q(s,p.targetId,'attempt'),inputs:p.inputs},'player');assert.ok(proof.result.success,JSON.stringify(proof.result));s=fill(proof.state);
  if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ // Start the disposable encounter after rest, rather than exhausting its
+ // trained body in a lengthy formation journey before the test begins.
+ s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
  const design={name:'Mirror of the Living Self',appearance:'A suspended mirror reflecting the living spiritual imprint'};
  const reg=gm(s,{targets:{vessel:t('manifest-soul-vessel',{subject:p.methodId,su:16,seconds:6,expression:design}),restoreVessel:t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6})}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
  const strike=(actorId,opponent,seconds,damage)=>({location:'yard',progress:0,context:{actorId,description:'Observed hostile contact',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true}});
  function threatened(base){
-  const duel=structuredClone(base);duel.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+  const duel=structuredClone(base);duel.actors.a.living.health.stamina=duel.actors.a.living.health.maxStamina;duel.actors.a.combatCoordinates={location:'yard',x:0,y:0};
   duel.actors.b={controller:'world',location:'yard',attribute:1000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Hostile warden'),combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
   Object.assign(duel.actors.b.living.health,{stamina:100,maxStamina:100});
   duel.targets.probe=strike('a','b',1,1);const observed=resolve(duel,q(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));

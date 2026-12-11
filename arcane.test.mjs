@@ -1250,6 +1250,25 @@ test('a personally invented proven Arcane formula can be developed into a paid n
    duel.world.facts['fact-release-peer']={entityId:'release-peer',kind:'fact',text:'Known rival',discovery:'narrative',revision:duel.revision};duel.actors.a.knowledge.push('fact-release-peer');
    duel.targets['release-probe']={location:'yard',progress:0,context:{actorId:'a',description:'Probe the rival',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true}};
    duel=resolve(duel,q(duel,'release-probe','attempt'),'player').state;validate(duel);
+   // The same witnessed mantle needs actual preparation time when
+   // formed anew. A known independent rival can interrupt that work.
+   {
+    const {intrinsicDurability}=await import('./native-durability.mjs');
+    let state=structuredClone(duel);state.time=state.arcane.a.advanced.release.until;state=fill(state);
+    for(const id of ['a','b'])state.actors[id].living.health.stamina=state.actors[id].living.health.maxStamina;
+    const registered=gm(state,{targets:{'renew-personal-mantle':t('raise-release',{subject,seconds:8,dc:1})}});
+    assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));state=registered.state;
+    state=resolve(state,q(state,'release-probe','attempt'),'player').state;
+    state.targets['hostile-renewal-contact']={location:'yard',progress:0,context:{actorId:'b',description:'Strike during observed spiritual preparation',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:intrinsicDurability(state,'a').kinetic+20,damageKind:'kinetic',repeatable:true}};
+    state.actors.b.agency.goals=[{id:'hostile-renewal-contact',targetId:'hostile-renewal-contact',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+    validate(state);
+    const {prepareArcane}=await import('./arcane.mjs'),prepared=prepareArcane(state,{actorId:'a'},state.targets['renew-personal-mantle']);
+    assert.equal(prepared.reason,undefined);const request=q(state,'renew-personal-mantle'),out=resolveEncounter(state,request,'player');
+    assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false);assert.equal(out.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(out.result));assert.ok(out.result.nativeExchange.reaction.damage>0);
+    assert.equal(out.state.time,state.time+2);assert.equal(out.state.actors.a.mana,state.actors.a.mana-prepared.action.cost);assert.equal(out.state.arcane.a.stability,Math.max(0,state.arcane.a.stability-1));
+    assert.deepEqual(out.state.arcane.a.advanced.release,state.arcane.a.advanced.release);assert.deepEqual(out.state.arcane.a.advanced.personalReleases[subject],state.arcane.a.advanced.personalReleases[subject]);
+    assert.equal(out.state.arcane.a.circle,state.arcane.a.circle);const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
+   }
    const composition={arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'heavy',investment:1,manifestation:'release'}};
    for(const mode of ['guard','reciprocal']){
     const state=structuredClone(duel),preview=inspectCombatComposition(state,'a','player',composition);assert.ok(preview.ready,JSON.stringify(preview));
