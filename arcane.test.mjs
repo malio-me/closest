@@ -2647,6 +2647,48 @@ test('a novice shapes a personal seed and later earns its sustained evolution wi
   while(state.arcane.a.spells[p.spellId].practice<av(state).spells[p.spellId].requiredPractice)state=step(fill(state),p.spellId+'-practice');
   return [step(fill(state),p.spellId+'-prove'),p.spellId];
  };
+ // An independent artisan has a different concept and motive. The GM
+ // originates the design through the actual native action, not a grant.
+ {
+  const {arcaneTacticalForm}=await import('./npc-combat.mjs');
+  let npc=fill(structuredClone(s));
+  npc.actors.a.controller='world';npc.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+  npc.actors.a.agency={personality:{ambition:30,diligence:90,caution:70,compassion:60,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0}};
+  const concept={name:'Copper Wasp',components:['flame','lance','shape']};
+  assert.throws(()=>inspectOriginalFormula(npc,'a','player',concept),/unauthorized/);
+  const draft=inspectOriginalFormula(npc,'a','gm',concept);assert.ok(draft.ready,JSON.stringify(draft));
+  const pay=(state,targetId,inputs)=>{
+   const request={...q(state,targetId),...(inputs?{inputs}:{})},out=resolve(state,request,'gm');
+   assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'gm'),out);validate(out.state);return out.state;
+  };
+  npc=pay(npc,draft.targetId,draft.inputs);
+  // This character has F practice aptitude and the fixture's native
+  // practice action is repeatable; stop only at the actual proof.
+  const id=draft.spellId;
+  for(let i=0;i<12&&!npc.arcane.a.spells[id].proven;i++){
+   const proof=resolve(npc,q(npc,id+'-prove'),'gm');
+   if(proof.result.status==='committed'){assert.ok(proof.result.success,JSON.stringify(proof.result));npc=proof.state;break;}
+   assert.equal(proof.result.reason,'arcane-capability');npc=pay(npc,id+'-practice');
+  }
+  assert.ok(npc.arcane.a.spells[id].proven);
+  npc=pay(npc,'fill');
+  const expression={mode:'seed',name:'Copper Wasp',appearance:'A tiny copper insect carrying a precise ember'};
+  const design={kind:'sustain-spell',subject:id,expression};
+  const reg=gm(npc,{facts:{'fact-wasp-seal':{entityId:'mechanism',kind:'fact',text:'The inaccessible solder seal is softened',discovery:'resolved'}},targets:{'wasp-expression':t('sustain-spell',{subject:id,expression,seconds:8}),'wasp-duty':{location:'yard',progress:0,context:{actorId:'a',description:'Heat an inaccessible solder seal for the workshop',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-wasp-seal']},arcaneUse:{spell:id,application:'heat',point:{x:32,y:0}}}}});
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));npc=reg.state;
+  assert.equal(arcaneTacticalForm(npc,'a',npc.targets['wasp-expression']),'projection');
+  assert.throws(()=>inspectArcaneManifestation(npc,'a','player',design),/unauthorized/);
+  assert.ok(inspectArcaneManifestation(npc,'a','gm',design).ready);
+  npc.actors.a.agency.goals=[{id:'prepare-wasp',intent:'cultivate-arcane',targetId:'wasp-expression',motive:'duty',priority:100,repeat:false,done:false}];
+  validate(npc);
+  const request=nextNpcTurn(npc,'world');assert.ok(request);const activated=resolve(npc,request,'world');assert.ok(activated.result.success,JSON.stringify(activated.result));
+  assert.equal(activated.result.npcAction.targetId,'wasp-expression');assert.equal(activated.state.arcane.a.middle.personalProjections[id].mode,'seed');assert.equal(activated.state.arcane.a.middle.personalProjections[id].uses,0);assert.deepEqual(resolve(activated.state,request,'world'),activated);npc=activated.state;
+  const guide=inspectArcaneManifestation(npc,'a','gm',{kind:'guide-projection',subject:id,expression:{x:4,y:0}});assert.ok(guide.ready,JSON.stringify(guide));npc=pay(npc,guide.targetId,guide.inputs);
+  npc.actors.a.agency.goals.push({id:'finish-wasp-duty',intent:'attempt',targetId:'wasp-duty',motive:'duty',priority:100,repeat:false,done:false});
+  npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);
+  const use=nextNpcTurn(npc,'world');assert.ok(use);const done=resolve(npc,use,'world');assert.ok(done.result.success,JSON.stringify(done.result));
+  assert.equal(done.result.npcAction.targetId,'wasp-duty');assert.equal(done.result.spellUse.personalProjection,id);assert.equal(done.state.arcane.a.middle.personalProjections[id].uses,1);assert.equal(done.state.arcane.a.middle.sustainProofs,undefined);assert.ok(done.state.actors.a.knowledge.includes('fact-wasp-seal'));assert.deepEqual(resolve(done.state,use,'world'),done);validate(done.state);
+ }
  let root,child;[s,root]=learn(s,{name:'The Little Lantern Moth',components:['light','lance','shape']});
  s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  const task=(fact,point)=>({location:'yard',progress:0,context:{actorId:'a',description:'Read a distant disclosed inscription by magical light',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[fact]},arcaneUse:{spell:root,application:'illuminate',point}});
