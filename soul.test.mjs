@@ -1265,10 +1265,22 @@ test('an individually authored Soul vessel preserves a finite living identity im
  assert.ok(JSON.stringify(contextualWindows(view(before,'a','player'),{records:['soul']})).includes('Vessel of the Returning Self'));
  assert.ok(JSON.stringify(actionWindows(out.result)).includes('Soul integrity restored'));
  const poor=structuredClone(before);poor.souls.a.su=0;reject(poor,'returnSelf','soul-units');
- const failed=structuredClone(before);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.returnSelf.soul.dc=1000;failed.rng=0;
- const miss=act(failed,'returnSelf');assert.equal(miss.result.success,false);assert.equal(miss.state.souls.a.integrity,failed.souls.a.integrity);assert.equal(miss.state.souls.a.manifestations.vessel.remaining,0);assert.equal(miss.state.souls.a.su,failed.souls.a.su-8);validate(miss.state);
+ const failed=structuredClone(before);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.returnSelf.soul.dc=20;failed.rng=0;
+ const miss=act(failed,'returnSelf');assert.equal(miss.result.status,'committed',JSON.stringify(miss.result));assert.equal(miss.result.success,false,JSON.stringify(miss.result));assert.equal(miss.state.souls.a.integrity,failed.souls.a.integrity);assert.equal(miss.state.souls.a.manifestations.vessel.remaining,0);assert.equal(miss.state.souls.a.su,failed.souls.a.su-8);validate(miss.state);
  const npc=structuredClone(before);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:30,diligence:70,caution:90,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
  const turn=q(npc,'a','npc-turn'),autonomous=resolve(npc,turn,'world');assert.equal(autonomous.result.status,'committed',JSON.stringify(autonomous.result));assert.equal(autonomous.result.soulCultivation?.kind,'restore-soul-vessel',JSON.stringify(autonomous.result));assert.equal(autonomous.state.souls.a.integrity,80);assert.equal(autonomous.state.souls.a.manifestations.vessel.remaining,0);assert.deepEqual(resolve(autonomous.state,turn,'world'),autonomous);validate(autonomous.state);
 
+ // The ordinary projection alone cannot carry the vessel. Having
+ // actually restored identity, the practitioner may learn embodiment
+ // from a separately attained and active incarnation.
+ let mobile=fill(out.state);
+ if(!sv(mobile).manifestations.projection.active)mobile=step(mobile,'project-soul');
+ const extra=gm(mobile,{targets:{embodyVessel:t('manifest-soul-vessel',{subject:p.methodId,su:20,seconds:6,expression:{...design,mode:'embodied'}}),vesselRoute:{location:'yard',progress:0,travel:{to:'elsewhere',cost:0,seconds:2}},awayRestore:{...t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6}),location:'elsewhere'},awayHit:{...mobile.targets.spirit,location:'elsewhere'},awayStabilize:{...mobile.targets.stabilize,location:'elsewhere'}}});assert.equal(extra.result.status,'committed',JSON.stringify(extra.result));mobile=extra.state;reject(mobile,'embodyVessel');
+ mobile=step(mobile,'incarnate-soul');mobile=step(mobile,'incarnation');mobile=fill(mobile);
+ if(!sv(mobile).manifestations.incarnation.active){if(!sv(mobile).manifestations.projection.active)mobile=step(mobile,'project-soul');mobile=step(mobile,'incarnate-soul');}
+ const paid=resolve(mobile,q(mobile,'embodyVessel'),'player');assert.ok(paid.result.success,JSON.stringify(paid.result));assert.equal(paid.state.souls.a.su,mobile.souls.a.su-20);assert.equal(paid.state.souls.a.essence,mobile.souls.a.essence-7);assert.equal(paid.state.souls.a.manifestations.vessel.embodied,true);mobile=paid.state;
+ mobile=step(mobile,'vesselRoute','move');assert.equal(mobile.actors.a.location,'elsewhere');assert.equal(sv(mobile).personalVessels[0].presence.active,true);
+ mobile.souls.a.coherence=1;mobile=step(mobile,'awayHit','practice');mobile=step(mobile,'awayStabilize');
+ const restored=resolve(mobile,q(mobile,'awayRestore'),'player');assert.ok(restored.result.success,JSON.stringify(restored.result));assert.equal(restored.state.souls.a.manifestations.personalVessels[p.methodId].restorations,2);assert.equal(restored.state.souls.a.manifestations.vessel.remaining,0);assert.deepEqual(restored.state.actors.a.living.health,mobile.actors.a.living.health);validate(restored.state);
  const corrupt=structuredClone(out.state);corrupt.souls.a.manifestations.vessel.remaining=2;assert.throws(()=>validate(corrupt),/invalid personal Soul vessel/);
 });

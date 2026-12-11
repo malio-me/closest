@@ -601,12 +601,12 @@ function contextualTraining(s,actorId){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
    if(soul.proofs.length>=3&&s.soulLaws[soul.law].refinementLaw)offer('soul','raise-soul-ward',{cost:0,su:10},5);
    const vessel=soul.manifestations?.vessel;
-   if(vessel?.remaining&&vessel.location===actor.location&&vessel.until>s.time){
+   if(vessel?.remaining&&(vessel.embodied||vessel.location===actor.location)&&vessel.until>s.time){
     const fields={subject:vessel.method,cost:0,su:6},target={location:actor.location,progress:0,soul:{law:soul.law,kind:'restore-soul-vessel',seconds:6,dc:8,...fields}};
     if(!prepareSoul(s,{actorId},target).reason)established('soul','restore-soul-vessel',fields,6);
    }
-   for(const [subject,x] of Object.entries(soul.manifestations?.personalVessels??{})){
-    const fields={subject,cost:0,su:16,expression:{name:x.name,appearance:x.appearance}},target={location:actor.location,progress:0,soul:{law:soul.law,kind:'manifest-soul-vessel',seconds:6,dc:8,...fields}};
+   for(const [subject,x] of Object.entries(soul.manifestations?.personalVessels??{}))for(const mode of [undefined,'embodied']){
+    const fields={subject,cost:0,su:mode?20:16,expression:{name:x.name,appearance:x.appearance,...(mode?{mode}:{})}},target={location:actor.location,progress:0,soul:{law:soul.law,kind:'manifest-soul-vessel',seconds:6,dc:8,...fields}};
     if(!prepareSoul(s,{actorId},target).reason)established('soul','manifest-soul-vessel',fields,6);
    }
    const chorus=soul.manifestations?.chorus;
