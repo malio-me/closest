@@ -1883,6 +1883,37 @@ test('an individually authored early Arcane projection guides a real remote cast
  n=step(fill(n),'puppet');n=step(n,'guide');
  const projectedMember=inspectCombatComposition(n,'a','player',member);assert.ok(projectedMember.ready,JSON.stringify(projectedMember));
  const used=resolve(n,{...q(n,projectedMember.targetId,projectedMember.intent),inputs:projectedMember.inputs},'player');assert.ok(used.result.success,JSON.stringify(used.result));assert.equal(used.result.spellUse.personalProjection,id);assert.equal(used.state.arcane.a.middle.personalProjections[id].applications['spell-1'],1);assert.ok(used.state.actors.b.living.health.hp>0,JSON.stringify(used.result.combat));validate(used.state);
+ // The original projection can mature in two mechanically distinct
+ // directions without acquiring a new Circle or requiring division.
+ {
+  const {inspectArcaneManifestation}=await import('./engine.mjs');
+  const {projectionLimits}=await import('./arcane-middle.mjs');
+  const temper=focus=>({kind:'temper-projection',subject:id,expression:{focus}});
+  const guide=x=>({kind:'guide-projection',subject:id,expression:{x,y:0}});
+  const unfinished=structuredClone(hit.state);unfinished.time=unfinished.arcane.a.middle.sustained.until;
+  assert.equal(inspectArcaneManifestation(unfinished,'a','player',temper('reach')).ready,false);
+  assert.equal(inspectArcaneManifestation(used.state,'a','player',temper('reach')).ready,false);
+  let mature=structuredClone(used.state);mature.time=mature.arcane.a.middle.sustained.until;mature=fill(mature);
+  const original=structuredClone(mature.arcane.a.middle.personalProjections[id]),circle=mature.arcane.a.circle;
+  assert.deepEqual(projectionLimits(mature,'a',id),{tether:3*circle,guidance:2*circle});
+  const local=nativeProgressionOptions(mature,'a','player').filter(x=>x.kind==='temper-projection'&&x.subject===id);assert.equal(local.length,2);
+  const develop=(state,expression)=>{const p=inspectArcaneManifestation(state,'a','player',expression);assert.ok(p.ready,JSON.stringify(p));const req={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,req,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.equal(out.state.time,state.time+p.seconds);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);return out.state;};
+  const reachPlan=inspectArcaneManifestation(mature,'a','player',temper('reach'));assert.ok(reachPlan.ready);assert.equal(reachPlan.manaCost,mature.arcaneLaws.ac.middle.refineCost+mu);
+  const dry=structuredClone(mature);dry.actors.a.mana=reachPlan.manaCost-1;assert.equal(inspectArcaneManifestation(dry,'a','player',temper('reach')).ready,false);
+  const distant=develop(mature,temper('reach'));assert.deepEqual(projectionLimits(distant,'a',id),{tether:4*circle,guidance:2*circle});assert.equal(inspectArcaneManifestation(distant,'a','player',temper('reach')).ready,false);
+  const agile=develop(mature,temper('guidance'));assert.deepEqual(projectionLimits(agile,'a',id),{tether:3*circle,guidance:3*circle});
+  mature=develop(fill(distant),temper('guidance'));assert.deepEqual(projectionLimits(mature,'a',id),{tether:4*circle,guidance:3*circle});
+  assert.deepEqual(mature.arcane.a.middle.personalProjections[id],{...original,tempering:['reach','guidance']});
+  assert.equal(mature.arcane.a.circle,circle);const invalid=structuredClone(mature);invalid.arcane.a.middle.personalProjections[id].tempering.push('reach');assert.throws(()=>validate(invalid),/invalid personal Arcane projection/);
+  mature=step(fill(mature),'puppet');const end=mature.arcane.a.middle.sustained.until;
+  assert.equal(inspectArcaneManifestation(mature,'a','player',guide(22)).ready,false);
+  mature=develop(mature,guide(21));assert.deepEqual(mature.arcane.a.middle.sustained.projection,{x:21,y:0});
+  assert.equal(inspectArcaneManifestation(mature,'a','player',guide(29)).ready,false);
+  mature=develop(mature,guide(28));assert.deepEqual(mature.arcane.a.middle.sustained.projection,{x:28,y:0});
+  assert.equal(mature.arcane.a.middle.sustained.until,end);assert.equal(av(mature).intermediate.projections[0].limits.tether,28);
+  mature.actors.b.combatCoordinates.x=55;const remote=cast(mature);assert.ok(remote.ready,JSON.stringify(remote));assert.equal(cast(mature,false).ready,false);
+  const before=structuredClone(mature.arcane.a.middle.personalProjections[id]),req={...q(mature,remote.targetId,remote.intent),inputs:remote.inputs},out=resolve(mature,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(out.result.combat.contact.origin,{x:28,y:0});assert.equal(out.state.arcane.a.middle.personalProjections[id].uses,before.uses+(out.result.success?1:0));assert.deepEqual(out.state.actors.a.combatCoordinates,mature.actors.a.combatCoordinates);validate(out.state);
+ }
  // A disclosed rival may sever the actual tether, not strike the caster
  // by proxy, or erase their learned formula or proof.
  const {prepareArcane,applyArcane}=await import('./arcane.mjs');
