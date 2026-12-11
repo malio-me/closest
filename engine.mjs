@@ -1137,7 +1137,7 @@ export function inspectOriginalFormula(s,actorId,principal,formula){
 // A manifestation design is a proposed native action, not a registered
 // power grant. The player/GM chooses only the identity and geometry;
 // the existing native validators and transaction derive all mechanics.
-const arcaneExpressionSeconds={'sustain-spell':8,'guide-projection':3,'coordinate-projection':4,'temper-projection':8,'divide-projection':8,'develop-projection':6,'sever-projection':3,'restore-projection-outlet':6,'raise-release':3,'evolve-release':8,'raise-domain':3,'evolve-domain':8,'raise-world':3,'develop-application':3,'develop-domain-screen':6,'sever-domain-screen':6,'sever-release-outlet':6,'restore-release-outlet':6,'guide-release-outlet':6,'inscribe-world-layer':6,'overwrite-world-layer':6,'resist-world-layer':6,'forge-personal-law':8,'fracture-terrain':12,'reconstruct-terrain':12,'annihilate-world':12,'mature-manifestation':8};
+const arcaneExpressionSeconds={'sustain-spell':8,'guide-projection':3,'coordinate-projection':4,'temper-projection':8,'divide-projection':8,'develop-projection':6,'sever-projection':3,'restore-projection-outlet':6,'raise-release':3,'evolve-release':8,'raise-domain':3,'evolve-domain':8,'raise-world':3,'evolve-world-horizon':8,'develop-application':3,'develop-domain-screen':6,'sever-domain-screen':6,'sever-release-outlet':6,'restore-release-outlet':6,'guide-release-outlet':6,'inscribe-world-layer':6,'overwrite-world-layer':6,'resist-world-layer':6,'forge-personal-law':8,'fracture-terrain':12,'reconstruct-terrain':12,'annihilate-world':12,'mature-manifestation':8};
 function validArcaneExpression(x){
  return record(x)&&Object.keys(x).length===3&&Object.keys(x).every(k=>['kind','subject','expression'].includes(k))&&Object.hasOwn(arcaneExpressionSeconds,x.kind)&&validId(x.subject)&&record(x.expression)&&JSON.stringify(x.expression).length<=1500;
 }
@@ -1176,7 +1176,7 @@ export function inspectArcaneManifestation(s,actorId,principal,expression){
  // The scope list contains only actual surveyed eligible regions. This
  // is a planned release, not guaranteed terrain change or enemy damage.
  const g=p.arcane?.geography;
- return {ready:true,targetId:x.targetId,intent:'cultivate-arcane',inputs,seconds:p.action.seconds,manaCost:p.action.cost,dc:p.action.dc,...(g?{geography:{scope:g.scope,regions:[...g.regions],repair:g.repair,annihilation:g.annihilation===true,preparedOutputPerRegion:g.output,...(g.manifestation?{manifestation:g.manifestation}:{}),...(g.personalWorld?{personalWorld:g.personalWorld}:{}),...(g.personalDomain?{personalDomain:g.personalDomain}:{}),...(g.presence?{presence:structuredClone(g.presence)}:{})}}:{})};
+ return {ready:true,targetId:x.targetId,intent:'cultivate-arcane',inputs,seconds:p.action.seconds,manaCost:p.action.cost,dc:p.action.dc,...(g?{geography:{scope:g.scope,regions:[...g.regions],repair:g.repair,annihilation:g.annihilation===true,preparedOutputPerRegion:g.output,...(g.manifestation?{manifestation:g.manifestation}:{}),...(g.personalWorld?{personalWorld:g.personalWorld}:{}),...(g.horizon?{horizon:g.horizon}:{}),...(g.personalDomain?{personalDomain:g.personalDomain}:{}),...(g.presence?{presence:structuredClone(g.presence)}:{})}}:{})};
 }
 // Personal Martial adaptations use the same technique definition and
 // native study/proof owner. Extend a genuinely known routing through one's

@@ -2578,3 +2578,53 @@ test('a furnace-architect evolves a demonstrated Release into differentiated cel
  const repeat=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-release'&&x.subject===root);assert.ok(repeat);
  s=step(s,repeat.targetId);assert.deepEqual(s.arcane.a.advanced.personalReleases[root].outletSpells,[root,member]);validate(s);
 });
+
+test('a World Magus evolves a personal World of Two Horizons to reconstruct surveyed terrain through a demonstrated astral link',async()=>{
+ const {inspectArcaneManifestation,inspectSpellApplication}=await import('./engine.mjs');
+ const {terrainCondition}=await import('./world-scope.mjs');
+ let s=apexReady(19,currentApexSetup(evolutionSetup('infinite-astral-mana-heart')));
+ s=step(fill(s),'express');s=step(fill(s),'study-vigor');
+ let domain,secondary,root;
+ const base=s.arcaneSpells['spell-15'].components;
+ [s,domain]=await personalManifestationFormula(s,'Garden of the Near Horizon',base.map(k=>k==='focus'?'sovereignty':k));
+ [s,secondary]=await personalManifestationFormula(s,'The Seed Beyond the Horizon',base.map(k=>k==='light'?'vigor':k));
+ [s,root]=await personalManifestationFormula(s,'World of Two Horizons',s.arcaneSpells['spell-18'].components.filter(k=>k!=='focus'));
+ const entity=(kind,name)=>({kind,name,summary:name,links:[]}),fact=entityId=>({entityId,text:'Surveyed geography',kind:'fact',discovery:'narrative'});
+ const task=(spell,application,manifestation,location='yard',requiresKnowledge=['fact-mechanism'],successFacts=[])=>({...structuredClone(s.targets['cast-16']),location,progress:0,context:{...structuredClone(s.targets['cast-16'].context),uses:1,requiresKnowledge,successFacts},arcaneUse:{spell,application,manifestation}});
+ const reg=gm(s,{entities:{'far-world':entity('world','The Far Horizon'),'far-region':entity('region','Broken Astral Garden')},facts:{'fact-far-world':fact('far-world'),'fact-far-region':fact('far-region'),'fact-horizon-trace':{entityId:'astral',text:'The far garden is observed through the personal World',kind:'fact',discovery:'resolved'}},worldScopes:{astral:{kind:'realm',fact:'fact-astral',resistance:0},'far-world':{kind:'world',parent:'astral',fact:'fact-far-world',resistance:0},'far-region':{kind:'region',parent:'far-world',fact:'fact-far-region',resistance:0,locations:['astral']}},biospheres:{'far-region':{capacity:20,populations:{}}},targets:{'horizon-domain-proof':task(domain,'move','domain'),'horizon-world-proof':task(root,'move','world'),'horizon-astral-proof':task(root,'move','astral','astral',['fact-astral'],['fact-horizon-trace'])}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=know(reg.state,['fact-far-world','fact-far-region']);s.worldScopes['far-region'].terrainIntegrity=20;
+ const execute=(state,design)=>{
+  const p=inspectArcaneManifestation(state,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');
+  assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);return out;
+ };
+ const cast=(state,target,spell)=>{
+  const p=inspectSpellApplication(state,'a','player',target,spell);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);return out.state;
+ };
+ s.time=Math.max(s.time,s.arcane.a.apex.world.until,s.arcane.a.advanced.domain.until);s=fill(s);
+ const domainDesign={kind:'raise-domain',subject:domain,expression:{mode:'lattice',secondary}};
+ const worldDesign={kind:'raise-world',subject:root,expression:{mode:'world',domain}};
+ s=execute(s,domainDesign).state;s=cast(s,'horizon-domain-proof',domain);s=execute(s,worldDesign).state;
+ const evolution={kind:'evolve-world-horizon',subject:root,expression:{spell:root,realm:'astral'}};
+ const repair={kind:'reconstruct-terrain',subject:root,expression:{scope:'far-region',application:'move',manifestation:'world'}};
+ const inspect=(state,design)=>inspectArcaneManifestation(state,'a','player',design);
+ assert.equal(inspect(s,evolution).ready,false);assert.equal(inspect(s,repair).ready,false);
+ s=cast(s,'horizon-world-proof',root);assert.equal(inspect(s,evolution).ready,false);assert.equal(inspect(s,repair).ready,false);
+ s=cast(s,'horizon-astral-proof',root);assert.deepEqual(s.arcane.a.apex.personalWorlds[root].astralWitnessed,[root]);assert.ok(s.actors.a.knowledge.includes('fact-horizon-trace'));
+ const until=s.arcane.a.apex.world.until,identity=structuredClone(s.arcane.a.apex.personalWorlds[root]),body=s.actors.a.location;
+ const evolved=execute(s,evolution);s=evolved.state;assert.deepEqual(evolved.result.arcaneCultivation.evolvedWorldHorizon,{foundation:root,spell:root,realm:'astral'});
+ assert.deepEqual(s.arcane.a.apex.personalWorlds[root],{...identity,horizon:{spell:root,realm:'astral'}});assert.equal(s.arcane.a.apex.world.until,until);assert.equal(s.actors.a.location,body);
+ assert.equal(inspect(s,evolution).ready,false);
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='fact-far-region');assert.equal(inspect(unknown,repair).ready,false);
+ const remoteAttack={kind:'fracture-terrain',subject:root,expression:{scope:'far-region',application:'move',manifestation:'world'}};assert.equal(inspect(s,remoteAttack).ready,false);
+ const wrongFormula={...repair,subject:'spell-18'};assert.equal(inspect(s,wrongFormula).ready,false);
+ const noWorld=structuredClone(s);noWorld.time=until;assert.equal(inspect(noWorld,repair).ready,false);
+ const plan=inspect(s,repair);assert.ok(plan.ready,JSON.stringify(plan));assert.equal(plan.geography.horizon,'astral');assert.deepEqual(plan.geography.regions,['far-region']);assert.equal(plan.manaCost,4*av(s).spells[root].mu+s.arcaneLaws.ac.apex.astralSurcharge);
+ const poor=structuredClone(s);poor.actors.a.mana=plan.manaCost-1;assert.equal(inspect(poor,repair).ready,false);
+ const ecology=structuredClone(s.biospheres),before=terrainCondition(s,'far-region'),out=execute(s,repair);assert.ok(terrainCondition(out.state,'far-region')>before);
+ assert.equal(out.result.arcaneCultivation.terrainEffect.horizon,'astral');assert.equal(out.state.actors.a.location,body);assert.deepEqual(out.state.biospheres,ecology);assert.equal(out.state.arcane.a.apex.world.until,until);
+ s=out.state;s.time=until;s=fill(s);
+ const learned=structuredClone(s.arcane.a.apex.personalWorlds[root]);s=execute(s,worldDesign).state;
+ assert.deepEqual(s.arcane.a.apex.personalWorlds[root],learned);assert.equal(s.actors.a.location,body);validate(s);
+});
