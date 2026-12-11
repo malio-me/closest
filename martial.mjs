@@ -12,7 +12,7 @@ import {validateApexTechniques,validateApexWorld} from './martial-apex.mjs';
 import {validateEmbodimentTechniques} from './martial-embodiment.mjs';
 import {mcKinds,newMC01,mcRealm,validateMC01Law,validateMC01Actor,validateMC01Target,prepareMC01,applyMC01,mcReserve,mcView} from './martial-mc01.mjs';
 import {highKinds,validateHigh,validateHighTarget,prepareHigh,applyHigh,highReserve,highView} from './martial-high.mjs';
-import {deepKinds,validateDepthLaw,validateTechniques,validateDepth,seaReserve,validateDepthTarget,prepareDepth,applyDepth,bladeProfile,reliquaryLimit,personalBladeReceipt,bladeConceptReady,bladeExpressions,bladeExpression,bladeOccupied,bladeControlLimit,independentBlade,bladeManifestationPresence} from './martial-depth.mjs';
+import {deepKinds,validateDepthLaw,validateTechniques,validateDepth,seaReserve,validateDepthTarget,prepareDepth,applyDepth,bladeProfile,reliquaryLimit,personalBladeReceipt,bladeConceptReady,bladeExpressions,bladeExpression,bladeOccupied,bladeControlLimit,independentBlade,bladeManifestationPresence,bodyRoleWitness} from './martial-depth.mjs';
 import {advanceHealth} from './living-actor.mjs';
 // Martial anatomy is a native law, not a general CP or character-level ladder.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -130,7 +130,10 @@ export function prepareMartial(s,q,t){
  case 'raise-personal-blades':{if(s.martialTechniques?.[p.subject]?.bladeConcept?.shared)return {reason:'martial-capability'};const active=bladeExpressions(m).filter(b=>bladeOccupied(s,a,b));if(!m.awake||!s.embodiedAscension||s.martialTechniques?.[p.subject]?.personalBlade!==a||!m.depth?.techniques[p.subject]?.proven||!bladeConceptReady(s,a,s.martialTechniques[p.subject])||active.length&&(active.some(b=>b.technique===p.subject)||active.length>=bladeControlLimit(s,a)||!independentBlade(s,a,p.subject)||!active.every(b=>independentBlade(s,a,b.technique)))||s.time>Number.MAX_SAFE_INTEGER-p.seconds-bladeProfile(m.depth.techniques[p.subject],s.martialTechniques[p.subject]).duration)return {reason:'martial-capability'};break;}
  case 'refine-personal-blades':{
   const b=bladeExpression(m,p.subject),v=m.depth?.techniques[p.subject];
-  if(!m.awake||!s.embodiedAscension||s.martialTechniques?.[p.subject]?.personalBlade!==a||!v?.proven||v.bladeRefined||b?.technique!==p.subject||b.remaining!==0||!Object.entries(m.depth.refined).some(([k,n])=>n===l.depth.refinement[k]))return {reason:'martial-capability'};
+  if(!m.awake||!s.embodiedAscension||s.martialTechniques?.[p.subject]?.personalBlade!==a||!v?.proven||v.bladeRefined||b?.technique!==p.subject||!Object.entries(m.depth.refined).some(([k,n])=>n===l.depth.refinement[k]))return {reason:'martial-capability'};
+  const technique=s.martialTechniques[p.subject];
+  if(technique.bodyForm){if(bladeOccupied(s,a,b)||!bodyRoleWitness(s,a,p.subject,bladeProfile(v,technique).stage,b.until))return {reason:'martial-capability'};break;}
+  if(b.remaining!==0)return {reason:'martial-capability'};
   // Full complement actually deployed against opposition, not five timer ticks.
   const contacts=new Set();for(const {result:r} of Object.values(s.history)){const x=r.techniqueUse?.personalManifestation;if(r.techniqueUse?.technique===p.subject&&x?.until===b.until&&r.combat?.hit===true&&s.targets[r.combat.targetId]?.context?.actorId===a)contacts.add(x.remaining);}
   if(contacts.size!==bladeProfile(v,s.martialTechniques[p.subject]).count)return {reason:'martial-capability'};break;
@@ -138,6 +141,9 @@ export function prepareMartial(s,q,t){
  case 'develop-personal-blades':case 'mature-personal-blades':{
   const v=m.depth?.techniques[p.subject],develop=p.kind==='develop-personal-blades';
   if(!s.embodiedAscension||s.martialTechniques?.[p.subject]?.personalBlade!==a||!v?.bladeRefined||!m.mc01?.embodiment?.includes(develop?'external':'intent')||(develop?!!v.bladeDevelopment:v.bladeDevelopment!=='developed')||bladeExpressions(m).some(b=>bladeOccupied(s,a,b)))return {reason:'martial-capability'};
+  // A bodily expression develops through its actual role, not mandatory
+  // external weapon projection. Native embodiment gates above still apply.
+  if(s.martialTechniques[p.subject].bodyForm){if(!bodyRoleWitness(s,a,p.subject,develop?'Emerging · Stabilised':'Developed'))return {reason:'martial-capability'};break;}
   // Earn the projected expression in actual opposition before expanding or refining it.
   if(!Object.values(s.history).some(({result:r})=>r.techniqueUse?.technique===p.subject&&r.techniqueUse.personalManifestation?.application==='projection'&&r.techniqueUse.personalManifestation.stage===(develop?'Emerging · Stabilised':'Developed')&&r.combat?.hit===true))return {reason:'martial-capability'};break;
  }

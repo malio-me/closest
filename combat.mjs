@@ -148,7 +148,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
  if(s.embodiedAscension!==true||!live(s,a))return null;
  const choices=[],add=(system,p,percent)=>{if(!p||!percent)return;const base=nativeStructuralResistance(s,a,system,channel);if(!base)return;
   const resistance=Number([BigInt(Number.MAX_SAFE_INTEGER),BigInt(base)*BigInt(100+percent)/100n].reduce((x,y)=>x<y?x:y));
-  if(resistance>base)choices.push({system,channel,foundation:p.foundation,resistance,percent});};
+  if(resistance>base)choices.push({system,channel,foundation:p.foundation,resistance,percent,...(system==='martial'&&p.bodyForm?{bodyStage:p.stage,until:p.until}:{})});};
  if(channel==='kinetic'){
   const p=bladeManifestationPresence(s,a,seconds,'resistance'),g=genesisManifestationPresence(s,a,seconds);
   add('martial',p,p?.structuralPercent??p?.motionPercent??0);add('transmutation',g,g?.motionPercent??0);
@@ -170,7 +170,7 @@ export function manifestationLocomotion(s,a,seconds=0){
  for(const [system,p] of candidates){const depth=depths.get(system);if(!p||!depth)continue;
   const motor=Math.max(depth,Math.floor(Math.sqrt(embodiedScale(s,a,system,depth)))),condition=architectureCondition(s,a,system)/100,coefficient=system==='transmutation'?2:3;
   const speed=1+Math.floor(motor*coefficient*condition*(100+(p.motionPercent??0))/100),acceleration=1+Math.floor(motor*2*condition*(100+(p.motionPercent??0))/100);
-  out.push({system,foundation:p.foundation,until:p.until,speed,acceleration,efficiency:Math.floor((p.locomotionEfficiency??0)*condition)});
+  out.push({system,foundation:p.foundation,until:p.until,speed,acceleration,efficiency:Math.floor((p.locomotionEfficiency??0)*condition),...(system==='martial'&&p.bodyForm&&p.motionPercent>0?{bodyStage:p.stage}:{})});
  }
  return out;
 }

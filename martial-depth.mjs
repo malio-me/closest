@@ -72,6 +72,18 @@ export function turnBodyForm(s,a,report,baseline){
  if(t?.personalBlade!==a||!t.bodyForm?.evolves||!b||b.turned||!bladeOccupied(s,a,b)||report.absorbed<=baseline)return null;
  b.turned=true;b.remaining--;return {foundation:k,from:'guard',to:'stride',remaining:b.remaining,until:b.until};
 }
+// Role evidence is the actual resolved protection or accelerated arrival,
+ // not the presence's activation, an inspection or a generic hit.
+export function bodyRoleWitness(s,a,k,stage,until){
+ const t=s.martialTechniques?.[k];
+ if(t?.personalBlade!==a||!t.bodyForm)return false;
+ return Object.values(s.history).some(({result:r})=>{
+  const c=r.combat,ward=c?.intrinsicProtection?.manifestation,motion=c?.manifestationMotion;
+  const same=x=>x?.foundation===k&&x.bodyStage===stage&&(until===undefined||x.until===until);
+  return c?.hit===true&&c.opponent===a&&same(ward)&&ward.extraAbsorbed>0||
+   c?.moved===true&&s.targets[c.targetId]?.context?.actorId===a&&same(motion);
+ });
+}
 export function bodyEvolutionReady(s,a,form){
  if(!form?.evolves)return true;
  const t=s.martialTechniques?.[form.evolves],m=s.martial?.[a];

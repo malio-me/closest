@@ -1029,6 +1029,35 @@ test('distinct body-bound Martial foundations specialise actual kinetic resistan
    assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
    const hit=(state,id)=>{const request={...q(state,id,'attempt'),actorId:'b'},out=resolve(state,request,'defender');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.combat.hit,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'defender'),out);validate(out.state);return out;};
    const contact=hit(s,'shell-contact');s=contact.state;assert.equal(contact.result.combat.intrinsicProtection?.manifestation?.foundation,k);
+   assert.ok(contact.result.combat.intrinsicProtection.manifestation.extraAbsorbed>0);
+   const {bodyRoleWitness}=await import('./martial-depth.mjs');
+   assert.equal(bodyRoleWitness(s,'a',k,'Emerging',record.until),true);
+   // Exercise a separate trajectory of the same original defensive form.
+   // It earns native embodiment and role-specific maturity without any
+   // personal blade strikes or forced change of identity.
+   let advanced=structuredClone(s);
+   const opt=(state,kind)=>nativeProgressionOptions(state,'a','player').find(x=>x.kind===kind&&x.subject===k);
+   const doOption=(state,kind)=>{const p=opt(state,kind);assert.ok(p,JSON.stringify({kind,martial:state.martial.a}));return step(state,p.targetId);};
+   advanced.time=advanced.martial.a.personalBlades.until;
+   advanced=step(advanced,'fill');advanced=step(advanced,'m0');advanced=step(advanced,'r0');advanced=step(advanced,'fill');
+   advanced=doOption(advanced,'refine-personal-blades');assert.equal(advanced.martial.a.depth.techniques[k].bladeRefined,true);assert.equal(rank(advanced),6);
+   for(const target of ['g0','opening','m1','g1','expansion','r1','m2','g2','r2','unification'])advanced=step(advanced,target);
+   advanced=anatomy(coreReady(true,true,true,advanced),216,360);advanced=step(advanced,'fill');advanced=step(advanced,'physique');advanced=step(advanced,'golden');advanced=step(advanced,'fill');advanced=advance(advanced,'external');assert.equal(rank(advanced),16);
+   assert.equal(opt(advanced,'develop-personal-blades'),undefined);
+   const demonstrate=(state,stage)=>{
+    state=step(state,'fill');state=doOption(state,'raise-personal-blades');
+    const resistance=manifestationResistance(state,'a','kinetic').resistance;
+    state.actors.a.living.health.hp=state.actors.a.living.health.maxHp=Math.max(state.actors.a.living.health.maxHp,1000000000);
+    state.actors.b.attribute=Math.max(1000,4*(embodiedCapability(state,'a').reflexes??0)+1000);
+    const id='body-proof-'+state.revision,registered=gm(state,{targets:{[id]:blow('Independent kinetic pressure',Math.min(100000000,resistance*10))}});
+    assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const out=hit(registered.state,id);
+    assert.ok(out.result.combat.intrinsicProtection?.manifestation?.extraAbsorbed>0,JSON.stringify(out.result.combat));assert.equal(bodyRoleWitness(out.state,'a',k,stage),true);
+    const n=out.state;n.time=n.martial.a.personalBlades.until;return step(n,'fill');
+   };
+   advanced=demonstrate(advanced,'Emerging · Stabilised');advanced=doOption(advanced,'develop-personal-blades');assert.equal(rank(advanced),16);
+   advanced=step(advanced,'fill');advanced=advance(advanced,'intent');advanced=step(advanced,'fill');assert.equal(opt(advanced,'mature-personal-blades'),undefined);
+   advanced=demonstrate(advanced,'Developed');advanced=doOption(advanced,'mature-personal-blades');assert.equal(rank(advanced),17);
+   advanced=step(advanced,'fill');advanced=doOption(advanced,'raise-personal-blades');assert.equal(bladeManifestationPresence(advanced,'a').structuralPercent,120);assert.equal(advanced.martial.a.personalBlades.remaining,24);validate(advanced);
    assert.equal(inspectOriginalTechnique(s,'a','player',evolution).ready,false);
    s.time=s.martial.a.personalBlades.until;s=step(s,'fill');s=step(s,'m0');s=step(s,'r0');s=step(s,'fill');
    const learned=inspectOriginalTechnique(s,'a','player',evolution);assert.ok(learned.ready,JSON.stringify(learned));
