@@ -1227,6 +1227,52 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
     assert.equal(protectedPeer.state.souls.a.manifestations.personalChoruses[expression.id].transmissions,secondary.souls.a.manifestations.personalChoruses[expression.id].transmissions);
     const echoReplay=resolveEncounter(protectedPeer.state,echoRequest,'player');
     assert.deepEqual(echoReplay.state,protectedPeer.state);assert.deepEqual(echoReplay.result,protectedPeer.result);validate(protectedPeer.state);
+    // Both already linked, independently informed practitioners choose
+    // their own faster wards at the same instant. Neither receives
+    // another turn, extra time, or the other's SU.
+    {
+     const group=structuredClone(duel);
+     group.actors.b.controller='world';
+     group.actors.b.agency=structuredClone(group.actors.c.agency);
+     // Give b its own prior witnessed threat, not c's copied memory.
+     group.actors.b.agency.memory=[];
+     // Replay real contacts from the original opening with both actors
+     // independently controlled from the outset.
+     let both=structuredClone(chorusOpening);
+     for(const id of ['b','c']){
+      both.actors[id].controller='world';
+      both.actors[id].agency=structuredClone(group.actors[id].agency);
+      both.actors[id].agency.memory=[];both.actors[id].agency.goals=[];
+     }
+     for(const id of ['bell-b','bell-c']){
+      const observed=resolve(both,q(both,id,'attempt'),'player');
+      assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));
+      assert.ok(observed.result.success,JSON.stringify(observed.result));both=observed.state;
+     }
+     const plans={};
+     for(const id of ['b','c']){
+      both.actors[id].agency.goals=[{id:'defend-own-link',targetId:'peer-raise-ward',intent:'cultivate-soul',motive:'survival',priority:100,repeat:false,done:false}];
+      plans[id]=prepareSoul(both,{actorId:id,targetId:'peer-raise-ward'},both.targets['peer-raise-ward']);
+      assert.equal(plans[id].reason,undefined,JSON.stringify(plans[id]));
+     }
+     validate(both);
+     const request=q(both,'bell-b','attempt'),settled=resolveEncounter(both,request,'player');
+     assert.equal(settled.result.status,'committed',JSON.stringify(settled.result));
+     const exchange=settled.result.combat.exchange;
+     assert.deepEqual(exchange.reactions?.map(x=>x.actorId),['b','c'],JSON.stringify(exchange));
+     assert.ok(exchange.reactions.every(x=>x.kind==='soul-ward'&&x.established&&x.at===both.time+plans.b.action.seconds));
+     assert.equal(settled.state.time,both.time+2);assert.equal(settled.state.revision,both.revision+3);
+     assert.equal(settled.state.souls.c.su,both.souls.c.su-plans.c.p.su);
+     // Primary defence may spend additional reserve during actual impact.
+     assert.ok(settled.state.souls.b.su<=both.souls.b.su-plans.b.p.su);
+     assert.equal(settled.state.souls.c.ward.until,exchange.reactions[1].at+300);
+     assert.equal(settled.state.actors.c.living.health.hp,both.actors.c.living.health.hp);
+     assert.deepEqual(settled.result.combat.soulChorus?.echoes??[],[]);
+     assert.ok(!settled.state.souls.a.manifestations.chorus.links.includes('c'));
+     assert.deepEqual(settled.state.souls.d,both.souls.d);
+     assert.equal(settled.state.souls.a.su,both.souls.a.su-24);
+     assert.deepEqual(resolveEncounter(settled.state,request,'player'),settled);validate(settled.state);
+    }
     // An unlearned application cannot expose another recipient.
     assert.deepEqual(chorusEchoRecipients(duel,'a','b',expression.id,'unknown-application',2),[]);
     validate(duel);const request=q(duel,'bell-c','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
