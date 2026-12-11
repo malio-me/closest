@@ -1261,8 +1261,8 @@ test('an individually authored Soul vessel preserves a finite living identity im
  const before=structuredClone(s),restore=q(s,'returnSelf'),out=resolve(s,restore,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.deepEqual(resolve(out.state,restore,'player'),out);
  assert.equal(out.state.souls.a.integrity,80);assert.equal(out.state.souls.a.consciousness,70);assert.equal(out.state.souls.a.su,before.souls.a.su-8);assert.equal(out.state.souls.a.essence,before.souls.a.essence);assert.deepEqual(out.state.actors.a.living.health,before.actors.a.living.health);assert.equal(out.state.souls.a.manifestations.personalVessels[p.methodId].restorations,1);assert.equal(out.state.souls.a.manifestations.vessel.remaining,0);reject(out.state,'returnSelf');validate(out.state);
  const late=structuredClone(before);late.time=v.until;reject(late,'returnSelf');
- const {statusWindows,actionWindows}=await import('./system-windows.mjs');
- assert.ok(JSON.stringify(statusWindows(view(before,'a','player'))).includes('Vessel of the Returning Self'));
+ const {contextualWindows,actionWindows}=await import('./system-windows.mjs');
+ assert.ok(JSON.stringify(contextualWindows(view(before,'a','player'),{records:['soul']})).includes('Vessel of the Returning Self'));
  assert.ok(JSON.stringify(actionWindows(out.result)).includes('Soul integrity restored'));
  const poor=structuredClone(before);poor.souls.a.su=0;reject(poor,'returnSelf','soul-units');
  const failed=structuredClone(before);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.returnSelf.soul.dc=1000;failed.rng=0;
