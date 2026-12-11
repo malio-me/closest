@@ -1284,3 +1284,29 @@ test('an individually authored Soul vessel preserves a finite living identity im
  const restored=resolve(mobile,q(mobile,'awayRestore'),'player');assert.ok(restored.result.success,JSON.stringify(restored.result));assert.equal(restored.state.souls.a.manifestations.personalVessels[p.methodId].restorations,2);assert.equal(restored.state.souls.a.manifestations.vessel.remaining,0);assert.deepEqual(restored.state.actors.a.living.health,mobile.actors.a.living.health);validate(restored.state);
  const corrupt=structuredClone(out.state);corrupt.souls.a.manifestations.vessel.remaining=2;assert.throws(()=>validate(corrupt),/invalid personal Soul vessel/);
 });
+
+test('Myriad Incarnation sustains distinct paid personal identity vessels on separate real soul anchors',async()=>{
+ const {inspectSoulMethod}=await import('./engine.mjs');
+ for(const inherited of [false,true]){
+  let s=projected(2,setup('C',false,2,{traits:inherited?['myriad-incarnation']:[],focus:'essence-architecture',advanced:2}));
+  s=step(s,'incarnate-soul');s=step(s,'incarnation');s=observeEcho(s);s=step(s,'analyse','attempt');s=fill(s);
+  const forms={projection:'project-soul',incarnation:'incarnate-soul'};
+  function refresh(form){if(form==='incarnation'&&!sv(s).manifestations.projection.active)s=step(s,'project-soul');if(!sv(s).manifestations[form]?.active)s=step(s,forms[form]);}
+  const ids={};
+  for(const form of ['projection','incarnation']){
+   refresh(form);
+   const p=inspectSoulMethod(s,'a','player',{name:'Mirror of '+form,template:'analyse',facets:['facet-1','facet-2'],personal:true,form});
+   assert.ok(p.ready,JSON.stringify(p));const result=resolve(s,{...q(s,p.targetId,'attempt'),inputs:p.inputs},'player');assert.ok(result.result.success,JSON.stringify(result.result));s=result.state;ids[form]=p.methodId;
+  }
+  s.embodiedAscension=true;s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s=fill(s);
+  const targets={};for(const form of Object.keys(ids)){targets['vessel-'+form]=t('manifest-soul-vessel',{subject:ids[form],su:16,seconds:6,expression:{name:'Mirror of '+form,appearance:'A translucent mirror held by an anchored silhouette'}});targets['restore-'+form]=t('restore-soul-vessel',{subject:ids[form],su:6,seconds:6});}
+  const registered=gm(s,{targets});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+  refresh('projection');s=step(s,'vessel-projection');const first=structuredClone(s.souls.a.manifestations.vessel);refresh('incarnation');
+  if(!inherited){reject(s,'vessel-incarnation');continue;}
+  const req=q(s,'vessel-incarnation'),second=resolve(s,req,'player');assert.ok(second.result.success,JSON.stringify(second.result));assert.deepEqual(resolve(second.state,req,'player'),second);assert.equal(second.state.souls.a.su,s.souls.a.su-16);assert.equal(second.state.souls.a.essence,s.souls.a.essence-5);s=second.state;
+  assert.deepEqual(s.souls.a.manifestations.vessel,first);assert.equal(s.souls.a.manifestations.parallelVessel.anchor,'anchor-2');assert.equal(sv(s).personalVessels.filter(x=>x.presence.active).length,2);reject(s,'vessel-projection');validate(s);
+  const corrupt=structuredClone(s);corrupt.souls.a.manifestations.parallelVessel.anchor='anchor-1';assert.throws(()=>validate(corrupt),/invalid personal Soul vessel/);
+  s.souls.a.coherence=1;s=step(s,'spirit','practice');s=step(s,'stabilize');
+  const before=structuredClone(s),restored=act(s,'restore-incarnation');assert.ok(restored.result.success,JSON.stringify(restored.result));s=restored.state;assert.deepEqual(s.souls.a.manifestations.vessel,before.souls.a.manifestations.vessel);assert.equal(s.souls.a.manifestations.parallelVessel.remaining,0);assert.equal(s.souls.a.su,before.souls.a.su-8);assert.equal(rank(s),10);assert.equal(Object.keys(s.actors).length,1);assert.deepEqual(s.actors.a.living.health,before.actors.a.living.health);validate(s);
+ }
+});

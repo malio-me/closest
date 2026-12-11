@@ -600,8 +600,7 @@ function contextualTraining(s,actorId){
   if(soul?.proofs.length){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
    if(soul.proofs.length>=3&&s.soulLaws[soul.law].refinementLaw)offer('soul','raise-soul-ward',{cost:0,su:10},5);
-   const vessel=soul.manifestations?.vessel;
-   if(vessel?.remaining&&(vessel.embodied||vessel.location===actor.location)&&vessel.until>s.time){
+   for(const vessel of [soul.manifestations?.vessel,soul.manifestations?.parallelVessel])if(vessel?.remaining&&(vessel.embodied||vessel.location===actor.location)&&vessel.until>s.time){
     const fields={subject:vessel.method,cost:0,su:6},target={location:actor.location,progress:0,soul:{law:soul.law,kind:'restore-soul-vessel',seconds:6,dc:8,...fields}};
     if(!prepareSoul(s,{actorId},target).reason)established('soul','restore-soul-vessel',fields,6);
    }
