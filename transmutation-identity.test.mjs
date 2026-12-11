@@ -276,3 +276,32 @@ test('an individually shaped ablative Genesis carapace spends real cultivated bo
  validateTransmutation(s);
  const forged=structuredClone(s);m(forged).personalForms[design.id].response='free-defense';assert.throws(()=>validateTransmutation(forged),/invalid Genesis actor/);
 });
+
+test('inherited adaptive anatomy can originate a distinctive protective manifestation after actual kinetic adaptation and independent remembered harm',async()=>{
+ const {currentFixture,validate,resolve,nextNpcTurn,nativeProgressionOptions}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const ordinary=setup(),trained=heritage(setup(),'primordial-adaptive-bloodline');
+ for(const s of [ordinary,trained]){
+  s.transmutationLaws.lt=withGenesisRefinement(l(s));s.embodiedAscension=true;validateTransmutation(s);
+  prepareVIII(s,'kinetic');act(s,adapt('kinetic'));hazard(s,'kinetic');refill(s);
+ }
+ const candidate=t('grow-renewal-form',{subject:'renewal-seed',expression:{id:'early-armor',owner:'a',name:'Living shell',appearance:'Layered living bone',organs:['bone'],response:'ablative'}});
+ assert.equal(m(ordinary).proofs.length,8);assert.equal(m(trained).proofs.length,8);assert.equal(plan(ordinary,candidate).reason,'genesis-capability');
+ assert.ok(!plan(trained,candidate).reason,JSON.stringify(plan(trained,candidate)));
+ let s={...currentFixture('independent-living-carapace'),...trained,revision:0,history:{},targets:{},world:{gm:'gm',entities:{},facts:{}}};
+ const a=s.actors.a;a.controller='world';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Bone artisan'),...a.living};
+ a.living.health.hp=a.living.health.maxHp;
+ const damage=Math.max(12,Math.ceil(a.living.health.maxHp*0.30));
+ a.agency={personality:{ambition:100,diligence:100,caution:100,compassion:20,sociability:20},relationships:{},goals:[{id:'hazard-duty',targetId:'impact',intent:'attempt',motive:'duty',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ const hazardTarget=()=>({location:'garden',progress:0,context:{actorId:'a',description:'Complete a dangerous physical duty',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},physical:{onSuccess:{damage,damageKind:'kinetic'}}});
+ s.targets.impact=hazardTarget();validate(s);
+ const step=()=>{s.time=Math.max(s.time,s.actors.a.agency.routine.nextAt);const request=nextNpcTurn(s,'world');assert.ok(request);const out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'world'),out);s=out.state;validate(s);return out.result;};
+ const initial=step();assert.ok(initial.health.hpDelta<=-Math.ceil(s.actors.a.living.health.maxHp/20),JSON.stringify(initial));assert.equal(m(s).personalForms,undefined);
+ const unmotivated=structuredClone(s);unmotivated.actors.a.agency.memory=[];unmotivated.time=unmotivated.actors.a.agency.routine.nextAt;
+ const idle=nextNpcTurn(unmotivated,'world');if(idle)assert.equal(resolve(unmotivated,idle,'world').state.transmutation.a.personalForms,undefined);
+ const stock=s.goods.stocks.a.biomass,created=step();assert.equal(created.transmutation.personalForm.response,'ablative',JSON.stringify(created));
+ const id=m(s).form.signature;assert.equal(s.goods.stocks.a.biomass,stock-created.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['bone']);
+ s.targets.secondImpact=hazardTarget();s.actors.a.agency.goals.push({id:'second-duty',targetId:'secondImpact',intent:'attempt',motive:'duty',priority:100,repeat:false,done:false});
+ const actual=step();assert.equal(actual.health.metamorphicRenewal.kind,'ablation',JSON.stringify(actual));assert.ok(actual.health.metamorphicRenewal.absorbed>0);assert.deepEqual(m(s).form.spares,[]);assert.deepEqual(m(s).personalForms[id].witnessed,['bone']);
+ const material=s.goods.stocks.a.biomass,regrown=step();assert.equal(regrown.transmutation.metamorphicRenewal.kind,'regrow',JSON.stringify(regrown));assert.equal(s.goods.stocks.a.biomass,material-regrown.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['bone']);assert.equal(m(s).proofs.length,8);
+});

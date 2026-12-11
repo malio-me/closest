@@ -4359,12 +4359,32 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    }
    break;
   }
+  // A recalled actual harmful kinetic contact can inspire external
+  // protection rather than a medical reserve. Only the actor's own
+  // recorded action outcome supplies this motive; the GM can author a
+  // richer design, and other goals retain independent priority.
+  if(!active&&biology.integrated?.includes('bone')&&!Object.values(forms).some(x=>x.response==='ablative')){
+   const harmful=n.memory.filter(x=>x.actorId===actorId&&x.intent==='attempt'&&x.outcome==='success'&&s.targets[x.targetId]?.physical?.onSuccess?.damageKind==='kinetic');
+   if(harmful.length&&Object.values(s.history).some(({result:r})=>harmful.some(x=>x.revision===r.revision)&&r.success&&-(r.health?.hpDelta??0)>=Math.max(3,Math.ceil(health.maxHp/20)))){
+    let offered=false;
+    for(const [id,target] of localTargets){
+     const p=target.transmutation,x=p?.expression;
+     if(!['grow-renewal-form','activate-metamorphosis'].includes(p?.kind)||x?.owner!==actorId||x.response!=='ablative')continue;
+     if(offer(id,target,'growth',50)){offered=true;break;}
+    }
+    if(!offered){
+     const id='carapace-'+hash([actorId,biology.law,'ablative']).slice(0,32),expression={id,owner:actorId,name:(a.living.name+' · Living carapace').slice(0,80),appearance:('Individually shaped breakaway plates of cultivated bone around '+a.living.name).slice(0,240),organs:['bone'],response:'ablative'};
+     const target={location:a.location,progress:0,transmutation:{law:biology.law,kind:'grow-renewal-form',subject:'renewal-seed',expression,seconds:6,dc:8}};
+     offer('native-training-'+hash(['transmutation',target]).slice(0,32),target,'growth',50);
+    }
+   }
+  }
   if(!Object.keys(forms).length&&!active){
    const organs=[...new Set(n.memory.filter(x=>x.actorId===actorId&&x.outcome==='success'&&x.intent==='cultivate-transmutation'&&s.targets[x.targetId]?.transmutation?.kind==='restore-organ').map(x=>s.targets[x.targetId].transmutation.organ))].filter(k=>biology.integrated?.includes(k));
    let offered=false;
    for(const [id,target] of localTargets){
     const p=target.transmutation,x=p?.expression;
-    if(!['grow-renewal-form','activate-metamorphosis'].includes(p?.kind)||!x||x.owner!==actorId||x.evolves||!x.organs.every(k=>organs.includes(k)))continue;
+    if(!['grow-renewal-form','activate-metamorphosis'].includes(p?.kind)||!x||x.owner!==actorId||x.evolves||x.response||!x.organs.every(k=>organs.includes(k)))continue;
     if(offer(id,target,'growth',50)){offered=true;break;}
    }
    if(!offered)for(const organ of organs){

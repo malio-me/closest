@@ -20,7 +20,7 @@ const expressionValid=x=>only(x,['id','owner','name','appearance','organs','evol
 const sameDesign=(x,y)=>x.owner===y.owner&&x.name===y.name&&x.appearance===y.appearance&&x.organs.join(',')===y.organs.join(',')&&x.evolves===y.evolves&&x.response===y.response;
 const cultivated=(m,x)=>x.organs.every(k=>m.integrated?.includes(k)&&m.modifications?.includes(k));
 // A personal reserve does not itself confer full Metamorphosis.
-const seedAllowed=(s,a,l,m,x)=>!x.evolves&&x.organs.length===1&&cultivated(m,x)&&(m.proofs.length>=9&&!!m.refinement||m.proofs.length>=7&&x.organs[0]==='heart'&&innateGenesis(s,a,l,'heart-of-unending-renewal','regeneration'));
+const seedAllowed=(s,a,l,m,x)=>!x.evolves&&x.organs.length===1&&cultivated(m,x)&&(m.proofs.length>=9&&!!m.refinement||m.proofs.length>=7&&x.organs[0]==='heart'&&innateGenesis(s,a,l,'heart-of-unending-renewal','regeneration')||x.response==='ablative'&&m.proofs.length>=8&&m.adaptationProof==='kinetic'&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation'));
 const reserveAllowed=(s,a,l,m,x)=>cultivated(m,x)&&(m.proofs.length>=12&&x.organs.length<=Math.min(3,m.proofs.length-10)||seedAllowed(s,a,l,m,x));
 const healthySeed=(s,a,m)=>m.integrated?.length===2&&m.integrated.every(k=>!s.actors[a].living.health.injuries.some(i=>i.site===k));
 const healthyForm=(s,a,m)=>m.form?.kind==='renewal-seed'?healthySeed(s,a,m):healthy(s,a,m);
