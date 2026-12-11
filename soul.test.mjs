@@ -1301,7 +1301,8 @@ test('Myriad Incarnation sustains distinct paid personal identity vessels on sep
   s.embodiedAscension=true;s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s=fill(s);
   const targets={};for(const form of Object.keys(ids)){targets['vessel-'+form]=t('manifest-soul-vessel',{subject:ids[form],su:16,seconds:6,expression:{name:'Mirror of '+form,appearance:'A translucent mirror held by an anchored silhouette'}});targets['restore-'+form]=t('restore-soul-vessel',{subject:ids[form],su:6,seconds:6});}
   const registered=gm(s,{targets});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
-  refresh('projection');s=step(s,'vessel-projection');const first=structuredClone(s.souls.a.manifestations.vessel);refresh('incarnation');
+  // Both source presences must cover the full six-second formation, not merely be active at its start.
+  s.time=Math.max(s.time,s.souls.a.manifestations.projection.until,s.souls.a.manifestations.incarnation.until);s=step(s,'project-soul');s=step(s,'incarnate-soul');s=step(s,'vessel-projection');const first=structuredClone(s.souls.a.manifestations.vessel);
   if(!inherited){reject(s,'vessel-incarnation');continue;}
   const req=q(s,'vessel-incarnation'),second=resolve(s,req,'player');assert.ok(second.result.success,JSON.stringify(second.result));assert.deepEqual(resolve(second.state,req,'player'),second);assert.equal(second.state.souls.a.su,s.souls.a.su-16);assert.equal(second.state.souls.a.essence,s.souls.a.essence-5);s=second.state;
   assert.deepEqual(s.souls.a.manifestations.vessel,first);assert.equal(s.souls.a.manifestations.parallelVessel.anchor,'anchor-2');assert.equal(sv(s).personalVessels.filter(x=>x.presence.active).length,2);reject(s,'vessel-projection');validate(s);
