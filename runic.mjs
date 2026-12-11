@@ -225,9 +225,18 @@ export function runicManifestationPresence(s,a,site,seconds=0,funding=0,applicat
 // An amplified contact reuses the same witnessed native supply grammar.
 // This is one contact, with increased total energy and ordinary supplier
 // wear; never multiply an empty receiver while retaining the old deficit.
+// A charged inscription delivers through its receiving core, regardless
+// of whether the charge was already stored or supplied by a live lattice.
+// Throughput is per ordinary two-second native application interval.
+export function runicConcentrationFits(s,t,p,f){
+ const site=s.runicSites?.[p.site],pattern=s.runicPatterns?.[site?.pattern],core=s.runicLaws?.[pattern?.law]?.cores?.[pattern?.core];
+ if(!core)return true;
+ const charge=(BigInt(p.charge)+BigInt(p.latticeSupply?.charge??0))*BigInt(f);
+ return charge<=BigInt(core.throughput)*BigInt(Math.ceil(t.context.seconds/2));
+}
 export function amplifyLatticeFunding(s,a,t,p,f){
  const bad={reason:'runic-capability'},u=t.runicUse,v=s.runicArtifacts?.[p.site];
- if(!u||u.site!==p.site||!v||!int(f,2,4)||p.apex||p.donor)return bad;
+ if(!u||u.site!==p.site||!v||!int(f,2,4)||p.apex||p.donor||!runicConcentrationFits(s,t,p,f))return bad;
  const total=(BigInt(p.charge)+BigInt(p.latticeSupply?.charge??0))*BigInt(f);
  if(total>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
  const charge=Math.min(v.charge,Number(total)),deficit=Number(total)-charge;
