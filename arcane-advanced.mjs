@@ -137,7 +137,7 @@ export function arcaneManifestationPresence(s,a,m=s.arcane?.[a],seconds=0,spell=
 const members=(id,x)=>[id,...(x.secondary?[x.secondary]:[]),...(x.applications??[])];
 // A differentiated constellation must already know and have witnessed
 // its constituent circuits and apertures; naming an outlet is not proof.
-const outletAssignmentValid=(id,expression,record)=>!own(expression,'outletSpells')||record?.mode==='relay'&&Array.isArray(record.witnessed)&&Array.isArray(record.relayWitnesses)&&expression.outletSpells.every((spell,i)=>members(id,record).includes(spell)&&record.witnessed.includes(spell)&&record.relayWitnesses.includes(i));
+const outletAssignmentValid=(id,expression,record)=>!own(expression,'outletSpells')||record?.mode==='relay'&&Array.isArray(expression.outletSpells)&&Array.isArray(record.witnessed)&&Array.isArray(record.relayWitnesses)&&expression.outletSpells.every((spell,i)=>members(id,record).includes(spell)&&record.witnessed.includes(spell)&&record.relayWitnesses.includes(i));
 const applicationExpression=(s,id,x)=>only(x,['mode','parent','form'])&&x.mode==='application'&&['release','domain'].includes(x.form)&&typeof x.parent==='string'&&x.parent!==id&&s.arcaneSpells[x.parent]?.law===s.arcaneSpells[id]?.law;
 const signatures=(d,form)=>form==='release'?d.personalReleases:d.personalDomains;
 // Ordinary reactivation of a personal foundation reconstructs the same

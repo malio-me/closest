@@ -2482,10 +2482,10 @@ test('a First Arcana cartographer guides witnessed celestial apertures rather th
 test('a furnace-architect evolves a demonstrated Release into differentiated celestial furnaces with real specialized routing',async()=>{
  const {inspectArcaneManifestation,inspectSpellApplication}=await import('./engine.mjs');
  let s=advancedReady(13,currentApexSetup(evolutionSetup('world-devouring-mana-core')));
- s=step(fill(s),'express');s=step(fill(s),'study-wind');
+ s=step(fill(s),'express');s=step(fill(s),'study-wind');s=step(fill(s),'study-vigor');
  let root,member;
  const base=s.arcaneSpells['spell-13'].components;
- [s,root]=await personalManifestationFormula(s,'Twin Hearts of the Star Furnace',base);
+ [s,root]=await personalManifestationFormula(s,'Twin Hearts of the Star Furnace',base.map(k=>k==='light'?'vigor':k));
  [s,member]=await personalManifestationFormula(s,'Breath of the Hollow Star',base.map(k=>k==='flame'?'wind':k));
  s=fill(s);s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  const task=(spell,application,point,fact)=>({location:'yard',progress:0,context:{actorId:'a',description:'Conduct a disclosed distant furnace operation',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[fact]},arcaneUse:{spell,application,point}});
