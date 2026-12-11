@@ -1719,6 +1719,27 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  const compatibleDomain=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='develop-application'&&x.subject===member&&x.expression?.form==='domain'&&x.expression.parent===domain);
  assert.ok(compatibleDomain,JSON.stringify(nativeProgressionOptions(s,'a','player')));assert.equal(compatibleDomain.source,'contextual');
  const domainBranch=step(s,compatibleDomain.targetId);assert.deepEqual(av(domainBranch).advanced.personalDomains[domain].applications,[member]);assert.equal(av(domainBranch).advanced.domain.until,av(s).advanced.domain.until);validate(domainBranch);
+ // The GM registers a practical problem once, not once per expression.
+ // The personally chosen architecture determines the actual spell route.
+ {
+  const {inspectNativeApplications,inspectSpellApplications}=await import('./engine.mjs');
+  const ordinary={...structuredClone(s.targets['cast']),progress:0,context:{...structuredClone(s.targets.cast.context),description:'Open an unfamiliar heat-sensitive lock',uses:1,successFacts:['fact-new-lock-open']},arcaneUse:{spell:'spell-1',application:'heat'}};
+  const reg=gm(s,{facts:{'fact-new-lock-open':{entityId:'mechanism',kind:'fact',text:'The unfamiliar lock opens',discovery:'resolved'}},targets:{'new-lock':ordinary}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+  const state=reg.state,selection={spell:domain,manifestation:'domain'},plan=inspectSpellApplication(state,'a','player','new-lock',selection);
+  assert.ok(plan.ready,JSON.stringify(plan));assert.deepEqual(plan.inputs,{spellApplication:selection});
+  const offered=inspectNativeApplications(state,'a','player').options;assert.ok(offered.some(x=>x.targetId==='new-lock'&&x.inputs.spellApplication?.spell===domain&&x.manifestation==='domain'));
+  assert.ok(inspectSpellApplications(state,'a','player').options.some(x=>x.targetId==='new-lock'&&x.manifestation==='domain'));
+  assert.equal(inspectSpellApplication(state,'a','player','new-lock',{spell:'spell-1',manifestation:'domain'}).ready,false);
+  assert.equal(inspectSpellApplication(state,'a','player','new-lock',{spell:domain,manifestation:'world'}).ready,false);
+  const unknown=structuredClone(state);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='fact-mechanism');assert.equal(inspectSpellApplication(unknown,'a','player','new-lock',selection).ready,false);
+  const dry=structuredClone(state);dry.actors.a.mana=plan.manaCost-1;assert.equal(inspectSpellApplication(dry,'a','player','new-lock',selection).ready,false);
+  const stale=structuredClone(state);stale.time=stale.arcane.a.advanced.domain.until;assert.equal(inspectSpellApplication(stale,'a','player','new-lock',selection).ready,false);
+  const request={...q(state,'new-lock','attempt'),inputs:plan.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.equal(out.result.spellUse.personalDomain,domain);assert.equal(out.result.manaDelta,-plan.manaCost);assert.equal(out.state.time,state.time+plan.seconds);
+  assert.ok(out.state.actors.a.knowledge.includes('fact-new-lock-open'));assert.equal(out.state.targets['new-lock'].context.uses,0);
+  assert.deepEqual(out.state.targets['new-lock'].arcaneUse,ordinary.arcaneUse);assert.deepEqual(Object.keys(out.state.targets),Object.keys(state.targets));
+  assert.deepEqual(resolve(out.state,request,'player'),out);assert.equal(inspectSpellApplication(out.state,'a','player','new-lock',selection).ready,false);validate(out.state);
+ }
  const raise=q(s,'personal-world-raise'),raised=resolve(s,raise,'player');assert.equal(raised.result.success,true,JSON.stringify(raised.result));assert.equal(raised.state.actors.a.mana,s.actors.a.mana-s.arcaneLaws.ac.apex.worldCost-av(s).spells[root].mu);assert.deepEqual(resolve(raised.state,raise,'player'),raised);s=raised.state;
  assert.equal(av(s).apex.world.signature,root);assert.equal(av(s).apex.personalWorlds[root].domain,domain);assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[]);
  reject(s,'personal-world-attach');reject(s,'personal-world-member','arcane-capability','attempt');reject(s,'personal-world-unrelated','arcane-capability','attempt');
@@ -1726,6 +1747,18 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root]);const expiry=s.arcane.a.apex.world.until;
  const worldOptions=nativeProgressionOptions(s,'a','player');assert.ok(worldOptions.some(x=>x.kind==='develop-application'&&x.subject===member&&x.expression?.parent===root));
  const attach=q(s,'personal-world-attach'),developed=resolve(s,attach,'player');assert.equal(developed.result.success,true,JSON.stringify(developed.result));assert.equal(developed.result.arcaneCultivation.developedApplication.form,'world');assert.equal(developed.state.actors.a.mana,s.actors.a.mana-s.arcaneLaws.ac.advanced.integrationCost);assert.equal(developed.state.arcane.a.apex.world.until,expiry);assert.deepEqual(resolve(developed.state,attach,'player'),developed);s=developed.state;reject(s,'personal-world-attach');
+ // The same ordinary disclosed lock can be solved through the learned
+ // World instead of requiring a World-specific authored task.
+ {
+  const ordinary={...structuredClone(s.targets.cast),progress:0,context:{...structuredClone(s.targets.cast.context),uses:1,successFacts:['fact-world-lock-open']},arcaneUse:{spell:'spell-1',application:'heat'}};
+  const reg=gm(s,{facts:{'fact-world-lock-open':{entityId:'mechanism',kind:'fact',text:'The lock responds to the manifested World',discovery:'resolved'}},targets:{'world-lock':ordinary}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+  const state=reg.state,selection={spell:root,manifestation:'world'},p=inspectSpellApplication(state,'a','player','world-lock',selection);assert.ok(p.ready,JSON.stringify(p));
+  assert.equal(inspectSpellApplication(state,'a','player','personal-world-member',{spell:member,manifestation:'domain'}).ready,false);
+  const request={...q(state,'world-lock','attempt'),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.equal(out.result.spellUse.personalWorld,root);assert.equal(out.result.manaDelta,-p.manaCost);assert.equal(out.state.arcane.a.apex.world.until,state.arcane.a.apex.world.until);
+  assert.equal(out.state.targets['world-lock'].context.uses,0);assert.deepEqual(out.state.targets['world-lock'].arcaneUse,ordinary.arcaneUse);assert.ok(out.state.actors.a.knowledge.includes('fact-world-lock-open'));
+  assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ }
  assert.ok(!av(s).spells[root].applications.includes('illuminate'));assert.ok(av(s).spells[member].applications.includes('illuminate'));
  const prepared=inspectSpellApplication(s,'a','player','personal-world-member',member);assert.ok(prepared.ready,JSON.stringify(prepared));const use=q(s,prepared.targetId,prepared.intent),used=resolve(s,{...use,inputs:prepared.inputs},'player');assert.equal(used.result.success,true,JSON.stringify(used.result));assert.equal(used.result.spellUse.personalWorld,root);assert.equal(used.state.actors.a.mana,s.actors.a.mana-prepared.manaCost);s=used.state;
  assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root,member]);validate(s);
