@@ -1200,6 +1200,24 @@ test('a personal Runic threshold consumes real inscription charge and interrupts
  const transmitted=move(reverse.state,'walkThrough');assert.equal(transmitted.result.combat.threshold.passThrough,true);assert.equal(transmitted.result.combat.threshold.signals.length,1);assert.equal(transmitted.result.combat.threshold.relay.transferred,1);assert.equal(transmitted.state.actors.b.combatCoordinates.x,20);assert.equal(transmitted.result.combat.distance,20);assert.equal(transmitted.state.runicArtifacts[site].charge,signalBefore-1);assert.equal(transmitted.state.runicArtifacts[receiver].charge,receiverBefore+1);assert.equal(transmitted.state.runicArtifacts[site].personalThreshold.remaining,1);
  const invalidDirection=structuredClone(transmitted.state);invalidDirection.runicArtifacts[site].personalThreshold.direction={x:0,y:0};assert.throws(()=>validate(invalidDirection),/invalid runic artifact/);
  const expiredSignal=structuredClone(reverse.state);expiredSignal.time=expiredSignal.runicArtifacts[site].personalThreshold.until+1;const noSignal=move(expiredSignal,'walkThrough');assert.equal(noSignal.result.combat.threshold,undefined);
+ // Two physically constructed manifestations can share a route, but
+ // only contacts up to the actual stopping point resolve. Build a
+ // distinct second pattern using already learned native precision.
+ const secondDesign=inspectOriginalRunic(s,'a','player',{name:'The Silver Closing Arch',glyphs:['structure-bind','precision-1'],material:'plate',core:'crystal',personal:true});
+ assert.ok(secondDesign.ready,JSON.stringify(secondDesign));
+ const drafted=resolve(s,{...q(s,secondDesign.targetId),inputs:secondDesign.inputs},'player');assert.ok(drafted.result.success,JSON.stringify(drafted.result));let ordered=drafted.state;
+ while(ordered.runic.a.patterns[secondDesign.patternId]<rv(ordered).patterns[secondDesign.patternId].requiredPractice)ordered=step(ordered,secondDesign.patternId+'-practice');
+ ordered=step(ordered,secondDesign.patternId+'-inscribe');ordered=step(ordered,secondDesign.patternId+'-charge');ordered=step(ordered,secondDesign.patternId+'-use-0','attempt');
+ const arch=secondDesign.siteId;
+ const paired=gm(ordered,{targets:{'arch-charge':t('charge-core',arch,{amount:20}),'walk-to-arch':route('a',{x:10,y:0},{x:15,y:0}),'walk-to-gate':route('a',{x:15,y:0},{x:10,y:0}),'arm-arch':t('inscribe-personal-threshold',arch,{amount:1,appearance:'A silver arch of folded inscriptions',point:{x:15,y:0},seconds:4}),'ordered-signal':t('inscribe-personal-threshold',site,{amount:2,appearance:seal.runic.appearance,point:{x:10,y:0},seconds:4,relay,mode:'signal'})}});
+ assert.equal(paired.result.status,'committed',JSON.stringify(paired.result));ordered=step(paired.state,'arch-charge');
+ const reverseStart=ordered;
+ let forwardStart=move(ordered,'walkBack').state;
+ const armBoth=n=>{n=step(n,'walk-to-arch','attempt');n=step(n,'arm-arch');n=step(n,'walk-to-gate','attempt');return step(n,'ordered-signal');};
+ const forwardArmed=armBoth(forwardStart),forwardCharge=forwardArmed.runicArtifacts[receiver].charge,orderedHit=move(forwardArmed,'walkThrough');
+ assert.equal(orderedHit.result.combat.threshold.site,arch);assert.equal(orderedHit.result.combat.threshold.signals.length,1);assert.equal(orderedHit.result.combat.threshold.signals[0].site,site);assert.equal(orderedHit.state.actors.b.combatCoordinates.x,15);assert.equal(orderedHit.state.runicArtifacts[receiver].charge,forwardCharge+1);assert.equal(orderedHit.state.runicArtifacts[site].personalThreshold.remaining,1);
+ const reverseArmed=armBoth(reverseStart),reverseCharge=reverseArmed.runicArtifacts[receiver].charge,firstStop=move(reverseArmed,'walkBack');
+ assert.equal(firstStop.result.combat.threshold.site,arch);assert.equal(firstStop.result.combat.threshold.signals,undefined);assert.equal(firstStop.state.actors.b.combatCoordinates.x,15);assert.equal(firstStop.state.runicArtifacts[receiver].charge,reverseCharge);assert.equal(firstStop.state.runicArtifacts[site].personalThreshold.remaining,2);
  const program=resolve(s,q(s,'signal-seal'),'player');assert.ok(program.result.success,JSON.stringify(program.result));s=program.state;
  assert.deepEqual(s.runicArtifacts[site].personalThreshold.relay,relay);assert.equal(s.runicArtifacts[site].personalThreshold.contacts,2);
  const beforeSource=s.runicArtifacts[site].charge,beforeReceiver=s.runicArtifacts[receiver].charge;
@@ -1250,6 +1268,19 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  network=step(network,'lattice-heat','attempt');
  assert.deepEqual(network.runicArtifacts[root].personalLattice.witnessedApplications[other],['warm']);
  const ready=nativeProgressionOptions(network,'a','player').find(x=>x.kind==='develop-lattice-reserve'&&x.subject===root&&x.other===other);assert.ok(ready);
+ // A disposable ownership fixture isolates the independent artificer's
+ // existing growth scheduler; it must commit a real paid preparation,
+ // not receive an automatic lattice or be told which reserve to choose.
+ let autonomous=structuredClone(network);autonomous.actors.a.controller='world';
+ autonomous.actors.a.agency={personality:{ambition:95,diligence:90,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ autonomous.goods.stocks.a={};
+ const beforeNpc=autonomous.runicArtifacts[root].charge;
+ let selected;
+ for(let i=0;i<6&&!autonomous.runicArtifacts[root].personalLattice.reserve;i++){
+  const action=resolve(autonomous,q(autonomous,'a','npc-turn'),'world');assert.equal(action.result.status,'committed',JSON.stringify(action.result));autonomous=action.state;validate(autonomous);
+  if(action.result.runicCultivation?.kind==='develop-lattice-reserve')selected=action;
+ }
+ assert.ok(selected,JSON.stringify(autonomous.runicArtifacts[root].personalLattice));assert.ok([member,other].includes(autonomous.runicArtifacts[root].personalLattice.reserve));assert.equal(autonomous.runicArtifacts[root].charge,beforeNpc-4);assert.equal(autonomous.runicArtifacts[root].personalLattice.until,expiry);
  const requested=q(network,ready.targetId),configured=resolve(network,requested,'player');assert.ok(configured.result.success,JSON.stringify(configured.result));assert.deepEqual(resolve(configured.state,requested,'player'),configured);
  assert.equal(configured.state.runicArtifacts[root].personalLattice.reserve,other);assert.equal(configured.state.runicArtifacts[root].charge,network.runicArtifacts[root].charge-4);
  assert.equal(configured.state.runicArtifacts[root].personalLattice.until,expiry);validate(configured.state);
