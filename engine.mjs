@@ -4445,6 +4445,30 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    }
   }
  }
+ // A divided figure's missing echo is worth rebuilding only if it
+ // restores a presently unavailable casting route on a known opponent.
+ // The repair consumes its own turn and reserve; never grant an attack
+ // or synthesize a successful roll in the preview.
+ if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+  const actorId=q.actorId,m=s.arcane?.[actorId],seen=new Set();
+  for(const option of nativeOptions){
+   const c=option.arcaneCast;if(!c?.projection||c.outlet||!c.opponent||!awareness.threats.has(c.opponent))continue;
+   const root=c.projection===true?c.spell:c.projection,slot=['sustained','parallelSustained'].find(k=>m?.middle?.[k]?.spell===root&&m.middle[k].echo===null);
+   const v=slot&&m.middle[slot],division=m?.middle?.personalProjections?.[root]?.division,pos=a.combatCoordinates;
+   if(!v||!division||!pos||pos.location!==a.location||seen.has(root))continue;
+   const current=composeCombat(s,actorId,option,awareness),echo=composeCombat(s,actorId,{arcaneCast:{...c,outlet:1}},awareness);
+   if(!current||!echo)continue;
+   const check=(state,cast)=>planAction({...state,targets:{...state.targets,[cast.id]:cast.target}},{...q,targetId:cast.id,intent:'attempt'},principal);
+   if(check(s,current).reason!=='combat-out-of-reach')continue;
+   const t={location:a.location,progress:0,arcane:{law:m.law,kind:'restore-projection-outlet',subject:root,expression:{outlet:1},seconds:6,dc:8}};
+   const id='native-training-'+hash(['arcane',t]).slice(0,32),planning={...s,targets:{...s.targets,[id]:t}};
+   const p=planAction(planning,{...q,targetId:id,intent:'cultivate-arcane'},principal);if(p.reason)continue;
+   const preview={...s,time:s.time+p.action.seconds,actors:{...s.actors,[actorId]:{...a,mana:a.mana-p.action.cost}},arcane:{...s.arcane,[actorId]:{...m,middle:{...m.middle,[slot]:{...v,echo:{x:pos.x+division.offset.x,y:pos.y+division.offset.y}}}}}};
+   if(check(preview,echo).reason)continue;
+   seen.add(root);if(!s.targets[id])growth.targets[id]=t;
+   growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-restoration',motive:'survival',priority:20,repeat:true,done:false});
+  }
+ }
  // A rival who was actually attacked through a projected outlet can
  // attempt to cut that observed tether. Do not search current opposing
  // positions or private learned forms: stale observations simply fail
