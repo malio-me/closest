@@ -1239,6 +1239,30 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  const learnedLight=runicManifestationPresence(s,'a',member,2,0,'illuminate'),unlearnedWarm=runicManifestationPresence(s,'a',member,2,0,'warm');assert.equal(learnedLight.control,unlearnedWarm.control+1);assert.equal(learnedLight.outputPercent,unlearnedWarm.outputPercent+5);assert.equal(learnedLight.masteredApplication,'illuminate');assert.equal(unlearnedWarm.masteredApplication,undefined);
  const corrupt=structuredClone(s);corrupt.runicArtifacts[root].personalLattice.witnessedApplications[member].push('impossible');assert.throws(()=>validate(corrupt),/invalid runic artifact/);
  const evolved=resolve(s,q(s,'lattice-evolve'),'player');assert.ok(evolved.result.success,JSON.stringify(evolved.result));s=evolved.state;assert.equal(s.runicArtifacts[root].personalLattice.conduit,true);assert.equal(s.runicArtifacts[root].personalLattice.until,expiry);reject(s,'lattice-evolve');
+ // Develop a distinct backup topology from real witnessed local members.
+ // The existing root continues to coordinate; the reserve only funds a
+ // demonstrated application when the root cannot cover its deficit.
+ let network=step(s,'lattice-charge');
+ const networkOptions=nativeProgressionOptions(network,'a','player');
+ const attachReserve=networkOptions.find(x=>x.kind==='develop-personal-lattice'&&x.subject===root&&x.other===other);
+ assert.ok(attachReserve,JSON.stringify(networkOptions));network=step(network,attachReserve.targetId);
+ const premature=nativeProgressionOptions(network,'a','player').find(x=>x.kind==='develop-lattice-reserve'&&x.subject===root&&x.other===other);assert.equal(premature,undefined);
+ network=step(network,'lattice-heat','attempt');
+ assert.deepEqual(network.runicArtifacts[root].personalLattice.witnessedApplications[other],['warm']);
+ const ready=nativeProgressionOptions(network,'a','player').find(x=>x.kind==='develop-lattice-reserve'&&x.subject===root&&x.other===other);assert.ok(ready);
+ const requested=q(network,ready.targetId),configured=resolve(network,requested,'player');assert.ok(configured.result.success,JSON.stringify(configured.result));assert.deepEqual(resolve(configured.state,requested,'player'),configured);
+ assert.equal(configured.state.runicArtifacts[root].personalLattice.reserve,other);assert.equal(configured.state.runicArtifacts[root].charge,network.runicArtifacts[root].charge-4);
+ assert.equal(configured.state.runicArtifacts[root].personalLattice.until,expiry);validate(configured.state);
+ const fallback=structuredClone(configured.state);fallback.runicArtifacts[root].charge=1;fallback.runicArtifacts[member].charge=0;
+ const supplied=prepareRunicUse(fallback,{actorId:'a'},task);assert.equal(supplied.reason,undefined,JSON.stringify(supplied));assert.equal(supplied.latticeSupply.site,other);assert.equal(supplied.presence.foundation,root);
+ const rootBefore=fallback.runicArtifacts[root].charge,otherBefore=fallback.runicArtifacts[other].charge,otherWear=fallback.runicArtifacts[other].integrity;
+ // The earlier contextual light exercise was consumed; use a newly
+ // disclosed exercise through the same ordinary action and owner.
+ const backupReg=gm(fallback,{targets:{'backup-light':context(member,'illuminate'),'backup-warm':context(member,'warm')}});assert.equal(backupReg.result.status,'committed',JSON.stringify(backupReg.result));
+ const backupReq=q(backupReg.state,'backup-light','attempt'),backup=resolve(backupReg.state,backupReq,'player');assert.ok(backup.result.success,JSON.stringify(backup.result));assert.equal(backup.result.runeUse.latticeSupply.site,other);assert.equal(backup.state.runicArtifacts[other].charge,otherBefore-normal.charge);assert.equal(backup.state.runicArtifacts[other].integrity,otherWear-1);assert.equal(backup.state.runicArtifacts[root].charge,rootBefore);assert.deepEqual(resolve(backup.state,backupReq,'player'),backup);validate(backup.state);
+ assert.equal(prepareRunicUse(backupReg.state,{actorId:'a'},backupReg.state.targets['backup-warm']).reason,'runic-capability');
+ const damaged=structuredClone(backupReg.state);damaged.runicArtifacts[other].integrity=0;assert.equal(prepareRunicUse(damaged,{actorId:'a'},task).reason,'runic-capability');
+ const badReserve=structuredClone(configured.state);badReserve.runicArtifacts[root].personalLattice.reserve='site-1';assert.throws(()=>validate(badReserve),/invalid runic artifact/);
  const dry=structuredClone(step(s,'lattice-charge'));dry.runicArtifacts[member].charge=0;const supply=prepareRunicUse(dry,{actorId:'a'},task);assert.equal(supply.reason,undefined,JSON.stringify({supply,root:dry.runicArtifacts[root],member:dry.runicArtifacts[member],presence:runicManifestationPresence(dry,'a',member),normal,clock:dry.time}));assert.equal(supply.latticeSupply.site,root);assert.equal(supply.latticeSupply.charge,normal.charge);assert.equal(supply.charge,0);
  // Isolate the selection policy with a competing equivalent local field:
  // this fixture duplicates the existing physical shape, not gameplay proof.
