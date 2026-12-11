@@ -1311,6 +1311,16 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  // not just the unchanged deficit of an empty member.
  const {applyRunicUse,amplifyLatticeFunding}=await import('./runic.mjs');
  const amplified=amplifyLatticeFunding(dry,'a',task,supply,2);assert.equal(amplified.reason,undefined,JSON.stringify(amplified));
+ const {runicConcentrationFits}=await import('./runic.mjs');
+ assert.equal(runicConcentrationFits(dry,task,supply,2),true);
+ // Lower receiver throughput in this disposable calculation only;
+ // adequate donor charge cannot bypass the same receiving bottleneck.
+ const bottleneck=structuredClone(dry);
+ const receivingPattern=bottleneck.runicPatterns[bottleneck.runicSites[member].pattern];
+ bottleneck.runicLaws[receivingPattern.law].cores[receivingPattern.core].throughput=normal.charge;
+ assert.equal(runicConcentrationFits(bottleneck,task,supply,2),false);
+ assert.equal(amplifyLatticeFunding(bottleneck,'a',task,supply,2).reason,'runic-capability');
+
  assert.equal(amplified.charge+amplified.latticeSupply.charge,2*(supply.charge+supply.latticeSupply.charge));assert.equal(amplified.latticeSupply.site,root);
  // A locally funded ordinary application can still draw on the actual
  // conduit when concentration exceeds its own core's current balance.
@@ -1357,6 +1367,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   duel.targets.reciprocal={location:'yard',progress:0,context:{...c('rival',2,0),requiresKnowledge:['fact-manual']},arcaneUse:{spell:'spell-6',application:'heat'},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
   duel.actors.rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
   const native=prepareRunicUse(duel,{actorId:'a'},duel.targets.networkAttack);assert.equal(native.reason,undefined,JSON.stringify(native));assert.equal(native.donor,other);assert.ok(native.donorCharge>0);
+  const comparisonOpening=structuredClone(duel);
   duel.runicArtifacts[root].charge=native.charge;duel.runicArtifacts[other].charge=native.donorCharge;validate(duel);
   const request=q(duel,'networkAttack','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
   assert.equal(out.state.time,duel.time+2);assert.equal(out.state.revision,duel.revision+2);assert.equal(out.state.runicArtifacts[root].charge,0);assert.equal(out.state.runicArtifacts[other].charge,0);
@@ -1365,6 +1376,67 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   assert.equal(out.state.runic.a.order,duel.runic.a.order);assert.ok(out.state.actors.rival.mana<duel.actors.rival.mana);assert.equal(out.state.targets.networkAttack.context.uses,0);
   assert.deepEqual(resolveEncounter(out.state,request,'player'),{state:out.state,result:out.result});validate(out.state);
   console.log('Earned Runic network versus Circle VI '+JSON.stringify({output:out.result.combat.offense.potentialDamage,damage:out.result.combat.damage,replyDamage:out.result.combat.exchange.reaction.damage,rootCharge:native.charge,donorCharge:native.donorCharge,elapsed:2,health:{runic:out.state.actors.a.living.health.hp,arcane:out.state.actors.rival.living.health.hp}}));
+  // Compare the same independent artificer and mage using a genuinely
+  // attained higher-load inscription, not an arbitrary Order multiplier.
+  let advanced=comparisonOpening;
+  const advancedId='combat-calibrated',glyphs=['thermal-radiate','precision-6','reinforcement-3','efficiency-2'];
+  const pattern={law:'ra',name:'Calibrated Radiant Furnace',glyphs,material:'plate',core:'crystal'};
+  const attack={...context(advancedId,'radiate'),combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+  const targets={
+   ['draft-'+advancedId]:t('draft-pattern',advancedId),['practice-'+advancedId]:t('practice-pattern',advancedId),
+   ['inscribe-'+advancedId]:t('inscribe',advancedId),
+   'advanced-charge':t('charge-core',advancedId,{amount:20}),
+   'advanced-use':context(advancedId,'radiate'),
+   'advanced-calibrate':t('calibrate-artifact',advancedId),
+   'advanced-attach':t('develop-personal-lattice',root,{other:advancedId,seconds:4}),
+   'advanced-attack':attack,
+   'advanced-overload':{...attack,combat:{...attack.combat,investment:2}}
+  };
+  for(const glyph of glyphs)if(!advanced.targets['study-'+glyph])targets['study-'+glyph]=t('study-glyph',glyph);
+  const registered=gm(advanced,{entities:{[advancedId]:entity(pattern.name)},runicPatterns:{[advancedId]:pattern},runicSites:{[advancedId]:{location:'yard',pattern:advancedId}},targets});
+  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));advanced=registered.state;
+  for(const glyph of glyphs)advanced=study(advanced,glyph);
+  advanced=step(advanced,'draft-'+advancedId);
+  while(advanced.runic.a.patterns[advancedId]<rv(advanced).patterns[advancedId].requiredPractice)advanced=step(advanced,'practice-'+advancedId);
+  advanced=step(advanced,'inscribe-'+advancedId);
+  advanced=step(advanced,'advanced-charge');advanced=step(advanced,'advanced-use','attempt');
+  advanced=step(advanced,'advanced-calibrate');
+  advanced=step(advanced,'advanced-charge');advanced=step(advanced,'advanced-charge');
+  advanced=step(advanced,'advanced-attach');
+  assert.ok(advanced.runicArtifacts[advancedId].proven);
+  assert.ok(advanced.runicArtifacts[advancedId].calibration.level>=1);
+  const {runicConcentrationFits}=await import('./runic.mjs');
+  const plan=prepareRunicUse(advanced,{actorId:'a'},attack);
+  assert.equal(plan.reason,undefined,JSON.stringify(plan));
+  assert.ok(advanced.runicArtifacts[advancedId].charge>=2*plan.charge);
+  assert.ok(advanced.runicArtifacts[advancedId].integrity>=2*plan.wear);
+  assert.equal(runicConcentrationFits(advanced,attack,plan,2),false);
+  const overload=resolve(advanced,q(advanced,'advanced-overload','attempt'),'player');
+  assert.notEqual(overload.result.status,'committed');assert.deepEqual(overload.state,advanced);
+  // The same physical delivery, with and without actual paid lattice
+  // activation. Re-establish witnessed danger after the workshop interval.
+  const measured=[];
+  for(const manifested of [false,true]){
+   let opening=structuredClone(advanced);
+   if(manifested)opening=step(opening,'lattice-raise');
+   const probe=resolve(opening,q(opening,'probe','attempt'),'player');
+   assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));opening=probe.state;
+   const payment=prepareRunicUse(opening,{actorId:'a'},attack);
+   assert.equal(payment.reason,undefined,JSON.stringify(payment));assert.equal(!!payment.presence,manifested);
+   const request=q(opening,'advanced-attack','attempt'),exchange=resolveEncounter(opening,request,'player');
+   assert.equal(exchange.result.status,'committed',JSON.stringify(exchange.result));
+   assert.equal(exchange.state.time,opening.time+2);
+   assert.equal(exchange.state.runicArtifacts[advancedId].charge,opening.runicArtifacts[advancedId].charge-payment.charge);
+   assert.equal(exchange.state.runicArtifacts[advancedId].integrity,opening.runicArtifacts[advancedId].integrity-payment.wear);
+   assert.equal(exchange.state.runicArtifacts[root].charge,opening.runicArtifacts[root].charge);
+   assert.equal(exchange.state.actors.rival.living.health.hp,opening.actors.rival.living.health.hp-exchange.result.combat.damage);
+   assert.deepEqual(resolveEncounter(exchange.state,request,'player'),exchange);validate(exchange.state);
+   measured.push({manifested,output:exchange.result.combat.offense.potentialDamage,damage:exchange.result.combat.damage,replyDamage:exchange.result.combat.exchange?.reaction?.damage??0,charge:payment.charge,wear:payment.wear,elapsed:exchange.state.time-opening.time});
+  }
+  assert.ok(measured[0].output>out.result.combat.offense.potentialDamage,JSON.stringify(measured));
+  assert.ok(measured[1].output>measured[0].output,JSON.stringify(measured));
+  console.log('Earned calibrated Runic delivery versus Circle VI '+JSON.stringify(measured));
+
  }
  const noField=structuredClone(dry);noField.time=expiry;assert.ok(prepareRunicUse(noField,{actorId:'a'},task).reason);
  const depleted=structuredClone(s);depleted.runicArtifacts[root].charge=0;assert.equal(runicManifestationPresence(depleted,'a',member),null);
