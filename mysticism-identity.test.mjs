@@ -204,7 +204,7 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  s.targets.radiance=t('manifest',{dc:1,expression:{owner:a,name:'Sun of the silent choir',appearance:'A wreath of suspended golden bells emitting a single radiant note',capability:'radiance',channel:'spiritual'}});
  s.targets.askRadiance=t('petition',{purpose:'manifestation',mission:'radiance',dc:1});
  step(a,'cultivate-mysticism','askRadiance','player');step(g,'cultivate-mysticism','answer','gm');
- step(a,'cultivate-mysticism','radiance','player');s.targets.road={location:'temple',progress:0,travel:{to:'bank',cost:1,seconds:4,knowledge:'fact-shrine'}};
+ step(a,'cultivate-mysticism','radiance','player');s.targets.replenish=t('prepare-rite',{amount:3,dc:1});step(a,'cultivate-mysticism','replenish','player');s.targets.road={location:'temple',progress:0,travel:{to:'bank',cost:1,seconds:4,knowledge:'fact-shrine'}};
  step(a,'move','road','player');s.actors.b.location='bank';s.actors.a.combatCoordinates={location:'bank',x:0,y:0};s.actors.b.combatCoordinates={location:'bank',x:45,y:0};
  s.targets.spar={location:'bank',progress:0,context:{actorId:a,description:'Known local sparring opponent',seconds:5,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:b,damage:1,damageKind:'kinetic'}};
  validate(s);

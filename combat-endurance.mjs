@@ -1,6 +1,7 @@
 // Sustained combat uses existing native recovery actions, not a second regeneration engine.
 // The catalogue and NPC scoring share a read-only description of local recovery routes.
 import {equipmentCondition} from './crafted-equipment.mjs';
+import {bladeDeployment} from './martial-depth.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -151,10 +152,13 @@ export function ownedCombatCosts(s,a,p){
   add('equipment-integrity',weapon.wear,equipmentCondition(s,weapon.item)?.remaining,weapon.item);
  }
  add('vital',p.technique?.cost,s.martial?.[a]?.vital);
+ const technique=p.technique,warrior=s.martial?.[a];
+ if(technique?.personalBlade&&warrior){const b=bladeDeployment(s,warrior,technique.technique);if(b){add('personal-blade-uses',technique.bladeUses,b.remaining,b.technique);if(technique.capturedForce)add('captured-force',technique.capturedForce,b.captured,b.technique);}}
  add('vital',p.martial?.p?.vitalCost,s.martial?.[a]?.vital);
  add('vital',p.transmutation?.vital,s.martial?.[a]?.vital);
  const soul=s.souls?.[a],space=s.dimensional?.[a],genesis=s.transmutation?.[a],covenant=s.covenant?.[a],sacred=s.mysticism?.[a],div=s.divineFirmaments?.[a];
  add('SU',p.soulAccess?.su,soul?.su);add('SU',p.soul?.p?.su,soul?.su);
+ if(p.soulAccess?.consume)add('soul-origin-uses',1,soul?.origins?.[p.soulAccess.consume]?.remaining,p.soulAccess.consume);
  // A repeatable invested spiritual application requires strictly more
  // coherence than its expenditure; leave the final functional unit intact.
  add('soul-coherence',p.soulAccess?.coherence,Number.isSafeInteger(soul?.coherence)?Math.max(0,soul.coherence-1):undefined);

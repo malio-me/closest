@@ -8,7 +8,7 @@ const positive=x=>Number.isSafeInteger(x)&&x>0;
 export function combatExpenditure(p){
  const entries=[],add=(resource,amount,owner='actor')=>{if(positive(amount))entries.push({resource,amount,owner});};
  add('mana',p.action.cost);add('stamina',p.exertion?.cost);add('equipment-integrity',p.combat?.weapon?.wear,p.combat?.weapon?.item);
- add('vital',p.technique?.cost);add('SU',p.soulAccess?.su);add('soul-coherence',p.soulAccess?.coherence);
+ add('vital',p.technique?.cost);if(p.technique?.personalBlade){add('personal-blade-uses',p.technique.bladeUses,p.technique.bladeRoot??p.technique.technique);add('captured-force',p.technique.capturedForce,p.technique.bladeRoot??p.technique.technique);}add('SU',p.soulAccess?.su);add('soul-coherence',p.soulAccess?.coherence);if(p.soulAccess?.consume)add('soul-origin-uses',1,p.soulAccess.consume);
  const rune=p.runicUse;
  if(rune?.apex){for(const x of rune.costs){add('runic-charge',x.charge,x.site);add('runic-integrity',x.wear,x.site);}}
  else if(rune){add('runic-charge',rune.charge,rune.site);add('runic-integrity',rune.wear,rune.site);add('runic-charge',rune.donorCharge,rune.donor);if(rune.donor)add('runic-integrity',1,rune.donor);if(rune.latticeSupply){add('runic-charge',rune.latticeSupply.charge,rune.latticeSupply.site);add('runic-integrity',1,rune.latticeSupply.site);}}

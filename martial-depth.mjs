@@ -155,7 +155,7 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
  const aptitude=aptitudeGrade(s,q.actorId,{kind:'study-technique'});const precision={F:0,E:0,D:1,C:2,B:3,A:5,S:8,SS:12}[aptitude]??0;
  const l=s.martialLaws[m.law],inherited=l.aptitudes||l.refinementLaw?martialTraitBonuses(s,q.actorId,l,{kind:'study-technique'}).control:0;
  const presence=!x.personalBlade&&!u.scope&&['strike','area','guard'].includes(t.combat?.kind)?bladeManifestationPresence(s,q.actorId,t.context.seconds):null;
- const result={technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited+(presence?.control??0),...(presence?{presence}:{}),...(x.personalBlade?{personalBlade:true,bladeUses,bladeApplication:u.application,...(x.bladeConcept?.form?.kind==='reliquary'&&t.combat?.kind==='strike'?{capturedForce:bladeExpression(m,u.technique).captured}:{})}:{})};
+ const result={technique:u.technique,cost,modifier:x.modifier+apex.modifier+mastery.modifier+precision+inherited+(presence?.control??0),...(presence?{presence}:{}),...(x.personalBlade?{personalBlade:true,bladeRoot:bladeDeployment(s,m,u.technique).technique,bladeUses,bladeApplication:u.application,...(x.bladeConcept?.form?.kind==='reliquary'&&t.combat?.kind==='strike'?{capturedForce:bladeExpression(m,u.technique).captured}:{})}:{})};
  if(!own(u,'scope'))return result;
  const a=q.actorId,scope=s.worldScopes[u.scope],guard=t.combat?.kind==='guard',force=embodiedCapability(s,a).force;
  if(s.embodiedAscension!==true||!scope||!scopeContains(s,u.scope,t.location)||!s.actors[a].knowledge.includes(scope.fact)||force<=1||!m.mc01?.apex?.completed.includes(u.application))return {reason:'technique-capability'};

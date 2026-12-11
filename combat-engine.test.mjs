@@ -1692,3 +1692,17 @@ test('attained Genesis repair and owned divine reservoir recovery participate in
  s.transmutation.a.proofs.push('tissue');actor.living.health.hp=100;assert.equal(recoveryDefinition(s,'a',heal),null);
  actor.living.health.hp=40;actor.living.health.maxHp=100000;assert.equal(recoveryUrgency(s,'a',hd,hp),1);
 });
+
+
+test('personal manifestation funding uses the exact active blade root and finite soul origin, not the total of parallel expressions',()=>{
+ const s={actors:{a:{mana:1000}},martial:{a:{vital:1000,personalBlades:{technique:'root',remaining:7,captured:40},parallelBlades:[{technique:'parallel',remaining:100}]}},martialTechniques:{root:{personalBlade:'a'},branch:{personalBlade:'a',bladeConcept:{shared:true,parent:'root'}},parallel:{personalBlade:'a'}},souls:{a:{su:100,coherence:100,origins:{one:{remaining:1},other:{remaining:100}}}}};
+ const p={action:{cost:0},technique:{technique:'branch',personalBlade:true,bladeRoot:'root',bladeUses:6,cost:5}};
+ assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'personal-blade-uses',site:'root'}]});
+ assert.ok(combatExpenditure(p).some(x=>x.resource==='personal-blade-uses'&&x.amount===6&&x.owner==='root'));
+ s.martial.a.personalBlades.remaining=5;assert.equal(fundingCeiling(s,'a',p).uses,0);
+ const captured={action:{cost:0},technique:{technique:'root',personalBlade:true,bladeRoot:'root',bladeUses:1,cost:5,capturedForce:40}};
+ assert.deepEqual(fundingCeiling(s,'a',captured),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'captured-force',site:'root'}]});
+ const origin={action:{cost:0},soulAccess:{su:5,coherence:1,consume:'one'}};
+ assert.deepEqual(fundingCeiling(s,'a',origin),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'soul-origin-uses',site:'one'}]});
+ assert.ok(combatExpenditure(origin).some(x=>x.resource==='soul-origin-uses'&&x.amount===1&&x.owner==='one'));
+});
