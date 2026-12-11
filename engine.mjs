@@ -4190,7 +4190,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     const task=s.targets[goal.targetId];
     if(goal.done||goal.intent!=='attempt'||goal.inputs||task?.secret||task?.combat||task?.location!==a.location||task.context?.actorId!==actorId||!field.members.includes(task.runicUse?.site))continue;
     const request={actorId,targetId:goal.targetId,intent:'attempt'};
-    if(planAction(s,request,principal).reason!=='runic-capability'||planAction(preview,request,principal).reason)continue;
+    if(planAction(s,request,principal).reason!=='runic-capability'||npcApplicationAlternative(s,actorId,goal.targetId,principal,applicationMethods())||planAction(preview,request,principal).reason)continue;
     add('runic',x.target,id,goal.motive,goal.priority);break;
    }
   }
