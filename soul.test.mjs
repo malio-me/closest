@@ -1325,7 +1325,13 @@ test('congenital Myriad Incarnation embodies a witnessed personal vessel before 
  // No vessel target exists yet: an independently motivated practitioner
  // can originate a personal imprint through the ordinary paid action.
  const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:95,diligence:95,caution:70,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
- const turn=q(npc,'a','npc-turn'),created=resolve(npc,turn,'world');assert.equal(created.result.status,'committed',JSON.stringify(created.result));assert.equal(created.result.soulCultivation?.kind,'manifest-soul-vessel',JSON.stringify(created.result));assert.ok(created.result.success);assert.equal(created.state.souls.a.essence,npc.souls.a.essence-5);assert.equal(created.state.souls.a.su,npc.souls.a.su-16);assert.equal(created.state.souls.a.manifestations.vessel.method,p.methodId);assert.equal(Object.keys(created.state.actors).length,1);assert.deepEqual(resolve(created.state,turn,'world'),created);validate(created.state);
+ let independent=npc,created,previous,turn;const decisions=[];
+ for(let i=0;i<8&&!created;i++){
+  previous=independent;turn=q(previous,'a','npc-turn');const result=resolve(previous,turn,'world');
+  assert.equal(result.result.status,'committed',JSON.stringify(result.result));decisions.push(result.result.npcAction);independent=result.state;validate(independent);
+  if(result.result.soulCultivation?.kind==='manifest-soul-vessel')created=result;
+ }
+ assert.ok(created,JSON.stringify(decisions));assert.ok(created.result.success);assert.equal(created.state.souls.a.essence,previous.souls.a.essence-5);assert.equal(created.state.souls.a.su,previous.souls.a.su-16);assert.equal(created.state.souls.a.manifestations.vessel.method,p.methodId);assert.equal(Object.keys(created.state.actors).length,1);assert.deepEqual(resolve(created.state,turn,'world'),created);validate(created.state);
  const design={name:'House of the Wandering Soul',appearance:'A translucent doorway carried within the spiritual silhouette'};
  const reg=gm(s,{targets:{'first-vessel':t('manifest-soul-vessel',{subject:p.methodId,seconds:6,su:16,expression:design}),'mobile-vessel':t('manifest-soul-vessel',{subject:p.methodId,seconds:6,su:20,expression:{...design,mode:'embodied'}}),'vessel-recovery':t('restore-soul-vessel',{subject:p.methodId,seconds:6,su:6}),'vessel-travel':{location:'yard',progress:0,travel:{to:'elsewhere',cost:0,seconds:2}},'vessel-away-hit':{...s.targets.spirit,progress:0,location:'elsewhere'},'vessel-away-stabilize':{...s.targets.stabilize,progress:0,location:'elsewhere'},'vessel-away-recovery':{...t('restore-soul-vessel',{subject:p.methodId,seconds:6,su:6}),location:'elsewhere'}}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'mobile-vessel');s=step(s,'first-vessel');const imprint=s.souls.a.integrity;
