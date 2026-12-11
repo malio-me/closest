@@ -1076,3 +1076,32 @@ test('distinct body-bound Martial foundations specialise actual kinetic resistan
   }
  }
 });
+
+test('independent Martial courier originates a personal movement expression and earns its role evidence through scheduled duty',async()=>{
+ const {inspectOriginalTechnique,nextNpcTurn}=await import('./engine.mjs');
+ const {bodyRoleWitness}=await import('./martial-depth.mjs');
+ const {manifestationLocomotion,prepareCombat}=await import('./combat.mjs');
+ let s=awake(true,null,true,true);
+ s.actors.a.controller='world';s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.a.agency={personality:{ambition:35,diligence:90,caution:65,compassion:60,sociability:25},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:s.time}};
+ const design={name:'Thread of the Returning Road',application:'strike',pathways:[],manifestation:'body',bodyForm:{focus:'stride',appearance:'Silver threads of condensed Vital Force following the courier’s footsteps'}};
+ assert.throws(()=>inspectOriginalTechnique(s,'a','player',design),/unauthorized/);
+ const p=inspectOriginalTechnique(s,'a','gm',design);assert.ok(p.ready,JSON.stringify(p));
+ const request={...q(s,p.targetId),inputs:p.inputs},created=resolve(s,request,'gm');assert.ok(created.result.success,JSON.stringify(created.result));assert.deepEqual(resolve(created.state,request,'gm'),created);s=created.state;
+ const k=p.techniqueId;assert.equal(s.martial.a.depth.techniques[k].proven,false);
+ const add=(state,id,intent='cultivate-martial')=>{state.actors.a.agency.goals.push({id:'courier-'+state.revision+'-'+id,targetId:id,intent,motive:'duty',priority:100,repeat:false,done:false});};
+ const turn=(state,id)=>{state.time=Math.max(state.time,state.actors.a.agency.routine.nextAt);validate(state);const request=nextNpcTurn(state,'world');assert.ok(request,JSON.stringify({id,time:state.time,next:state.actors.a.agency.routine.nextAt}));const out=resolve(state,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,id);assert.deepEqual(resolve(out.state,request,'world'),out);validate(out.state);return out;};
+ while(s.martial.a.depth.techniques[k].practice<4){add(s,k+'-study');s=turn(s,k+'-study').state;}
+ add(s,k+'-prove');s=turn(s,k+'-prove').state;assert.ok(s.martial.a.depth.techniques[k].proven);
+ add(s,'fill');s=turn(s,'fill').state;
+ const reg=gm(s,{targets:{'courier-raise':t('raise-personal-blades',{subject:k,vitalCost:10,seconds:3,dc:8})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ add(s,'courier-raise');const before=s.martial.a.vital;s=turn(s,'courier-raise').state;assert.equal(s.martial.a.vital,before-12);
+ const expiry=s.martial.a.personalBlades.until,motor=manifestationLocomotion(s,'a').find(x=>x.foundation===k);assert.ok(motor);
+ const route={location:'yard',progress:0,context:{actorId:'a',description:'Carry a time-sensitive dispatch along the known road',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:motor.speed*10,y:0},requires:['movement'],repeatable:true}};
+ const plan=prepareCombat(s,{actorId:'a',intent:'attempt'},route,2);assert.equal(plan.manifestationMotion?.foundation,k,JSON.stringify(plan));
+ const registered=gm(s,{targets:{'courier-road':route}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ add(s,'courier-road','attempt');const arrived=turn(s,'courier-road');s=arrived.state;
+ assert.equal(arrived.result.combat.moved,true);assert.equal(arrived.result.combat.manifestationMotion?.foundation,k);assert.equal(s.actors.a.combatCoordinates.x,route.combat.to.x);
+ assert.ok(bodyRoleWitness(s,'a',k,'Emerging',expiry));assert.equal(s.martial.a.personalBlades.remaining,3);assert.equal(s.martial.a.personalBlades.until,expiry);assert.equal(s.martial.a.depth.techniques[k].bladeRefined,undefined);validate(s);
+});
