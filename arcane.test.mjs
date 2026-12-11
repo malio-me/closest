@@ -1787,6 +1787,15 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
   {
    let duel=structuredClone(n);duel.actors.b.knowledge.push(duel.arcaneSpells[root].manual);
    const target=t('resist-world-layer',{subject:'spell-15',seconds:6,expression:{owner:'a',foundation:root,form:'sustained',spell:'spell-8'}});
+   // The affected mage has no need for a bespoke registered exercise.
+   const choices=state=>nativeProgressionOptions(state,'b','defender').filter(x=>x.kind==='resist-world-layer');
+   const portable=choices(duel).find(x=>x.subject==='spell-15');assert.ok(portable,JSON.stringify(choices(duel)));assert.deepEqual(portable.expression,target.arcane.expression);
+   const secret=structuredClone(duel);secret.actors.b.knowledge=secret.actors.b.knowledge.filter(k=>k!==duel.arcaneSpells[root].manual);assert.deepEqual(choices(secret),[]);
+   const stale=structuredClone(duel);stale.actors.a.location='astral';assert.deepEqual(choices(stale),[]);
+   const expiredLayer=structuredClone(duel);expiredLayer.time=original.until-5;assert.deepEqual(choices(expiredLayer),[]);
+   const pReq={...q(duel,portable.targetId),actorId:'b'},pOut=resolve(duel,pReq,'defender');assert.ok(pOut.result.success,JSON.stringify(pOut.result));assert.equal(pOut.result.manaDelta,-portable.manaCost);
+   assert.deepEqual(pOut.state.arcane.b.middle.sustained,original);assert.equal(pOut.state.arcane.a.apex.world.overwritten,undefined);assert.equal(pOut.state.arcane.a.apex.world.until,duel.arcane.a.apex.world.until);
+   assert.ok(!prepareArcaneUse(pOut.state,{actorId:'b'},spellTask).reason);assert.deepEqual(resolve(pOut.state,pReq,'defender'),pOut);validate(pOut.state);
    const reg=gm(duel,{targets:{'restore-own-layer':target}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));duel=reg.state;
    const {prepareArcane}=await import('./arcane.mjs');
    const request={...q(duel,'restore-own-layer'),actorId:'b'},plan=prepareArcane(duel,request,target);
