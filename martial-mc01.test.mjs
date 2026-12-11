@@ -1014,5 +1014,36 @@ test('distinct body-bound Martial foundations specialise actual kinetic resistan
   const expired=structuredClone(s);expired.time=expired.martial.a.personalBlades.until;assert.equal(bladeManifestationPresence(expired,'a'),null);assert.equal(manifestationResistance(expired,'a','kinetic'),null);assert.equal(manifestationLocomotion(expired,'a').some(x=>x.foundation===k),false);
   assert.equal(option(s),undefined);
   const duplicate={...design,name:'A renamed copy'};assert.equal(inspectOriginalTechnique(s,'a','player',duplicate).ready,false);
+  if(focus==='guard'){
+   // A shell that learns to shed protection and become swift after
+   // absorbing a genuinely supernormal impact. This is a different
+   // operation, not a larger constant or an extra energy pool.
+   const evolution={name:'The Tortoise that Became the Wind',manifestation:'body',application:'strike',pathways:[],bodyForm:{focus:'guard',appearance:'A shell unfolding into streams of condensed Vital Force',evolves:k,response:'stride'}};
+   assert.equal(inspectOriginalTechnique(s,'a','player',evolution).ready,false);
+   const {embodiedCapability}=await import('./native-durability.mjs');
+   s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+   s.actors.b={controller:'defender',location:'yard',mana:10,attribute:Math.max(1000,4*(embodiedCapability(s,'a').reflexes??0)+1000),proficiency:0,living:ordinaryHuman('Independent sparring partner'),knowledge:[],combatCoordinates:{location:'yard',x:1,y:0}};
+   const resistance=manifestationResistance(s,'a','kinetic').resistance;
+   const blow=(name,damage,kind='kinetic')=>({location:'yard',progress:0,context:{actorId:'b',description:name,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage,damageKind:kind}});
+   const reg=gm(s,{targets:{'shell-contact':blow('Real shell contact',resistance),'shell-turn':blow('Actual responsive shell contact',resistance),'shell-faint':blow('Ordinary light contact',1),'shell-magic':blow('Unmatched magical contact',1,'magical'),'shell-repeat':blow('Second kinetic contact',1)}});
+   assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+   const hit=(state,id)=>{const request={...q(state,id,'attempt'),actorId:'b'},out=resolve(state,request,'defender');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.combat.hit,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'defender'),out);validate(out.state);return out;};
+   const contact=hit(s,'shell-contact');s=contact.state;assert.equal(contact.result.combat.intrinsicProtection?.manifestation?.foundation,k);
+   assert.equal(inspectOriginalTechnique(s,'a','player',evolution).ready,false);
+   s.time=s.martial.a.personalBlades.until;s=step(s,'fill');s=step(s,'m0');s=step(s,'r0');s=step(s,'fill');
+   const learned=inspectOriginalTechnique(s,'a','player',evolution);assert.ok(learned.ready,JSON.stringify(learned));
+   const made=resolve(s,{...q(s,learned.targetId),inputs:learned.inputs},'player');assert.ok(made.result.success,JSON.stringify(made.result));s=made.state;const child=learned.techniqueId;
+   while(s.martial.a.depth.techniques[child].practice<4)s=step(s,child+'-study');s=step(s,child+'-prove');s=step(s,'fill');
+   const raise=n=>nativeProgressionOptions(n,'a','player').find(x=>x.kind==='raise-personal-blades'&&x.subject===child),current=n=>view(n,'a','player').martial.personalManifestations.find(x=>x.id===child);
+   const activation=raise(s);assert.ok(activation);const before=s.martial.a.vital;s=step(s,activation.targetId);assert.equal(s.martial.a.vital,before-18);const expiry=current(s).until;
+   assert.equal(current(s).activeFocus,'guard');assert.equal(current(s).remaining,3);
+   // Insufficient or unmatched contact cannot trigger the change.
+   const weak=hit(s,'shell-faint');assert.equal(weak.result.combat.intrinsicProtection?.transition,undefined);assert.equal(current(weak.state).activeFocus,'guard');
+   const magic=hit(s,'shell-magic');assert.equal(magic.result.combat.intrinsicProtection?.transition,undefined);assert.equal(current(magic.state).activeFocus,'guard');
+   const turned=hit(s,'shell-turn');s=turned.state;assert.deepEqual(turned.result.combat.intrinsicProtection.transition,{foundation:child,from:'guard',to:'stride',remaining:2,until:expiry});
+   assert.equal(current(s).activeFocus,'stride');assert.equal(current(s).remaining,2);assert.equal(current(s).until,expiry);assert.equal(manifestationResistance(s,'a','kinetic'),null);assert.ok(bladeManifestationPresence(s,'a').motionPercent>0);assert.equal(rank(s),6);
+   const repeated=hit(s,'shell-repeat');s=repeated.state;assert.equal(repeated.result.combat.intrinsicProtection?.transition,undefined);assert.equal(current(s).remaining,2);
+   s.time=expiry;s=step(s,'fill');s=step(s,raise(s).targetId);assert.equal(current(s).activeFocus,'guard');assert.equal(current(s).remaining,3);assert.equal(s.martialTechniques[child].bodyForm.evolves,k);validate(s);
+  }
  }
 });
