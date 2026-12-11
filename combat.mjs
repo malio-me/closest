@@ -26,6 +26,7 @@ import {trackingDefinition,prepareTracking} from './combat-pursuit.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
 import {genesisManifestationPresence} from './transmutation-advanced.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
+import {reconcileProjectionDisplacement} from './arcane-middle.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
@@ -195,12 +196,14 @@ export function applyReposition(s,q,p,success){
  if(!success)return {kind:'reposition',moved:false};
  const a=s.actors[q.actorId],threshold=!p.spatialExchange?interceptRunicThreshold(s,q.actorId,p.from,p.to):null,to=threshold?.point??p.to;a.combatCoordinates={location:a.location,...to};
  delete a.combatGuard;clearGroupMovement(s,q.actorId);
+ const projectionLoss=reconcileProjectionDisplacement(s,q.actorId,p.from);
  const m=p.mount;
  if(m){
-  const b=s.actors[m.beast];b.mana-=m.cost;if(m.staminaCost)b.living.health.stamina-=m.staminaCost;
+  const b=s.actors[m.beast],from=position(s,m.beast);b.mana-=m.cost;if(m.staminaCost)b.living.health.stamina-=m.staminaCost;
   b.combatCoordinates={location:b.location,...to};delete b.combatGuard;clearGroupMovement(s,m.beast);
+  projectionLoss.push(...reconcileProjectionDisplacement(s,m.beast,from));
  }
- return {kind:'reposition',moved:true,from:p.from,to:{...to},distance:threshold?distance(p.from,to):p.distance,arrivedAt:s.time,...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.manifestationMotion?{manifestationMotion:p.manifestationMotion}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
+ return {kind:'reposition',moved:true,from:p.from,to:{...to},distance:threshold?distance(p.from,to):p.distance,arrivedAt:s.time,...(projectionLoss.length?{projectionLoss}:{}),...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.manifestationMotion?{manifestationMotion:p.manifestationMotion}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
 }
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
@@ -362,7 +365,7 @@ export function applyControl(s,q,p,success){
  if(p.mode==='devour-vital')return base;
  if(p.mode==='displace-intent'){
   const path=displacementPath(s,a,b,p.route,p.displacement.direction);if(!path||!samePoint(path.from,p.displacement.from)||!samePoint(path.to,p.displacement.to)||activeControl(s,a)||activeControl(s,b))return {...base,established:false};
-  const victim=s.actors[b];victim.combatCoordinates={location:victim.location,...path.to};delete victim.combatGuard;clearGroupMovement(s,b);return {...base,displacement:path};
+  const victim=s.actors[b];victim.combatCoordinates={location:victim.location,...path.to};delete victim.combatGuard;clearGroupMovement(s,b);const projectionLoss=reconcileProjectionDisplacement(s,b,path.from);return {...base,displacement:path,...(projectionLoss.length?{projectionLoss}:{})};
  }
  if(p.mode==='surrender'){
   s.actors[a].combatSurrender={recipient:b,targetId:q.targetId,receipt:q.requestId,revision:s.revision,until:p.until};
