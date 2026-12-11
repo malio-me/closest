@@ -2793,7 +2793,7 @@ function earlyReaction(s,q,p){
  const staminaDelta=(after.living.health.stamina??0)-(before.living.health.stamina??0);
  // Only the player's actual resource changes and visible response are
  // projected, not the opponent's reserve, roll or undisclosed capability.
- return {state:out.state,simultaneous,report:{actorId:b,kind:c.kind,at:out.state.time,...(cue==='visible-preparation'?{awareness:cue}:{}),...(manaDelta?{ownManaDelta:manaDelta}:{}),...(staminaDelta?{ownStaminaDelta:staminaDelta}:{}),...((after&&out.state.souls?.[q.actorId]?.su)!==s.souls?.[q.actorId]?.su?{ownSoulDelta:out.state.souls[q.actorId].su-s.souls[q.actorId].su}:{}),...(c.kind==='strike'?{hit:c.hit,damage:c.damage,...(c.armor?{ownArmor:c.armor}:{})}:['guard','control'].includes(c.kind)?{mode:c.mode,established:c.established,...(c.disarmed?{disarmed:c.disarmed}:{})}:c.kind==='reinforce'?{established:c.established,...(c.established?{until:c.until}:{})}:{moved:c.moved,...(c.moved?{to:c.to}:{})})}};
+ return {state:out.state,simultaneous,report:{actorId:b,kind:c.kind,at:out.state.time,...(cue==='visible-preparation'?{awareness:cue}:{}),...(manaDelta?{ownManaDelta:manaDelta}:{}),...(staminaDelta?{ownStaminaDelta:staminaDelta}:{}),...((after&&out.state.souls?.[q.actorId]?.su)!==s.souls?.[q.actorId]?.su?{ownSoulDelta:out.state.souls[q.actorId].su-s.souls[q.actorId].su}:{}),...(c.kind==='strike'?{hit:c.hit,damage:c.damage,...(c.armor?{ownArmor:c.armor}:{})}:['guard','control'].includes(c.kind)?{mode:c.mode,established:c.established,...(c.disarmed?{disarmed:c.disarmed}:{})}:c.kind==='reinforce'?{established:c.established,...(c.established?{until:c.until}:{})}:{moved:c.moved,...(c.moved?{to:c.to,...(c.spatialExchange?{spatialExchange:c.spatialExchange}:{})}:{})})}};
 }
 // In-scene NPC institutional responses reuse the same registered actions and owners.
 // Only the trusted GM can select these responses; autonomous scheduling is unchanged.
@@ -5029,7 +5029,9 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  }
  // A personal reference competes with ordinary movement, guard and
  // strikes in open encounters using existing observed-threat geometry.
- if(tactical&&!a.wildlife&&!held&&!strategic&&awareness.threats.size&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+ if(tactical&&!a.wildlife&&!held&&!strategic&&awareness.threats.size){
+  // An authored attack is a preference, not a prohibition on moving.
+  // An infeasible or too-slow attack must not hide a paid spatial response.
   for(const option of npcSpatialExchanges(s,q.actorId)){
    const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
    const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;

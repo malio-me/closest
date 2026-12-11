@@ -275,6 +275,43 @@ test('a personal spatial marker actually exchanges places with its owner through
   const expired=structuredClone(independent);expired.time=m(expired).spatialMark.until;
   const ordinaryTurn=nextNpcTurn(expired,'world');assert.ok(ordinaryTurn);const normal=resolve(expired,ordinaryTurn,'world');assert.equal(normal.result.combat.spatialExchange,undefined);assert.equal(normal.state.actors.a.combatCoordinates.x,40);assert.equal(normal.state.actors.a.agency.goals[0].done,true);
  }
+ // A wounded spatial practitioner with an existing offensive intention
+ // can choose a faster paid retreat from a separately earned Arcane
+ // attack. The slow intention is not a compulsory action.
+ {
+  const {ready:arcReady,currentArcaneSetup,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+  const {resolveEncounter}=await import('./engine.mjs');
+  let mage=arcReady(currentArcaneSetup());
+  for(const group of ['channel','node','junction','affinity','formation'])mage=arcStep(mage,group+'-1');
+  mage=arcFill(arcStep(mage,'circle-1'));
+  let duel=structuredClone(out.state);
+  const entities={},facts={};
+  for(const [id,x] of Object.entries(mage.world.entities))if(!duel.world.entities[id]){const {revision,...rest}=x;entities[id]=rest;}
+  for(const [id,x] of Object.entries(mage.world.facts))if(!duel.world.facts[id]){const {revision,...rest}=x;facts[id]=rest;}
+  const registered=resolve(duel,{requestId:'join-spatial-mage',campaignId:duel.campaignId,expectedRevision:duel.revision,rulesVersion:duel.rulesVersion,intent:'gm-register',inputs:{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));duel=registered.state;
+  duel.time=Math.max(duel.time,mage.time);
+  duel.actors.b={...structuredClone(mage.actors.a),location:'east',controller:'caster',combatCoordinates:{location:'east',x:1,y:0}};duel.arcane={b:structuredClone(mage.arcane.a)};
+  const actor=duel.actors.a;actor.controller='world';actor.living.health.hp=Math.ceil(actor.living.health.maxHp*0.4);actor.living.health.stamina=actor.living.health.maxStamina;
+  actor.agency={personality:{ambition:0,diligence:80,caution:100,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  duel.world.entities['known-mage']={kind:'person',name:'Known mage',summary:'Observed local opponent',links:[{kind:'actor',id:'b'}],revision:duel.revision};
+  duel.world.facts['fact-known-mage']={entityId:'known-mage',kind:'fact',text:'Known mage',discovery:'narrative',revision:duel.revision};actor.knowledge.push('fact-known-mage');
+  const context=(actorId,description,seconds,cost=0)=>({actorId,description,dc:1,cost,seconds,uses:1,requiresKnowledge:[],successFacts:[]});
+  duel.targets['mage-probe']={location:'east',progress:0,context:context('b','Probe the spatial practitioner',1),combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',repeatable:true}};
+  const observed=resolve(duel,{...req(duel,'mage-probe','attempt'),actorId:'b'},'caster');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
+  duel.targets['slow-response']={location:'east',progress:0,context:context('a','Considered physical retaliation',10,1),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};
+  duel.actors.a.agency.goals.push({id:'slow-response',targetId:'slow-response',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false});
+  duel.targets['mage-attack']={location:'east',progress:0,context:{...context('b','Paid flame circuit',6),requiresKnowledge:['fact-manual']},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-1',application:'heat'}};
+  validate(duel);
+  const marker=m(duel).spatialMark,uses=marker.remaining,before=m(duel).sru,history=m(duel).personalMarks[expression.id].exchanges,hp=duel.actors.a.living.health.hp,mu=duel.actors.b.mana;
+  const request={...req(duel,'mage-attack','attempt'),actorId:'b'},battle=resolveEncounter(duel,request,'caster');assert.equal(battle.result.status,'committed',JSON.stringify(battle.result));
+  const response=battle.result.combat.exchange?.reaction;
+  assert.equal(response?.kind,'reposition',JSON.stringify(battle.result));assert.equal(response.spatialExchange,expression.id);assert.equal(response.to.x,40);assert.equal(battle.result.combat.interrupted,'combat-out-of-reach');assert.equal(battle.result.combat.damage,0);
+  assert.equal(battle.state.time,duel.time+4);assert.equal(battle.state.actors.a.living.health.hp,hp);
+  assert.equal(m(battle.state).spatialMark.remaining,uses-1);assert.equal(m(battle.state).personalMarks[expression.id].exchanges,history+1);assert.ok(m(battle.state).sru<before);
+  assert.equal(battle.state.actors.b.mana,mu+battle.result.spellUse.manaDelta);assert.ok(battle.result.spellUse.manaDelta<0);
+  assert.equal(battle.state.actors.a.agency.goals[0].done,false);
+  const replay=resolveEncounter(battle.state,request,'caster');assert.deepEqual(replay.state,battle.state);assert.deepEqual(replay.result,battle.result);validate(battle.state);
+ }
  s=out.state;const until=m(s).spatialMark.until;
  const {spatialManifestationPresence,spatialMarkDestination}=await import('./dimensional.mjs');
  const ordinary=use('fold','east','east'),base=plan(expired,ordinary),enhanced=plan(s,ordinary);assert.equal(base.reason,undefined);assert.equal(enhanced.reason,undefined);assert.equal(base.sru,enhanced.sru);assert.ok(enhanced.strain<base.strain);assert.equal(enhanced.presence.foundation,expression.id);const {manifestationLocomotion}=await import('./combat.mjs');assert.ok(manifestationLocomotion(s,'a').some(x=>x.system==='dimensional'));assert.deepEqual(manifestationLocomotion(expired,'a'),[]);

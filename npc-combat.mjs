@@ -86,7 +86,10 @@ function adaptation(awareness,opponent,traits){
 // reserve balances, hidden actors or remote positions.
 function spatialChange(s,a,c,awareness){
  if(!s.actors[a].combatCoordinates)return null;
- const known=[...awareness.threats.keys()].filter(b=>present(s,a,b)).map(b=>s.actors[b].combatCoordinates).filter(Boolean);
+ // The last witnessed projected contact is also a known danger point,
+ // even when the practitioner's physical body is elsewhere. It is an
+ // observation, not a read of the rival's current private deployment.
+ const known=[...awareness.threats.entries()].filter(([b])=>present(s,a,b)).flatMap(([b,cue])=>[s.actors[b].combatCoordinates,cue.projectionContact?.point]).filter(Boolean);
  if(!known.length)return null;
  const nearest=p=>Math.min(...known.map(x=>Math.hypot(p.x-x.x,p.y-x.y)));
  return nearest(c.to)-nearest(c.from);
