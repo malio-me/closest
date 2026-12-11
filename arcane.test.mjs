@@ -1684,6 +1684,48 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
    const raised=step(out.state,redeploy.targetId);assert.equal(raised.arcane.a.advanced.domain.until,remaining);assert.deepEqual(raised.arcane.a.advanced.personalDomains,history);
    assert.equal(refractDomainContact(raised,'b','c',null,impact).physical.onSuccess.damage,40);validate(raised);
   }
+  // A witnessed open plane can evolve into a one-way closed Domain:
+  // external-to-internal spell contact is opposed on every actual edge.
+  // The original plane must first be lowered and the new geometry paid.
+  {
+   let closed=fill(structuredClone(screen));
+   const original=structuredClone(closed.arcane.a.advanced.personalDomains[one]),until=closed.arcane.a.advanced.domain.until;
+   const expression2={...expression,name:'Orchard of the Sheltered Dawn',appearance:'A closed crown of prismatic living boughs',enclosure:[{x:-15,y:8},{x:-15,y:-8}]};
+   const evolution={kind:'develop-domain-screen',subject:one,expression:expression2};
+   const inspect=(state,design=evolution)=>inspectArcaneManifestation(state,'a','player',design);
+   assert.equal(inspect(closed).ready,false);
+   const lower=nativeProgressionOptions(closed,'a','player').find(x=>x.kind==='lower-domain-screen'&&x.subject===one);
+   assert.ok(lower);closed=step(closed,lower.targetId);
+   const unwitnessed=structuredClone(closed);unwitnessed.arcane.a.advanced.personalDomains[one].screen.contacts=0;
+   assert.equal(inspect(unwitnessed).ready,false);
+   assert.equal(inspect(closed,{...evolution,expression:{...expression2,enclosure:[{x:-15,y:-8},{x:-15,y:8}]}}).ready,false);
+   assert.equal(inspect(closed,{...evolution,expression:{...expression2,from:{x:6,y:-8}}}).ready,false);
+   const plan=inspect(closed);assert.ok(plan.ready,JSON.stringify(plan));assert.equal(plan.manaCost,2*closed.arcaneLaws.ac.advanced.integrationCost+4*av(closed).spells[one].mu);
+   const poor=structuredClone(closed);poor.actors.a.mana=plan.manaCost-1;assert.equal(inspect(poor).ready,false);
+   const request={...q(closed,plan.targetId,plan.intent),inputs:plan.inputs},formed=resolve(closed,request,'player');assert.ok(formed.result.success,JSON.stringify(formed.result));assert.equal(formed.result.manaDelta,-plan.manaCost);assert.deepEqual(resolve(formed.state,request,'player'),formed);closed=formed.state;
+   const learned=closed.arcane.a.advanced.personalDomains[one];assert.deepEqual(learned.witnessed,original.witnessed);assert.equal(learned.screen.contacts,original.screen.contacts);assert.deepEqual(learned.screen.enclosure,expression2.enclosure);
+   assert.equal(closed.arcane.a.advanced.domain.until,until);
+   closed.actors.a.mana=av(closed).capacity;
+   const east=refractDomainContact(closed,'b','c',null,impact);assert.equal(east.physical.onSuccess.damage,40);assert.equal(east.screens[0].boundary,'ingress');assert.equal(east.screens[0].from.x,5);
+   closed.actors.b.combatCoordinates={location:'yard',x:-25,y:0};
+   const west=refractDomainContact(closed,'b','c',null,impact);assert.equal(west.physical.onSuccess.damage,40);assert.equal(west.screens[0].from.x,-15);
+   assert.deepEqual(refractDomainContact(closed,'c','b',null,impact),{physical:impact});
+   closed.actors.b.combatCoordinates={location:'yard',x:-5,y:2};assert.deepEqual(refractDomainContact(closed,'b','c',null,impact),{physical:impact});
+   closed.actors.b.combatCoordinates={location:'yard',x:20,y:0};closed.actors.c.combatCoordinates={location:'yard',x:-25,y:0};
+   assert.deepEqual(refractDomainContact(closed,'b','c',null,impact),{physical:impact});
+   closed.actors.c.combatCoordinates={location:'yard',x:-10,y:0};
+   let counter=structuredClone(closed);
+   counter.actors.b={...structuredClone(screenPeerBody),controller:'defender',combatCoordinates:{location:'yard',x:-20,y:0}};counter.arcane.b=structuredClone(screenPeerArcane);
+   counter.world.entities.screenCaster={kind:'person',name:'Known screen caster',summary:'Local arcanist',links:[{kind:'actor',id:'a'}],revision:counter.revision};
+   counter.world.facts['fact-screen-caster']={entityId:'screenCaster',kind:'fact',text:'Known screen caster',discovery:'narrative',revision:counter.revision};
+   counter.actors.b.knowledge=[...new Set([...counter.actors.b.knowledge,'fact-screen-caster',counter.arcaneSpells[one].manual])];
+   const sever={kind:'sever-domain-screen',subject:'spell-15',expression:{owner:'a',foundation:one,point:{x:-15,y:0}}};
+   const cutPlan=inspectArcaneManifestation(counter,'b','defender',sever);assert.ok(cutPlan.ready,JSON.stringify(cutPlan));
+   const cutRequest={...q(counter,cutPlan.targetId,cutPlan.intent),actorId:'b',inputs:cutPlan.inputs},cut=resolve(counter,cutRequest,'defender');assert.ok(cut.result.success,JSON.stringify(cut.result));assert.equal(cut.result.manaDelta,-cutPlan.manaCost);assert.deepEqual(resolve(cut.state,cutRequest,'defender'),cut);
+   assert.equal(cut.state.arcane.a.advanced.domain.screenOrigin,undefined);assert.equal(cut.state.arcane.a.advanced.domain.until,until);assert.deepEqual(cut.state.arcane.a.advanced.personalDomains[one],closed.arcane.a.advanced.personalDomains[one]);
+   const reweave=nativeProgressionOptions(cut.state,'a','player').find(x=>x.kind==='develop-domain-screen'&&x.subject===one);assert.ok(reweave);assert.deepEqual(reweave.expression,expression2);
+   const restored=step(cut.state,reweave.targetId);assert.equal(restored.arcane.a.advanced.domain.until,until);assert.deepEqual(restored.arcane.a.advanced.personalDomains[one],closed.arcane.a.advanced.personalDomains[one]);validate(restored);
+  }
   screen.time=remaining;screen=step(fill(screen),'lattice-domain');assert.equal(screen.arcane.a.advanced.domain.screenOrigin,undefined);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,2);
   screen=step(screen,'glass-orchard');assert.equal(refractDomainContact(screen,'b','c',null,impact).physical.onSuccess.damage,40);validate(screen);
   // An independently attained mage can disrupt the boundary through a

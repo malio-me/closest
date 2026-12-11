@@ -555,7 +555,7 @@ function contextualTraining(s,actorId){
    if(domain?.screenOrigin&&subject)established('arcane','lower-domain-screen',{subject},3);
    if(arc.apex?.world?.overwritten&&arc.apex.world.signature)established('arcane','release-world-layer',{subject:arc.apex.world.signature},3);
    if(screen){
-    const {name,appearance,from,to}=screen,expression={name,appearance,from,to},target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'develop-domain-screen',subject,expression,seconds:6,dc:8}};
+    const {name,appearance,from,to,enclosure}=screen,expression={name,appearance,from,to,...(enclosure?{enclosure}:{})},target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'develop-domain-screen',subject,expression,seconds:6,dc:8}};
     if(!prepareArcane(s,{actorId},target).reason)established('arcane','develop-domain-screen',{subject,expression},6);
    }
    // Only a known World that is actually suppressing this practitioner's
