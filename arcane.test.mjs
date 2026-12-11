@@ -2611,7 +2611,9 @@ test('a World Magus evolves a personal World of Two Horizons to reconstruct surv
  const inspect=(state,design)=>inspectArcaneManifestation(state,'a','player',design);
  assert.equal(inspect(s,evolution).ready,false);assert.equal(inspect(s,repair).ready,false);
  s=cast(s,'horizon-world-proof',root);assert.equal(inspect(s,evolution).ready,false);assert.equal(inspect(s,repair).ready,false);
- s=cast(s,'horizon-astral-proof',root);assert.deepEqual(s.arcane.a.apex.personalWorlds[root].astralWitnessed,[root]);assert.ok(s.actors.a.knowledge.includes('fact-horizon-trace'));
+ // Astral inquiry uses the established remote action, not the local
+ // alternative-spell selection interface.
+ const astralRequest=q(s,'horizon-astral-proof','attempt'),astral=resolve(s,astralRequest,'player');assert.ok(astral.result.success,JSON.stringify(astral.result));assert.equal(astral.result.spellUse.manifestation,'astral');assert.equal(astral.result.spellUse.personalWorld,root);assert.equal(astral.state.actors.a.mana,s.actors.a.mana+astral.result.manaDelta);assert.deepEqual(resolve(astral.state,astralRequest,'player'),astral);s=astral.state;assert.deepEqual(s.arcane.a.apex.personalWorlds[root].astralWitnessed,[root]);assert.ok(s.actors.a.knowledge.includes('fact-horizon-trace'));
  const until=s.arcane.a.apex.world.until,identity=structuredClone(s.arcane.a.apex.personalWorlds[root]),body=s.actors.a.location;
  const evolved=execute(s,evolution);s=evolved.state;assert.deepEqual(evolved.result.arcaneCultivation.evolvedWorldHorizon,{foundation:root,spell:root,realm:'astral'});
  assert.deepEqual(s.arcane.a.apex.personalWorlds[root],{...identity,horizon:{spell:root,realm:'astral'}});assert.equal(s.arcane.a.apex.world.until,until);assert.equal(s.actors.a.location,body);
@@ -2677,7 +2679,7 @@ test('a novice shapes a personal seed and later earns its sustained evolution wi
   for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);s=step(s,'circle-'+i);
  }
  for(let i=6;i<=7;i++){
-  s=fill(s);s=step(s,'study-'+(i===6?'align':'light'));
+  s=fill(s);if(i===6)s=step(s,'study-align');
   for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);
   for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);s=midProof(s,i);s=step(s,'circle-'+i);
  }
