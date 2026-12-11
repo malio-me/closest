@@ -2398,8 +2398,11 @@ test('a Myriad Element Origin Arcanist builds a non-flame observatory Domain and
  assert.equal(av(s).constitutions.find(x=>x.id===trait).gift,'elements');
  const dismiss=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='dismiss-world'&&x.subject===root);assert.ok(dismiss);
  s=step(s,dismiss.targetId);assert.equal(av(s).apex.world.active,false);assert.deepEqual(s.arcane.a.apex.personalWorlds[root],history);
- const expiredDomain=structuredClone(s);expiredDomain.time=Math.max(s.time,s.arcane.a.advanced.domain.until);
- expiredDomain.actors.a.mana=av(expiredDomain).capacity;validate(expiredDomain);
- const again=nativeProgressionOptions(expiredDomain,'a','player').find(x=>x.kind==='raise-world'&&x.subject===root);assert.ok(again);
- const restored=step(expiredDomain,again.targetId);assert.deepEqual(restored.arcane.a.apex.personalWorlds[root],history);validate(restored);
+ s.time=Math.max(s.time,s.arcane.a.advanced.domain.until);s=fill(s);
+ // At Circle 15 a personal World still requires its actual live Domain.
+ assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='raise-world'&&x.subject===root));
+ const domainAgain=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-domain'&&x.subject===domain);assert.ok(domainAgain);
+ s=step(s,domainAgain.targetId);
+ const again=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-world'&&x.subject===root);assert.ok(again);
+ const restored=step(s,again.targetId);assert.deepEqual(restored.arcane.a.apex.personalWorlds[root],history);validate(restored);
 });
