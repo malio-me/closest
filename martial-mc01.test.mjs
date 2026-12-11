@@ -986,3 +986,33 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  s.actors.b.combatCoordinates.x=12;const swept=use(s,sweepPlan(s,sweep));s=swept.state;assert.equal(conceptRecord(s,sweep).remaining,1);assert.equal(conceptRecord(s,ward).remaining,2);const parallelRecovery=view(s,'a','player').combatOptions.find(x=>x.kind==='recover'&&x.ready);if(parallelRecovery)s=step(s,parallelRecovery.targetId,'attempt');const guardedTogether=use(s,wardPlan(s,ward));s=guardedTogether.state;assert.equal(conceptRecord(s,sweep).remaining,1);assert.equal(conceptRecord(s,ward).remaining,1);s=oppose(s);validate(s);
  const expiredTogether=structuredClone(s);expiredTogether.time=firstUntil;assert.equal(conceptRecord(expiredTogether,sweep).active,false);assert.equal(conceptRecord(expiredTogether,ward).active,true);assert.equal(sweepPlan(expiredTogether,sweep).ready,false);validate(expiredTogether);
 });
+
+test('distinct body-bound Martial foundations specialise actual kinetic resistance or locomotion rather than condensing blades',async()=>{
+ const {inspectOriginalTechnique}=await import('./engine.mjs');
+ const {bladeManifestationPresence}=await import('./martial-depth.mjs');
+ const {manifestationResistance,manifestationLocomotion}=await import('./combat.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ const initial=awake(true,null,true,true);
+ for(const focus of ['guard','stride']){
+  let s=structuredClone(initial);
+  const design={name:focus==='guard'?'The Mountain Tortoise':'The White Stag',manifestation:'body',application:'strike',pathways:[],bodyForm:{focus,appearance:focus==='guard'?'A layered shell of condensed Vital Force':'Pale antlers and swift spectral legs'}};
+  const p=inspectOriginalTechnique(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(s,p.targetId),inputs:p.inputs},out=resolve(s,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;
+  const k=p.techniqueId;
+  while(s.martial.a.depth.techniques[k].practice<4)s=step(s,k+'-study');s=step(s,k+'-prove');s=step(s,'fill');
+  const option=n=>nativeProgressionOptions(n,'a','player').find(x=>x.kind==='raise-personal-blades'&&x.subject===k);
+  assert.equal(bladeManifestationPresence(s,'a'),null);
+  const activation=option(s);assert.ok(activation);const vital=s.martial.a.vital,act=resolve(s,q(s,activation.targetId),'player');assert.ok(act.result.success,JSON.stringify(act.result));s=act.state;validate(s);
+  assert.equal(s.martial.a.vital,vital-12);assert.equal(rank(s),6);
+  const record=view(s,'a','player').martial.personalManifestations.find(x=>x.id===k);
+  assert.equal(record.maximumBlades,undefined);assert.equal(record.maximumDeployments,3);assert.equal(record.remaining,3);assert.deepEqual(record.bodyForm,design.bodyForm);
+  const presence=bladeManifestationPresence(s,'a');assert.equal(presence.foundation,k);assert.equal(presence.outputPercent,0);
+  const locomotion=manifestationLocomotion(s,'a').find(x=>x.system==='martial');assert.ok(locomotion);
+  if(focus==='guard'){assert.equal(presence.structuralPercent,25);assert.equal(presence.motionPercent,0);assert.ok(manifestationResistance(s,'a','kinetic').resistance>intrinsicDurability(s,'a').kinetic);}
+  else{assert.equal(presence.structuralPercent,0);assert.equal(presence.motionPercent,25);assert.equal(manifestationResistance(s,'a','kinetic'),null);}
+  assert.equal(manifestationResistance(s,'a','magical'),null);
+  const expired=structuredClone(s);expired.time=expired.martial.a.personalBlades.until;assert.equal(bladeManifestationPresence(expired,'a'),null);assert.equal(manifestationResistance(expired,'a','kinetic'),null);assert.equal(manifestationLocomotion(expired,'a').some(x=>x.foundation===k),false);
+  assert.equal(option(s),undefined);
+  const duplicate={...design,name:'A renamed copy'};assert.equal(inspectOriginalTechnique(s,'a','player',duplicate).ready,false);
+ }
+});
