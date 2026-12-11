@@ -191,3 +191,29 @@ test('Primordial Adaptive Bloodline primes a second functional modified organ pa
  s.time=primary.until;assert.equal(v(s).adaptation.active,false);assert.equal(v(s).parallelAdaptation.active,true);
  validateTransmutation(s);const forged=structuredClone(s);delete forged.embodiedAscension;assert.throws(()=>validateTransmutation(forged),/invalid Genesis actor/);
 });
+
+
+test('integrated Renewal Heart grows a personal seed heart early; ordinary refined bodies develop a single-organ reserve',async()=>{
+ const {withGenesisRefinement}=await import('./transmutation-refinement.mjs');
+ const {replaceInjuredOrgan,genesisManifestationPresence}=await import('./transmutation-advanced.mjs');
+ const natural=heritage(setup(),'heart-of-unending-renewal'),ordinary=setup();
+ for(const s of [natural,ordinary]){s.transmutationLaws.lt=withGenesisRefinement(l(s));s.embodiedAscension=true;validateTransmutation(s);prepareVII(s);act(s,integration('heart','lung'));refill(s);}
+ const design={id:'seed-of-renewal',owner:'a',name:'Seed of the Everliving Heart',appearance:'A luminous seed heart beside the original',organs:['heart']};
+ const activate=t('grow-renewal-form',{subject:'renewal-seed',expression:design}),regrow=t('regrow-organ',{subject:design.id,organ:'heart'});
+ assert.equal(v(natural).stage.number,7);assert.equal(plan(ordinary,activate).reason,'genesis-capability');
+ assert.equal(plan(natural,t('grow-renewal-form',{subject:'renewal-seed',expression:{...design,organs:['lung']}})).reason,'genesis-capability');
+ const old=natural.goods.stocks.a.biomass,charge=m(natural).gcu,paid=plan(natural,activate);assert.ok(!paid.reason,JSON.stringify(paid));
+ const failed=structuredClone(natural);act(failed,activate,false);assert.equal(m(failed).personalForms,undefined);assert.equal(failed.goods.stocks.a.biomass,old-paid.consume.amount);
+ act(natural,activate);assert.equal(natural.goods.stocks.a.biomass,old-paid.consume.amount);assert.equal(m(natural).gcu,charge-paid.gcu);assert.equal(m(natural).form.remaining,0);assert.equal(m(natural).form.kind,'renewal-seed');assert.equal(plan(natural,use('metamorphic')).reason,'genesis-capability');assert.equal(v(natural).stage.number,7);
+ assert.equal(genesisManifestationPresence(natural,'a').metabolicRelief,1);
+ const impact={onSuccess:{damage:1,damageKind:'kinetic',injury:{site:'heart',description:'Damage to the heart'}}};
+ const hp=natural.actors.a.living.health.hp,hit=replaceInjuredOrgan(natural,'a',impact,true);assert.ok(hit.report);assert.deepEqual(m(natural).form.spares,[]);assert.deepEqual(m(natural).personalForms[design.id].witnessed,['heart']);applyPhysical(natural.actors.a,hit.plan,true);assert.equal(natural.actors.a.living.health.hp,hp-1);assert.equal(genesisManifestationPresence(natural,'a'),null);
+ const material=natural.goods.stocks.a.biomass,replacement=plan(natural,regrow);assert.ok(!replacement.reason,JSON.stringify(replacement));act(natural,regrow);assert.equal(natural.goods.stocks.a.biomass,material-replacement.consume.amount);assert.deepEqual(m(natural).form.spares,['heart']);assert.equal(genesisManifestationPresence(natural,'a').metabolicRelief,2);
+ const corrupted=structuredClone(natural);m(corrupted).form.remaining=1;assert.throws(()=>validateTransmutation(corrupted),/invalid Genesis actor/);
+ const expired=structuredClone(natural);expired.time=m(expired).form.until;assert.equal(genesisManifestationPresence(expired,'a'),null);assert.equal(plan(expired,regrow).reason,'genesis-capability');
+ deepen(ordinary,'regenerative',12);deepen(ordinary,'immune',12);learn(ordinary,'adaptation');refill(ordinary);act(ordinary,adapt('environment'));hazard(ordinary,'environment');
+ deepen(ordinary,'endocrine',16);deepen(ordinary,'integrative',16);learn(ordinary,'refinement');refill(ordinary);act(ordinary,refine('endurance'));refill(ordinary);
+ assert.equal(v(ordinary).stage.number,9);
+ const lung=t('grow-renewal-form',{subject:'renewal-seed',expression:{...design,id:'mist-lung',name:'Mist Lung',organs:['lung']}});
+ assert.ok(!plan(ordinary,lung).reason,JSON.stringify(plan(ordinary,lung)));act(ordinary,lung);assert.deepEqual(m(ordinary).form.spares,['lung']);assert.equal(v(ordinary).stage.number,9);assert.equal(plan(ordinary,use('metamorphic')).reason,'genesis-capability');validateTransmutation(ordinary);
+});
