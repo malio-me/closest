@@ -33,3 +33,18 @@ test('a prepaid sacred blessing powers one registered attack and is consumed eve
  const p=plan(s,strike),q={actorId:a,targetId:'strike',intent:'attempt'},c=prepareCombat(s,q,strike,5,{mysticism:p});assert.equal(c.reason,undefined);assert.equal(c.offense.system,'mysticism');assert.ok(c.offense.potentialDamage>10);
  const reserve=m(s).charge;act(s,strike,a,false);assert.equal(incomingCombat(s,c,false),null);assert.equal(m(s).charge,reserve);assert.equal(s.actors[b].living.health.hp,100);assert.equal(s.mysticismBlessings[a].status,'spent');assert.ok(plan(s,strike).reason);
 });
+
+test('personal benediction concentrates an independently granted blessing using actual charge and cannot substitute for patron consent',()=>{
+ const s=bless(setup());charge(s);
+ const x={...structuredClone(use),mysticismUse:{law:'my',site,personal:{owner:a,name:'Litany of the Last Dawn',focus:2}}};
+ validateMysticismTarget(s,x);s.targets.litany=x;assert.equal(mysticismView(s,a).mysticism.personalBenedictions[0].stage,'Foundation');
+ const original=s.mysticismBlessings.a.modifier,prior=m(s).charge,dp=s.divinities.god.dp;
+ assert.equal(plan(s,x).modifier,original+2);assert.equal(plan(s,x).charge,4);assert.equal(plan(s,x,b).reason,'mysticism-capability');
+ const expired=structuredClone(s);expired.time=expired.mysticismBlessings.a.until;assert.equal(plan(expired,x).reason,'mysticism-capability');
+ const borrowed=structuredClone(s);borrowed.mysticismBlessings.a.source='b';assert.equal(plan(borrowed,x).reason,'mysticism-capability');
+ const empty=structuredClone(s);m(empty).charge=0;assert.equal(plan(empty,x).reason,'mysticism-charge');
+ const forged={...x,combat:{kind:'strike',opponent:b,damage:10,damageKind:'magical'}};assert.throws(()=>validateMysticismTarget(s,forged),/invalid personal benediction/);
+ const failed=act(s,x,a,false);assert.equal(failed.personalBenediction,undefined);assert.equal(failed.chargeSpent,4);assert.equal(m(s).charge,prior-4);assert.equal(s.mysticismBlessings.a.status,'spent');assert.equal(plan(s,x).reason,'mysticism-capability');
+ charge(s);act(s,petition('benediction'));assert.equal(plan(s,x).reason,'mysticism-capability');act(s,answer('decline'),g);assert.equal(plan(s,t('benediction')).reason,'mysticism-capability');approve(s,'benediction');act(s,t('benediction'));const done=act(s,x);assert.equal(done.personalBenediction.name,'Litany of the Last Dawn');assert.equal(done.chargeSpent,4);assert.equal(grade(s),3);assert.equal(s.divinities.god.dp,dp);assert.equal(s.mysticismBlessings.a.status,'spent');
+ s.history={proof:{result:{success:true,mysticism:done}}};assert.equal(mysticismView(s,a).mysticism.personalBenedictions[0].stage,'Emerging');assert.equal(mysticismView(s,a).mysticism.personalBenedictions[0].demonstrations,1);assert.equal(mysticismView(s,b).mysticism,undefined);
+});

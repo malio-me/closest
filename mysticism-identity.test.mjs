@@ -113,3 +113,152 @@ test('congenital Sanctuary Crown establishes an early finite approved field with
  const field=mission(s,'early-field','sanctified'),remaining=m(s).sanctification.remaining;act(s,field,a,false);assert.equal(m(s).sanctification.remaining,remaining-1);
  act(s,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(m(s).sanctification.remaining,0);assert.equal(plan(s,field).reason,'mysticism-capability');validateMysticism(s);
 });
+
+test('Sanctuary Crown may embody the same sacred vessel at a second shrine only with a fresh patron grant',()=>{
+ const s=grant(manifest(),crown);s.embodiedAscension=true;destination(s);act(s,t('dismiss-manifestation'));
+ s.actors.a.location='hill';const atHill=(kind,extra={},location='hill')=>t(kind,{site:'other-shrine',...extra},location);
+ act(s,atHill('prepare-rite',{amount:3}));const begin=atHill('manifest'),ask=atHill('petition',{purpose:'manifestation'}),yes=atHill('answer',{subject:a},'heaven');
+ assert.equal(plan(s,begin).reason,'mysticism-capability');act(s,ask);assert.equal(plan(s,begin).reason,'mysticism-capability');act(s,yes,g);
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(plan(ordinary,begin).reason,'mysticism-capability');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='other-shrine-fact');assert.equal(plan(unknown,begin).reason,'mysticism-capability');
+ const before=m(s).charge,proofs=[...m(s).proofs],dp=s.divinities.god.dp;act(s,begin);assert.equal(m(s).charge,before-8);assert.equal(m(s).manifestation.site,'other-shrine');assert.equal(m(s).vessel.site,site);assert.deepEqual(m(s).proofs,proofs);assert.equal(s.divinities.god.dp,dp);
+ const task={...use,location:'hill',mysticismUse:{law:'my',site:'other-shrine',mode:'manifestation'}},remaining=m(s).manifestation.remaining;act(s,task);assert.equal(m(s).manifestation.remaining,remaining-1);assert.equal(plan(s,{...task,mysticismUse:{law:'my',site,mode:'manifestation'}}).reason,'mysticism-capability');validateMysticism(s);
+});
+
+
+test('a personally shaped sacred passage embodiment requires its exact approved petition and spends the native manifested reserve on real route capability',async()=>{
+ const {prepareTravel,prepareManifestedTravel,localNaturalRoutes}=await import('./travel-law.mjs');
+ const {consumeSacredTraversal}=await import('./mysticism-middle.mjs');
+ const s=setup('SS');s.mysticismLaws.my=withMysticismRefinement(s.mysticismLaws.my);s.embodiedAscension=true;
+ bless(s);charge(s);approve(s,'intercession',b);act(s,t('offer-intercession'));act(s,t('accept-intercession'),b);rite(s,'vessel','form-vessel');charge(s);
+ assert.equal(grade(s),5);
+ const form=t('manifest',{expression:{owner:a,name:'Lotus of the Pilgrim',appearance:'A trail of radiant lotus petals carrying the pilgrim over the current',capability:'swim-current'}});
+ const rival=t('manifest',{expression:{...form.mysticism.expression,name:'Other form',capability:'climb-rock'}});
+ s.targets.form=form;s.targets.rival=rival;validateMysticism(s);
+ assert.equal(plan(s,form).reason,'mysticism-capability');approve(s,'manifestation');assert.equal(plan(s,form).reason,'mysticism-capability');
+ act(s,answer('decline'),g);const petitionExact=t('petition',{purpose:'manifestation',mission:'form'});
+ act(s,petitionExact);assert.equal(plan(s,form).reason,'mysticism-capability');act(s,answer(),g);
+ assert.equal(plan(s,rival).reason,'mysticism-capability');assert.equal(plan(s,t('manifest')).reason,'mysticism-capability');
+ const paid=plan(s,form),failed=structuredClone(s);assert.ok(!paid.reason,JSON.stringify(paid));act(failed,failed.targets.form,a,false);assert.equal(failed.mysticismRequests.a.status,'spent');assert.equal(m(failed).manifestation,undefined);assert.equal(m(failed).charge,m(s).charge-paid.charge);
+ const out=act(s,form);assert.equal(out.personalManifestation.name,'Lotus of the Pilgrim');assert.equal(grade(s),6);assert.equal(s.mysticismRequests.a.status,'spent');
+ const route={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:10,requires:['movement'],natural:['swim-current'],knowledge:'shrine-fact'}};
+ s.targets.route=route;assert.equal(prepareTravel(s.actors.a,route,s).reason,'racial-capability');
+ const traversal=prepareManifestedTravel(s.actors.a,route,s);assert.ok(!traversal.reason,JSON.stringify(traversal));assert.equal(traversal.sacredTraversal.mission,'form');assert.ok(localNaturalRoutes(s,a).find(x=>x.targetId==='route').available);
+ const wrong={...route,travel:{...route.travel,natural:['climb-rock']}};assert.equal(prepareManifestedTravel(s.actors.a,wrong,s).reason,'racial-capability');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=[];assert.equal(prepareManifestedTravel(unknown.actors.a,route,unknown).reason,'route-unknown');
+ const injured=structuredClone(s);injured.actors.a.living.health.injuries=[{id:'wound',site:'leg',description:'Injured leg',blocks:['exertion']}];assert.equal(prepareManifestedTravel(injured.actors.a,route,injured).reason,'racial-capability');
+ const expired=structuredClone(s);expired.time=m(expired).manifestation.until-5;assert.equal(prepareManifestedTravel(expired.actors.a,route,expired).reason,'racial-capability');
+ const revoked=structuredClone(s);act(revoked,t('revoke-authority',{subject:a},'heaven'),g);assert.equal(prepareManifestedTravel(revoked.actors.a,route,revoked).reason,'racial-capability');
+ const before=m(s).manifestation.remaining,chargeBefore=m(s).charge;s.time+=traversal.action.seconds;s.actors.a.location=traversal.to;s.actors.a.mana-=traversal.action.cost;
+ const receipt=consumeSacredTraversal(s,a,traversal.sacredTraversal);assert.equal(receipt.remaining,before-1);assert.equal(m(s).charge,chargeBefore);assert.equal(s.actors.a.location,'bank');
+ assert.equal(mysticismView(s,a).mysticism.manifestation.personal.name,'Lotus of the Pilgrim');validateMysticism(s);
+});
+
+test('independent sacred petitioner and patron manifest, cross and evolve a witnessed personal route capability through actual transactions',async()=>{
+ const {currentFixture,resolve,validate,nativeProgressionOptions,inspectCombatComposition}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const trained=grant(setup('SS'),wings);trained.mysticismLaws.my=withMysticismRefinement(trained.mysticismLaws.my);trained.embodiedAscension=true;
+ bless(trained);charge(trained);approve(trained,'intercession',b);act(trained,t('offer-intercession'));act(trained,t('accept-intercession'),b);rite(trained,'vessel','form-vessel');fill(trained);
+ let s={...currentFixture('sacred-personal-journey'),...trained,revision:1,history:{},targets:{}};
+ s.mysticismSites.shrine.fact='fact-shrine';for(const actor of Object.values(s.actors))actor.knowledge=actor.knowledge.map(k=>k==='shrine-fact'?'fact-shrine':k);
+ s.world={gm:'gm',entities:{shrine:{kind:'temple',name:'Pilgrim shrine',summary:'Known shrine',links:[],revision:1}},facts:{'fact-shrine':{entityId:'shrine',kind:'fact',text:'Known sacred shrine and local paths',discovery:'narrative',revision:1}}};
+ s.divinities.god={origin:'traditional',dp:7,revision:1};
+ for(const id of Object.keys(s.actors)){const x=s.actors[id];Object.assign(x,{controller:id===a?'world':id===g?'world':id,attribute:100,proficiency:0,living:{...ordinaryHuman(id),...x.living,...(id===g?{origin:'divine'}:{})}});}
+ const agency=goals=>({personality:{ambition:100,diligence:100,caution:80,compassion:80,sociability:50},relationships:{},goals,memory:[],consents:[],shareable:[],carePolicy:'never'});
+ s.actors.a.agency=agency([{id:'journey',targetId:'river',intent:'move',motive:'duty',priority:90,repeat:false,done:false}]);
+ s.actors.god.agency=agency([]);
+ const form=t('manifest',{dc:1,expression:{owner:a,name:'River petals',appearance:'Luminous petals beneath the feet',capability:'swim-current'}});
+ s.targets.form=form;
+ s.targets.answer=t('answer',{subject:a,dc:1},'heaven');s.targets.decline=t('decline',{subject:a,dc:1},'heaven');
+ s.targets.river={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:4,requires:['movement'],natural:['swim-current'],knowledge:'fact-shrine'}};
+ s.targets.return={location:'bank',progress:0,travel:{to:'temple',cost:1,seconds:4,knowledge:'fact-shrine'}};
+ s.targets.obstruction={location:'temple',progress:0,context:{actorId:a,description:'Remove a fallen stone bridge',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:['fact-shrine'],successFacts:[]}};
+ s.targets.gap={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:4,requiresCompletion:'obstruction',knowledge:'fact-shrine'}};
+ s.targets.evolved=t('manifest',{dc:1,expression:{owner:a,name:'Bridge of the pilgrim',appearance:'A translucent bridge woven from luminous petals',capability:'bridge',evolves:'form',route:'gap'}});
+ s.targets.dismiss=t('dismiss-manifestation',{dc:1});
+ validate(s);
+ const req=(who,intent,targetId)=>({requestId:'sacred-'+s.revision+'-'+who,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:who,intent,targetId});
+ const step=(who,intent,targetId,principal='world')=>{const q=req(who,intent,targetId),out=resolve(s,q,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,principal),out);return out.result;};
+ const ask=step(a,'npc-turn',a);assert.equal(ask.mysticism.kind,'petition');assert.equal(s.mysticismRequests.a.mission,'form');
+ assert.equal(s.mysticismRequests.a.status,'pending');assert.equal(resolve(s,req(g,'cultivate-mysticism','answer'),'player').result.reason,'unauthorized');
+ step(g,'cultivate-mysticism','decline','gm');assert.equal(s.mysticismRequests.a.status,'declined');assert.equal(plan(s,s.targets.form).reason,'mysticism-capability');
+ // The actor's new chosen request remains separate from the patron's decision.
+ step(a,'npc-turn',a);step(g,'cultivate-mysticism','answer','gm');
+ const formed=step(a,'npc-turn',a);assert.equal(formed.mysticism.personalManifestation.name,'River petals');
+ const before=m(s).manifestation.remaining;
+ const cross=step(a,'npc-turn',a);assert.equal(cross.movement.sacredTraversal.mission,'form');assert.equal(m(s).manifestation.remaining,before-1);assert.equal(s.actors.a.location,'bank');
+ // Exercise ordinary and evolved expressions as the same independent owner.
+ const x=s.actors.a;delete x.agency;x.controller='player';
+ step(a,'move','return','player');step(a,'cultivate-mysticism','dismiss','player');
+ s.targets.askBridge=t('petition',{purpose:'manifestation',mission:'evolved',dc:1});
+ assert.equal(grade(s),6);assert.ok(!plan(s,s.targets.askBridge).reason);
+ const unwitnessed=structuredClone(s);unwitnessed.history={};assert.equal(plan(unwitnessed,unwitnessed.targets.askBridge).reason,'mysticism-capability');
+ const ordinary=structuredClone(s);ordinary.actors.a.living.development.constitutions=[];assert.equal(plan(ordinary,ordinary.targets.askBridge).reason,'mysticism-capability');
+ step(a,'cultivate-mysticism','askBridge','player');step(g,'cultivate-mysticism','answer','gm');
+ assert.ok(nativeProgressionOptions(s,a,'player').some(o=>o.targetId==='evolved'&&o.expression.capability==='bridge'));
+ step(a,'cultivate-mysticism','evolved','player');const uses=m(s).manifestation.remaining;
+ const bridged=step(a,'move','gap','player');assert.equal(bridged.movement.sacredTraversal.capability,'bridge');assert.equal(m(s).manifestation.remaining,uses-1);assert.equal(s.targets.obstruction.progress,0);assert.equal(s.actors.a.location,'bank');assert.equal(grade(s),6);
+ // An independently approved portable sacred radiance is a distinct
+ // combat expression, not a free extension of the traversal form.
+ step(a,'move','return','player');step(a,'cultivate-mysticism','dismiss','player');
+ // Train an independent present-law Arcane rival before the finite
+ // radiance is formed, so combining the two journeys cannot expire it.
+ const {middleSetup:arcaneSetup,midReady:arcaneReady,midProof:arcaneProof,step:arcaneStep,fill:arcaneFill}=await import('./arcane-test-fixture.mjs');
+ const mage=arcaneFill(arcaneStep(arcaneProof(arcaneReady(6,arcaneSetup(3,undefined,true)),6),'circle-6'));
+ s.time=Math.max(s.time,mage.time);
+ s.targets.radiance=t('manifest',{dc:1,expression:{owner:a,name:'Sun of the silent choir',appearance:'A wreath of suspended golden bells emitting a single radiant note',capability:'radiance',channel:'spiritual'}});
+ s.targets.askRadiance=t('petition',{purpose:'manifestation',mission:'radiance',dc:1});
+ step(a,'cultivate-mysticism','askRadiance','player');step(g,'cultivate-mysticism','answer','gm');
+ step(a,'cultivate-mysticism','radiance','player');s.targets.replenish=t('prepare-rite',{amount:6,seconds:6,dc:1});step(a,'cultivate-mysticism','replenish','player');s.targets.road={location:'temple',progress:0,travel:{to:'bank',cost:1,seconds:4,knowledge:'fact-shrine'}};
+ step(a,'move','road','player');s.actors.b.location='bank';s.actors.a.combatCoordinates={location:'bank',x:0,y:0};s.actors.b.combatCoordinates={location:'bank',x:45,y:0};
+ s.targets.spar={location:'bank',progress:0,context:{actorId:a,description:'Known local sparring opponent',seconds:5,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:b,damage:1,damageKind:'kinetic'}};
+ validate(s);
+ const cast={sacredCast:{site,embodiment:'radiance',opponent:b,tempo:'quick',damageKind:'spiritual',investment:1}};
+ assert.equal(inspectCombatComposition(s,a,'player',{sacredCast:{...cast.sacredCast,embodiment:'form'}}).ready,false);
+ assert.equal(inspectCombatComposition(s,a,'player',{sacredCast:{...cast.sacredCast,damageKind:'magical'}}).ready,false);
+ const distant=structuredClone(s);distant.actors.b.combatCoordinates.x=61;assert.equal(inspectCombatComposition(distant,a,'player',cast).ready,false);
+ const revoked=structuredClone(s);revoked.mysticism.a.manifestation.remaining=0;assert.equal(inspectCombatComposition(revoked,a,'player',cast).ready,false);
+ const ordinaryCast=inspectCombatComposition(s,a,'player',cast);assert.ok(ordinaryCast.ready,JSON.stringify(ordinaryCast));
+ const concentrated={sacredCast:{...cast.sacredCast,investment:2}},option=inspectCombatComposition(s,a,'player',concentrated);assert.ok(option.ready,JSON.stringify(option));
+ const reserve=m(s).manifestation.remaining,chargeBefore=m(s).charge,unitCharge=ordinaryCast.expenditure.find(x=>x.resource==='sacred-charge').amount;
+ assert.equal(option.expenditure.find(x=>x.resource==='sacred-charge').amount,2*unitCharge);
+ assert.equal(option.expenditure.find(x=>x.resource==='sacred-manifestation-uses').amount,2);assert.ok(option.funding.uses<=Math.floor(reserve/2));
+ const poor=structuredClone(s);m(poor).charge=unitCharge;assert.equal(inspectCombatComposition(poor,a,'player',concentrated).ready,false);assert.ok(inspectCombatComposition(poor,a,'player',cast).ready);
+ const spent=structuredClone(s);m(spent).manifestation.remaining=1;assert.equal(inspectCombatComposition(spent,a,'player',concentrated).ready,false);assert.ok(inspectCombatComposition(spent,a,'player',cast).ready);
+ // Compare independent earned sacred and Arcane releases at a common
+ // instant. The Seraphic bloodline funds capacity, not temporal priority.
+ {
+  const {resolveEncounter}=await import('./engine.mjs');
+  const {embodiedCapability}=await import('./native-durability.mjs');
+  let duel=structuredClone(s);const entities={},facts={};
+  for(const [id,x] of Object.entries(mage.world.entities))if(!duel.world.entities[id]){const {revision,...rest}=x;entities[id]=rest;}
+  for(const [id,x] of Object.entries(mage.world.facts))if(!duel.world.facts[id]){const {revision,...rest}=x;facts[id]=rest;}
+  const registered=resolve(duel,{requestId:'join-sacred-arcane',campaignId:duel.campaignId,rulesVersion:duel.rulesVersion,expectedRevision:duel.revision,intent:'gm-register',inputs:{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));duel=registered.state;
+  duel.actors.rival={...structuredClone(mage.actors.a),controller:'world',location:'bank',attribute:100,proficiency:0,combatCoordinates:{location:'bank',x:1,y:0},agency:{...agency([]),personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},routine:{interval:1,nextAt:0},combatTactics:true}};
+  duel.arcane={rival:structuredClone(mage.arcane.a)};
+  for(const id of [a,'rival']){const h=duel.actors[id].living.health;h.hp=h.maxHp;if(Number.isSafeInteger(h.maxStamina))h.stamina=h.maxStamina;}
+  const context=(actorId,seconds,cost)=>({actorId,description:'Known local reciprocal contact',dc:1,cost,seconds,uses:1,requiresKnowledge:[],successFacts:[]});
+  duel.targets.probe={location:'bank',progress:0,context:context(a,1,1),combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'kinetic',repeatable:true}};
+  const request=(n,targetId,inputs)=>({requestId:'sacred-mixed-'+n.revision+'-'+targetId,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:a,intent:'attempt',targetId,...(inputs?{inputs}:{})});
+  const seen=resolve(duel,request(duel,'probe'),'player');assert.equal(seen.result.status,'committed',JSON.stringify(seen.result));duel=seen.state;
+  const records=[];
+  for(const investment of [1,2]){
+   const n=structuredClone(duel);m(n).manifestation.remaining=investment;m(n).charge=unitCharge*investment;
+   const preview=inspectCombatComposition(n,a,'player',{sacredCast:{...cast.sacredCast,opponent:'rival',investment}});assert.ok(preview.ready,JSON.stringify(preview));
+   n.targets.reciprocal={location:'bank',progress:0,context:{...context('rival',preview.seconds,0),requiresKnowledge:['fact-manual']},combat:{kind:'strike',opponent:a,damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-6',application:'heat'}};
+   n.actors.rival.agency.goals=[{id:'reciprocal',targetId:'reciprocal',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+   validate(n);const action=request(n,preview.targetId,preview.inputs),battle=resolveEncounter(n,action,'player'),after=battle.state;
+   assert.equal(battle.result.status,'committed',JSON.stringify(battle.result));assert.equal(battle.result.combat.exchange?.simultaneous,true,JSON.stringify(battle.result));assert.equal(battle.result.combat.exchange.reaction.kind,'strike');
+   assert.equal(after.time,n.time+preview.seconds);assert.equal(after.revision,n.revision+2);
+   assert.equal(m(after).charge,0);assert.equal(m(after).manifestation.remaining,0);assert.equal(battle.result.mysticism.chargeSpent,unitCharge*investment);
+   assert.equal(after.actors.rival.living.health.hp,n.actors.rival.living.health.hp-battle.result.combat.damage);
+   assert.equal(after.actors.a.living.health.hp,n.actors.a.living.health.hp-battle.result.combat.exchange.reaction.damage);
+   assert.ok(after.actors.rival.mana<n.actors.rival.mana);assert.deepEqual(m(after).proofs,m(n).proofs);assert.deepEqual(after.arcane.rival.open,n.arcane.rival.open);
+   const replay=resolveEncounter(after,action,'player');assert.deepEqual(replay.state,after);assert.deepEqual(replay.result,battle.result);validate(after);
+   records.push({investment,output:battle.result.combat.offense.potentialDamage,damage:battle.result.combat.damage,replyDamage:battle.result.combat.exchange.reaction.damage,charge:unitCharge*investment,elapsed:preview.seconds,hp:{sacred:after.actors.a.living.health.hp,arcane:after.actors.rival.living.health.hp}});
+  }
+  assert.ok(records[1].output>records[0].output);
+  console.log('Earned Seraphic radiance versus Circle VI '+JSON.stringify({body:{sacred:embodiedCapability(duel,a).force,arcane:embodiedCapability(duel,'rival').force},hp:{sacred:duel.actors.a.living.health.maxHp,arcane:duel.actors.rival.living.health.maxHp},records}));
+ }
+ const q={...req(a,'attempt',option.targetId),inputs:option.inputs},out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.mysticism.radiance.name,'Sun of the silent choir');assert.equal(out.state.mysticism.a.manifestation.remaining,reserve-2);assert.equal(out.result.mysticism.chargeSpent,2*unitCharge);assert.equal(out.state.mysticism.a.charge,chargeBefore-out.result.mysticism.chargeSpent);assert.deepEqual(resolve(out.state,q,'player'),out);validate(out.state);
+});

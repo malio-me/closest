@@ -175,3 +175,133 @@ test('congenital Adaptive Bloodline can pay for distinct physical and magical re
  }
  const spiritual=make('primordial-adaptive-bloodline');assert.equal(hazard(spiritual,'spiritual',20).health.hpDelta,-20);
 });
+
+test('Primordial Adaptive Bloodline primes a second functional modified organ pair without replacing native integration or consuming the other response',()=>{
+ const s=heritage(cosmic(),'primordial-adaptive-bloodline');prepareVIII(s);
+ act(s,adapt('environment'));hazard(s,'environment');assert.equal(m(s).proofs.length,8);
+ for(const [axisName,organ] of [['skeletal','bone'],['muscular','muscle']]){deepen(s,axisName,8);refill(s);act(s,mod(organ));}
+ refill(s);assert.equal(plan(s,adapt('kinetic')).reason,'genesis-capability');
+ s.embodiedAscension=true;refill(s);act(s,adapt('environment'));const primary={...m(s).adaptation};
+ const before=m(s).gcu;act(s,adapt('kinetic'));assert.equal(m(s).gcu,before-12);assert.deepEqual(m(s).adaptation,primary);
+ assert.equal(m(s).parallelAdaptation.mode,'kinetic');assert.equal(v(s).parallelAdaptation.active,true);assert.equal(plan(s,adapt('kinetic')).reason,'genesis-capability');
+ const k=hazard(s,'kinetic',20);assert.equal(k.result.report.adaptation,'kinetic');assert.equal(m(s).parallelAdaptation.uses,2);assert.deepEqual(m(s).adaptation,primary);
+ const h=hazard(s,'environment',20);assert.equal(h.result.report.adaptation,'environment');assert.equal(m(s).adaptation.uses,2);assert.equal(m(s).parallelAdaptation.uses,2);
+ assert.deepEqual([...m(s).integrated].sort(),['heart','lung']);assert.equal(m(s).adaptationProof,'environment');assert.equal(m(s).proofs.length,8);
+ const injured=structuredClone(s);injured.actors.a.living.health.injuries.push({id:'blocked-bone',site:'bone',description:'Damaged bone'});assert.equal(v(injured).parallelAdaptation.active,false);
+ s.time=primary.until;assert.equal(v(s).adaptation.active,false);assert.equal(v(s).parallelAdaptation.active,true);
+ validateTransmutation(s);const forged=structuredClone(s);delete forged.embodiedAscension;assert.throws(()=>validateTransmutation(forged),/invalid Genesis actor/);
+});
+
+
+test('integrated Renewal Heart grows a personal seed heart early; ordinary refined bodies develop a single-organ reserve',async()=>{
+ const {withGenesisRefinement}=await import('./transmutation-refinement.mjs');
+ const {replaceInjuredOrgan,genesisManifestationPresence}=await import('./transmutation-advanced.mjs');
+ const natural=heritage(setup(),'heart-of-unending-renewal'),ordinary=setup();
+ for(const s of [natural,ordinary]){s.transmutationLaws.lt=withGenesisRefinement(l(s));s.embodiedAscension=true;validateTransmutation(s);prepareVII(s);act(s,integration('heart','lung'));refill(s);}
+ const design={id:'seed-of-renewal',owner:'a',name:'Seed of the Everliving Heart',appearance:'A luminous seed heart beside the original',organs:['heart']};
+ const activate=t('grow-renewal-form',{subject:'renewal-seed',expression:design}),regrow=t('regrow-organ',{subject:design.id,organ:'heart'});
+ assert.equal(v(natural).stage.number,7);assert.equal(plan(ordinary,activate).reason,'genesis-capability');
+ assert.equal(plan(natural,t('grow-renewal-form',{subject:'renewal-seed',expression:{...design,organs:['lung']}})).reason,'genesis-capability');
+ const old=natural.goods.stocks.a.biomass,charge=m(natural).gcu,paid=plan(natural,activate);assert.ok(!paid.reason,JSON.stringify(paid));
+ const failed=structuredClone(natural);act(failed,activate,false);assert.equal(m(failed).personalForms,undefined);assert.equal(failed.goods.stocks.a.biomass,old-paid.consume.amount);
+ act(natural,activate);assert.equal(natural.goods.stocks.a.biomass,old-paid.consume.amount);assert.equal(m(natural).gcu,charge-paid.gcu);assert.equal(m(natural).form.remaining,0);assert.equal(m(natural).form.kind,'renewal-seed');assert.equal(plan(natural,use('metamorphic')).reason,'genesis-capability');assert.equal(v(natural).stage.number,7);
+ assert.equal(genesisManifestationPresence(natural,'a').metabolicRelief,1);
+ const impact={onSuccess:{damage:1,damageKind:'kinetic',injury:{site:'heart',description:'Damage to the heart'}}};
+ const hp=natural.actors.a.living.health.hp,hit=replaceInjuredOrgan(natural,'a',impact,true);assert.ok(hit.report);assert.deepEqual(m(natural).form.spares,[]);assert.deepEqual(m(natural).personalForms[design.id].witnessed,['heart']);applyPhysical(natural.actors.a,hit.plan,true);assert.equal(natural.actors.a.living.health.hp,hp-1);assert.equal(genesisManifestationPresence(natural,'a'),null);
+ const material=natural.goods.stocks.a.biomass,replacement=plan(natural,regrow);assert.ok(!replacement.reason,JSON.stringify(replacement));act(natural,regrow);assert.equal(natural.goods.stocks.a.biomass,material-replacement.consume.amount);assert.deepEqual(m(natural).form.spares,['heart']);assert.equal(genesisManifestationPresence(natural,'a').metabolicRelief,2);
+ const corrupted=structuredClone(natural);m(corrupted).form.remaining=1;assert.throws(()=>validateTransmutation(corrupted),/invalid Genesis actor/);
+ const expired=structuredClone(natural);expired.time=m(expired).form.until;assert.equal(genesisManifestationPresence(expired,'a'),null);assert.equal(plan(expired,regrow).reason,'genesis-capability');
+ deepen(ordinary,'regenerative',12);deepen(ordinary,'immune',12);learn(ordinary,'adaptation');refill(ordinary);act(ordinary,adapt('environment'));hazard(ordinary,'environment');
+ deepen(ordinary,'endocrine',16);deepen(ordinary,'integrative',16);learn(ordinary,'refinement');refill(ordinary);act(ordinary,refine('endurance'));refill(ordinary);
+ assert.equal(v(ordinary).stage.number,9);
+ const lung=t('grow-renewal-form',{subject:'renewal-seed',expression:{...design,id:'mist-lung',name:'Mist Lung',organs:['lung']}});
+ assert.ok(!plan(ordinary,lung).reason,JSON.stringify(plan(ordinary,lung)));act(ordinary,lung);assert.deepEqual(m(ordinary).form.spares,['lung']);assert.equal(v(ordinary).stage.number,9);assert.equal(plan(ordinary,use('metamorphic')).reason,'genesis-capability');validateTransmutation(ordinary);
+});
+
+
+test('an independent integrated Renewal Heart originates its own reserve after real self-restoration and replenishes sacrificed anatomy',async()=>{
+ const {currentFixture,validate,resolve,nextNpcTurn}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const trained=heritage(setup(),'heart-of-unending-renewal');trained.transmutationLaws.lt=withGenesisRefinement(l(trained));trained.embodiedAscension=true;
+ prepareVII(trained);act(trained,integration('heart','lung'));refill(trained);
+ let s={...currentFixture('independent-renewal-seed'),...trained,revision:0,history:{},targets:{},world:{gm:'gm',entities:{},facts:{}}};
+ const a=s.actors.a;a.controller='world';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Living artisan'),...a.living};
+ a.living.health.injuries.push({id:'new-heart-wound',site:'heart',description:'Damage to the cultivated heart'});
+ a.agency={personality:{ambition:100,diligence:100,caution:100,compassion:20,sociability:20},relationships:{},goals:[{id:'repair-heart',targetId:'repair',intent:'cultivate-transmutation',motive:'survival',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ s.targets.repair=t('restore-organ',{subject:'new-heart-wound',organ:'heart'});validate(s);
+ const step=()=>{s.time=Math.max(s.time,s.actors.a.agency.routine.nextAt);const request=nextNpcTurn(s,'world');assert.ok(request);const out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'world'),out);s=out.state;validate(s);return out.result;};
+ const repaired=step();assert.equal(repaired.transmutation.restoredInjury,'new-heart-wound');assert.equal(m(s).personalForms,undefined);assert.ok(!s.actors.a.living.health.injuries.some(x=>x.id==='new-heart-wound'));
+ const unmotivated=structuredClone(s);unmotivated.actors.a.agency.memory=[];unmotivated.time=unmotivated.actors.a.agency.routine.nextAt;
+ const idle=nextNpcTurn(unmotivated,'world');if(idle){const result=resolve(unmotivated,idle,'world');assert.equal(result.state.transmutation.a.personalForms,undefined);}
+ const stock=s.goods.stocks.a.biomass,created=step();assert.ok(created.transmutation.personalForm,JSON.stringify(created));const id=m(s).form.signature;
+ assert.deepEqual(m(s).form.spares,['heart']);assert.equal(m(s).form.kind,'renewal-seed');assert.equal(s.goods.stocks.a.biomass,stock-created.transmutation.consumed.amount);
+ s.targets.contact={location:'garden',progress:0,context:{actorId:'a',description:'Complete the hazardous garden duty',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},physical:{onSuccess:{damage:4,damageKind:'kinetic',injury:{site:'heart',description:'Fresh heart trauma'}}}};
+ s.actors.a.agency.goals.push({id:'garden-duty',targetId:'contact',intent:'attempt',motive:'duty',priority:100,repeat:false,done:false});
+ const hp=s.actors.a.living.health.hp;step();assert.equal(s.actors.a.living.health.hp,hp-4);assert.deepEqual(m(s).form.spares,[]);assert.deepEqual(m(s).personalForms[id].witnessed,['heart']);
+ const prior=s.goods.stocks.a.biomass,regrown=step();assert.equal(regrown.transmutation.metamorphicRenewal.kind,'regrow');assert.equal(s.goods.stocks.a.biomass,prior-regrown.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['heart']);assert.equal(v(s).stage.number,7);assert.equal(s.actors.a.living.health.hp,hp-4);
+});
+
+test('an individually shaped ablative Genesis carapace spends real cultivated bone on substantial kinetic contact, not on ordinary wounds',async()=>{
+ const {replaceInjuredOrgan,genesisManifestationPresence}=await import('./transmutation-advanced.mjs');
+ const s=setup();s.transmutationLaws.lt=withGenesisRefinement(l(s));s.embodiedAscension=true;validateTransmutation(s);
+ prepareIX(s,'kinetic');act(s,refine('resilience'));refill(s);
+ const design={id:'ivory-mandala',owner:'a',name:'Ivory Mandala',appearance:'Overlapping pale rosettes of living bone',organs:['bone'],response:'ablative'};
+ const activate=t('grow-renewal-form',{subject:'renewal-seed',expression:design});
+ assert.equal(v(s).stage.number,9);
+ assert.throws(()=>validateTransmutationTarget(s,t('grow-renewal-form',{subject:'renewal-seed',expression:{...design,organs:['heart']}})),/invalid advanced Genesis target/);
+ const material=s.goods.stocks.a.biomass,paid=plan(s,activate);
+ assert.ok(!paid.reason,JSON.stringify(paid));
+ const failed=structuredClone(s);act(failed,activate,false);assert.equal(m(failed).personalForms,undefined);assert.equal(failed.goods.stocks.a.biomass,material-paid.consume.amount);
+ const opening=act(s,activate);assert.equal(opening.personalForm.response,'ablative');assert.equal(s.goods.stocks.a.biomass,material-paid.consume.amount);
+ assert.equal(genesisManifestationPresence(s,'a'),null);
+ assert.equal(v(s).personalForms[0].response,'ablative');assert.deepEqual(m(s).form.spares,['bone']);
+ const h=s.actors.a.living.health;h.hp=h.maxHp;
+ const damage=Math.max(3,Math.ceil(h.maxHp/5)),contact={id:'living-plate-impact',onSuccess:{damage,damageKind:'kinetic',injury:{site:'arm',description:'Heavy impact'}}};
+ for(const outcome of [{damage:1},{damage,damageKind:'magical'},{damage,damageKind:'spiritual'},{damage,fatal:true}]){
+  assert.equal(replaceInjuredOrgan(s,'a',{onSuccess:{...contact.onSuccess,...outcome}},true).report,undefined);
+  assert.deepEqual(m(s).form.spares,['bone']);
+ }
+ const expiry=m(s).form.until,absorbed=Math.min(Math.floor(damage/3),Math.max(1,Math.floor(h.maxHp/10))),before=h.hp;
+ const impact=replaceInjuredOrgan(s,'a',contact,true);
+ assert.equal(impact.report.kind,'ablation');assert.equal(impact.report.absorbed,absorbed);assert.deepEqual(m(s).form.spares,[]);
+ assert.equal(impact.plan.onSuccess.damage,damage-absorbed);assert.deepEqual(impact.plan.onSuccess.injury,contact.onSuccess.injury);
+ assert.equal(applyPhysical(s.actors.a,impact.plan,true).hpDelta,-(damage-absorbed));assert.equal(h.hp,before-damage+absorbed);assert.ok(h.injuries.some(i=>i.id==='living-plate-impact'&&i.site==='arm'));
+ assert.equal(replaceInjuredOrgan(s,'a',contact,true).report,undefined);assert.deepEqual(m(s).personalForms[design.id].witnessed,['bone']);
+ assert.equal(plan(s,t('develop-personal-form',{subject:design.id,expression:{id:'false-renewal',name:'False Renewal',mode:'renewal',organ:'bone'}})).reason,'genesis-capability');
+ const regrow=t('regrow-organ',{subject:design.id,organ:'bone'}),restock=plan(s,regrow),stock=s.goods.stocks.a.biomass;
+ assert.ok(!restock.reason,JSON.stringify(restock));act(s,regrow);assert.equal(s.goods.stocks.a.biomass,stock-restock.consume.amount);assert.equal(m(s).form.until,expiry);
+ assert.deepEqual(m(s).form.spares,['bone']);
+ const expired=structuredClone(s);expired.time=expiry;
+ assert.equal(replaceInjuredOrgan(expired,'a',contact,true).report,undefined);assert.equal(plan(expired,regrow).reason,'genesis-capability');
+ validateTransmutation(s);
+ const forged=structuredClone(s);m(forged).personalForms[design.id].response='free-defense';assert.throws(()=>validateTransmutation(forged),/invalid Genesis actor/);
+});
+
+test('inherited adaptive anatomy can originate a distinctive protective manifestation after actual kinetic adaptation and independent remembered harm',async()=>{
+ const {currentFixture,validate,resolve,nextNpcTurn,nativeProgressionOptions}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const ordinary=setup(),trained=heritage(setup(),'primordial-adaptive-bloodline');
+ for(const s of [ordinary,trained]){
+  s.transmutationLaws.lt=withGenesisRefinement(l(s));s.embodiedAscension=true;validateTransmutation(s);
+  prepareVIII(s,'kinetic');act(s,adapt('kinetic'));hazard(s,'kinetic');refill(s);
+ }
+ const candidate=t('grow-renewal-form',{subject:'renewal-seed',expression:{id:'early-armor',owner:'a',name:'Living shell',appearance:'Layered living bone',organs:['bone'],response:'ablative'}});
+ assert.equal(m(ordinary).proofs.length,8);assert.equal(m(trained).proofs.length,8);assert.equal(plan(ordinary,candidate).reason,'genesis-capability');
+ assert.ok(!plan(trained,candidate).reason,JSON.stringify(plan(trained,candidate)));
+ let s={...currentFixture('independent-living-carapace'),...trained,revision:0,history:{},targets:{},world:{gm:'gm',entities:{},facts:{}}};
+ const a=s.actors.a;a.controller='world';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Bone artisan'),...a.living};
+ a.living.health.hp=a.living.health.maxHp;
+ const damage=Math.max(12,Math.ceil(a.living.health.maxHp*0.30));
+ a.agency={personality:{ambition:100,diligence:100,caution:100,compassion:20,sociability:20},relationships:{},goals:[{id:'hazard-duty',targetId:'impact',intent:'attempt',motive:'duty',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ const hazardTarget=()=>({location:'garden',progress:0,context:{actorId:'a',description:'Complete a dangerous physical duty',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},physical:{onSuccess:{damage,damageKind:'kinetic'}}});
+ s.targets.impact=hazardTarget();validate(s);
+ const step=()=>{s.time=Math.max(s.time,s.actors.a.agency.routine.nextAt);const request=nextNpcTurn(s,'world');assert.ok(request);const out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'world'),out);s=out.state;validate(s);return out.result;};
+ const initial=step();assert.ok(initial.health.hpDelta<=-Math.ceil(s.actors.a.living.health.maxHp/20),JSON.stringify(initial));assert.equal(m(s).personalForms,undefined);
+ const unmotivated=structuredClone(s);unmotivated.actors.a.agency.memory=[];unmotivated.time=unmotivated.actors.a.agency.routine.nextAt;
+ const idle=nextNpcTurn(unmotivated,'world');if(idle)assert.equal(resolve(unmotivated,idle,'world').state.transmutation.a.personalForms,undefined);
+ const stock=s.goods.stocks.a.biomass,created=step();assert.equal(created.transmutation.personalForm.response,'ablative',JSON.stringify(created));
+ const id=m(s).form.signature;assert.equal(s.goods.stocks.a.biomass,stock-created.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['bone']);
+ s.targets.secondImpact=hazardTarget();s.actors.a.agency.goals.push({id:'second-duty',targetId:'secondImpact',intent:'attempt',motive:'duty',priority:100,repeat:false,done:false});
+ const actual=step();assert.equal(actual.health.metamorphicRenewal.kind,'ablation',JSON.stringify(actual));assert.ok(actual.health.metamorphicRenewal.absorbed>0);assert.deepEqual(m(s).form.spares,[]);assert.deepEqual(m(s).personalForms[id].witnessed,['bone']);
+ const material=s.goods.stocks.a.biomass,regrown=step();assert.equal(regrown.transmutation.metamorphicRenewal.kind,'regrow',JSON.stringify(regrown));assert.equal(s.goods.stocks.a.biomass,material-regrown.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['bone']);assert.equal(m(s).proofs.length,8);
+});

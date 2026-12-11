@@ -31,6 +31,7 @@ export function godhoodCapacity(s,m,base,a){return base*(innate(s,a,m,origin)?3:
 export function divineOpeningCost(s,a,m,n){return Math.max(Math.ceil(n/2),n-Math.max(innate(s,a,m,origin)?Math.floor(n/4):0,Math.floor(n*count(m,origin,'channel')/576)));}
 export function divineDrawFactor(m,s,a){return (innate(s,a,m,origin)?3:1)+Math.floor(count(m,origin,'axis')/8);}
 export function innateDivineContinuity(s,a,m){return innate(s,a,m,unbroken);}
+export function innateJurisdictionSight(s,a,m){return innate(s,a,m,eyes);}
 export function divineAlignmentFactor(s,a,l,m){return l.groupedAptitude&&innate(s,a,m,origin)?3+stage(m,origin):1;}
 export function divineConstructionLimit(s,a,l,m){return l.groupedAptitude&&innate(s,a,m,origin)?Math.min(8,4+2*(m.evolutions?.[origin]??0)):0;}
 export function divineContinuityCapacity(m,base,s,a){return base*(innate(s,a,m,unbroken)?3:1)+Math.floor(base*count(m,unbroken,'anchor')/324);}

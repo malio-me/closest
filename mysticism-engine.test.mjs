@@ -92,15 +92,25 @@ test('inherited Mysticism anatomy awakens through the ordinary player transactio
 });
 
 test('an original concentrated manifestation is demonstrated and reused under actual independently granted sacred authority',()=>{
- let s=blessed(true);s=step(s,'petitionOther');s=turn(s);s=step(s,'offer');s=turn(s,'b');
+ let s=blessed(true);
+ while(s.mysticism.a.charge<4)s=step(s,'prepare');
+ s=commit(gm(s,'gm-register',{targets:{earlyFlame:{location:'yard',progress:0,context:{actorId:'a',description:'Concentrate a granted blessing into a still flame',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-shrine'],successFacts:[]},mysticismUse:{law:'my',site:'shrine',personal:{owner:'a',name:'Still Flame',focus:2}}}}}));
+ const earlyReq=q(s,'attempt','earlyFlame');s=commit(resolve(s,earlyReq,'player'));assert.equal(s.history[earlyReq.requestId].result.mysticism.personalBenediction.name,'Still Flame');
+ while(s.mysticism.a.charge<12)s=step(s,'prepare');s=step(s,'petitionOther');s=turn(s);s=step(s,'offer');s=turn(s,'b');
  const rite=(petition,target)=>{while(s.mysticism.a.charge<12)s=step(s,'prepare');s=step(s,petition);s=turn(s);s=step(s,target);};
  rite('petitionVessel','vessel');rite('petitionManifest','manifest');
  const ctx=()=>({location:'yard',progress:0,context:{actorId:'a',description:'A local sacred observation',dc:1,cost:2,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},mysticismUse:{law:'my',site:'shrine',mode:'manifestation'}});
  s=commit(gm(s,'gm-register',{targets:{sourceManifest:ctx(),applicationManifest:ctx(),laterManifest:ctx()}}));
- const design={name:'Still Flame',template:'sourceManifest',focus:2};
+ const design={name:'Still Flame',template:'sourceManifest',focus:2,evolves:earlyReq.requestId};
  assert.equal(inspectMysticMethod(s,'a','player',design).ready,false);
  s=commit(player(s,'sourceManifest','attempt'));
+ assert.equal(inspectMysticMethod(s,'a','player',{...design,evolves:'missing-receipt'}).ready,false);
  const preview=inspectMysticMethod(s,'a','player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(preview.chargeCost,2);
+ {const n=structuredClone(s);n.actors.a.controller='world';n.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  const p=inspectMysticMethod(n,'a','gm',design);assert.ok(p.ready,JSON.stringify(p));const req={...q(n,'attempt',p.targetId),inputs:p.inputs};assert.equal(resolve(n,req,'player').result.reason,'unauthorized');
+  const out=resolve(n,req,'gm');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.mysticism.a.charge,n.mysticism.a.charge-2);assert.deepEqual(resolve(out.state,req,'gm'),out);
+  const use=inspectMysticMethodApplication(out.state,'a','gm','applicationManifest',p.methodId);assert.ok(use.ready,JSON.stringify(use));const r=resolve(out.state,{...q(out.state,'attempt',use.targetId),inputs:use.inputs},'gm');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.state.mysticism.a.manifestation.remaining,0);assert.equal(r.state.divinities.god.dp,n.divinities.god.dp);validate(r.state);
+ }
  assert.equal(inspectMysticMethod(s,'a','player',{...design,focus:4}).ready,false);
  assert.equal(inspectMysticMethodApplication(s,'a','player','applicationManifest',preview.methodId).ready,false);
  const req={...q(s,'attempt',preview.targetId),inputs:preview.inputs},before=s.mysticism.a.charge,remaining=s.mysticism.a.manifestation.remaining;
@@ -197,4 +207,11 @@ test('G01 earned sacred domain can deliver paid local combat independently of ma
  assert.equal(s.mysticism.a.proofs.length,14);const incarnation=cast({...spec,mode:'incarnation'});
  assert.equal(incarnation.state.mysticism.a.incarnation.remaining,s.mysticism.a.incarnation.remaining-1);assert.equal(incarnation.state.mysticism.a.domain.remaining,s.mysticism.a.domain.remaining-1);assert.ok(incarnation.r.combat.offense.potentialDamage>one.r.combat.offense.potentialDamage);
  ctx.diagnostic(JSON.stringify({incarnation:incarnation.r.combat.offense,damage:incarnation.r.combat.damage,domainUses:s.mysticism.a.domain.remaining,incarnationUses:s.mysticism.a.incarnation.remaining}));
+});
+
+test('personal sacred benediction registers and settles through shared resolver with true discovery, patron approval and exact-once receipt',async()=>{
+ const {actionWindows}=await import('./system-windows.mjs');let s=blessed();
+ const task={...structuredClone(s.targets.use),context:{...s.targets.use.context,description:'Interpret the dawn shrine inscription with the Litany of the Last Dawn',requiresKnowledge:['fact-shrine'],successFacts:['fact-dawn-inscription']},mysticismUse:{law:'my',site:'shrine',personal:{owner:'a',name:'Litany of the Last Dawn',focus:2}}};
+ s=commit(gm(s,'gm-register',{facts:{'fact-dawn-inscription':{entityId:'shrine',kind:'fact',discovery:'resolved',text:'The hidden inscription names the first pilgrim.'}},targets:{litany:task}}));
+ const before=s.mysticism.a.charge,dp=s.divinities.god.dp,request=q(s,'attempt','litany'),r=resolve(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);assert.equal(r.result.mysticism.chargeSpent,4);assert.equal(r.result.mysticism.personalBenediction.name,'Litany of the Last Dawn');assert.deepEqual(r.result.discovery.learned,['fact-dawn-inscription']);assert.equal(r.state.mysticism.a.charge,before-4);assert.equal(r.state.divinities.god.dp,dp);assert.equal(r.state.mysticismBlessings.a.status,'spent');assert.equal(view(r.state,'a','player').mysticism.personalBenedictions[0].stage,'Emerging');assert.deepEqual(resolve(r.state,request,'player'),r);assert.equal(actionWindows(r.result).windows.find(x=>x.kind==='mysticism').rows.find(x=>x.label==='Personal expression').value,'Litany of the Last Dawn');validate(r.state);
 });

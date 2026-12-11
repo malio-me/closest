@@ -658,6 +658,7 @@ import {combatExpenditure} from './combat-options.mjs';
 test('combat expenditure accounts for donor wear and one-use sacred and divine authority without charging them again',()=>{
  const rune= combatExpenditure({action:{cost:0},runicUse:{site:'main',charge:4,wear:2,donor:'donor',donorCharge:3}});
  assert.deepEqual(rune,[{resource:'runic-charge',amount:4,owner:'main'},{resource:'runic-integrity',amount:2,owner:'main'},{resource:'runic-charge',amount:3,owner:'donor'},{resource:'runic-integrity',amount:1,owner:'donor'}]);
+ const lattice=combatExpenditure({action:{cost:0},runicUse:{site:'member',charge:0,wear:2,latticeSupply:{site:'root',charge:7}}});assert.deepEqual(lattice,[{resource:'runic-integrity',amount:2,owner:'member'},{resource:'runic-charge',amount:7,owner:'root'},{resource:'runic-integrity',amount:1,owner:'root'}]);
  const sacred=combatExpenditure({action:{cost:2},mysticism:{kind:'use-theophany',charge:18,domainUses:2}});
  assert.deepEqual(sacred.map(x=>[x.resource,x.amount]),[['mana',2],['sacred-charge',18],['sacred-domain-uses',2],['sacred-request',1],['concord-consent',1]]);
  const delegated=combatExpenditure({action:{cost:2},godhood:{kind:'use-delegated',source:'patron',sourceDeu:5000}});
@@ -1690,4 +1691,28 @@ test('attained Genesis repair and owned divine reservoir recovery participate in
  s.transmutation.a.proofs.pop();assert.equal(recoveryDefinition(s,'a',heal),null);
  s.transmutation.a.proofs.push('tissue');actor.living.health.hp=100;assert.equal(recoveryDefinition(s,'a',heal),null);
  actor.living.health.hp=40;actor.living.health.maxHp=100000;assert.equal(recoveryUrgency(s,'a',hd,hp),1);
+});
+
+
+test('personal manifestation funding uses the exact active blade root and finite soul origin, not the total of parallel expressions',()=>{
+ const s={actors:{a:{mana:1000}},martial:{a:{vital:1000,personalBlades:{technique:'root',remaining:7,captured:40},parallelBlades:[{technique:'parallel',remaining:100}]}},martialTechniques:{root:{personalBlade:'a'},branch:{personalBlade:'a',bladeConcept:{shared:true,parent:'root'}},parallel:{personalBlade:'a'}},souls:{a:{su:100,coherence:100,origins:{one:{remaining:1},other:{remaining:100}}}}};
+ const p={action:{cost:0},technique:{technique:'branch',personalBlade:true,bladeRoot:'root',bladeUses:6,cost:5}};
+ assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'personal-blade-uses',site:'root'}]});
+ assert.ok(combatExpenditure(p).some(x=>x.resource==='personal-blade-uses'&&x.amount===6&&x.owner==='root'));
+ s.martial.a.personalBlades.remaining=5;assert.equal(fundingCeiling(s,'a',p).uses,0);
+ const captured={action:{cost:0},technique:{technique:'root',personalBlade:true,bladeRoot:'root',bladeUses:1,cost:5,capturedForce:40}};
+ assert.deepEqual(fundingCeiling(s,'a',captured),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'captured-force',site:'root'}]});
+ const origin={action:{cost:0},soulAccess:{su:5,coherence:1,consume:'one'}};
+ assert.deepEqual(fundingCeiling(s,'a',origin),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'soul-origin-uses',site:'one'}]});
+ assert.ok(combatExpenditure(origin).some(x=>x.resource==='soul-origin-uses'&&x.amount===1&&x.owner==='one'));
+});
+
+
+test('shared spatial combat funding counts the selected marker, never parallel uses or a guaranteed future return',()=>{
+ const s={actors:{a:{mana:100}},dimensional:{a:{sru:100,strain:0,law:'space',spatialMark:{id:'near',remaining:1},parallelSpatialMark:{id:'far',remaining:6}}},dimensionalLaws:{space:{strain:100}}};
+ const p={action:{cost:1},dimensional:{sru:5,strain:2,spatialExchange:{id:'near'}}};
+ assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'spatial-marker-uses',site:'near'}]});
+ assert.deepEqual(combatExpenditure(p).find(x=>x.resource==='spatial-marker-uses'),{resource:'spatial-marker-uses',amount:1,owner:'near',onSuccess:true});
+ const pressure=ownedCostPressure(s,'a',p);p.dimensional.spatialExchange.id='far';assert.equal(fundingCeiling(s,'a',p).uses,6);assert.ok(ownedCostPressure(s,'a',p)<pressure);
+ s.dimensional.a.parallelSpatialMark.remaining=0;assert.equal(fundingCeiling(s,'a',p).uses,0);
 });

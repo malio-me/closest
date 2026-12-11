@@ -61,9 +61,32 @@ test('original anchored spatial routing is earned through native lattice actions
  const reveal=resolve(s,{requestId:'reveal-west',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-west']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
  const refill=()=>{if(s.actors[actorId].mana<20)action('rest','rest');if(s.dimensional[actorId].strain>=12)action('stabilize');while(s.dimensional[actorId].sru<12){if(s.actors[actorId].mana<6)action('rest','rest');action('recover');}};
  const open=(group,n)=>{for(let i=1;i<=n;i++)if(!s.dimensional[actorId].open.includes(group+'-'+i)){refill();action(group+'-'+i);}};
- action('awaken');open('axis',6);open('facet',6);refill();action('orientation');action('orient','attempt');open('pathway',6);open('anchor',4);refill();action('anchoring');action('attune');open('facet',12);open('pathway',12);open('junction',6);refill();action('fabric');
+ action('awaken');open('axis',6);open('facet',6);refill();action('orientation');action('orient','attempt');
+ {const {inspectSpatialMethod,inspectSpatialMethodApplication,view}=await import('./engine.mjs');const early={name:'Compass of the Unseen Roads',template:'orient',junctions:['axis-1','axis-2'],personal:true};refill();const p=inspectSpatialMethod(s,'a','player',early);assert.ok(p.ready,JSON.stringify(p));assert.equal(inspectSpatialMethod(s,'a','player',{...early,junctions:['axis-1','junction-1']}).ready,false);assert.equal(inspectSpatialMethod(s,'a','player',{...early,junctions:['axis-1','axis-2','axis-3']}).ready,false);action(p.targetId,'attempt',p.inputs);assert.equal(s.dimensional.a.proofs.length,2);assert.equal(view(s,'a','player').personalSpatialExpressions[0].stage,'Emerging');gm({targets:{'personal-survey':{...use('orient'),context:{...use('orient').context,description:'Survey a disorienting local passage'}}}});refill();const app=inspectSpatialMethodApplication(s,'a','player','personal-survey',p.methodId);assert.ok(app.ready,JSON.stringify(app));const used=action('personal-survey','attempt',app.inputs);assert.equal(used.dimensional.sruDelta,-app.sruCost);assert.equal(used.dimensional.strainDelta,0);assert.equal(view(s,'a','player').personalSpatialExpressions[0].practicalUses,1);assert.equal(s.dimensional.a.proofs.length,2);}
+ open('pathway',6);open('anchor',4);refill();action('anchoring');action('attune');open('facet',12);open('pathway',12);open('junction',6);refill();action('fabric');
  const design={name:'Twin Junction Weave',template:'weave',junctions:['junction-1','junction-2']},snapshot=()=>({text:JSON.stringify(s)}),inspect=x=>inspectSpatialDesign(snapshot(),s.campaignId,'player','a',x);
  assert.equal(inspect(design).ready,false);refill();action('weave','attempt');assert.equal(s.dimensional.a.proofs.length,4);refill();
+ // The earlier orientation expression can now become an actual weaving
+ // signature, not a renamed survey or a free new native attainment.
+ {
+  const base=s; s=structuredClone(base);
+  const {inspectSpatialMethod,inspectSpatialMethodApplication,view}=await import('./engine.mjs');
+  const parent=view(s,'a','player').personalSpatialExpressions[0].id;
+  const child={name:'Compass of the Woven Roads',template:'weave',junctions:['junction-1','junction-2'],personal:true,evolves:parent};
+  assert.equal(inspectSpatialMethod(s,'a','player',{...child,evolves:'original-spatial-unknown'}).ready,false);
+  assert.equal(inspectSpatialMethod(s,'a','player',{...child,template:'orient',junctions:['axis-1','axis-2']}).ready,false);
+  assert.equal(inspectSpatialMethod(s,'a','player',{...child,template:'orient',junctions:['axis-1','axis-2','axis-3']}).ready,false); // no ordinary redundant routing at this attainment
+  const p=inspectSpatialMethod(s,'a','player',child);assert.ok(p.ready,JSON.stringify(p));
+  const r=action(p.targetId,'attempt',p.inputs);assert.equal(r.dimensional.sruDelta,-p.sruCost);
+  const rec=view(s,'a','player').personalSpatialExpressions.find(x=>x.id===p.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,parent);
+  refill();const app=inspectSpatialMethodApplication(s,'a','player','second',p.methodId);assert.ok(app.ready,JSON.stringify(app));const used=action(app.targetId,'attempt',app.inputs);
+  assert.equal(used.dimensional.sruDelta,-app.sruCost);assert.ok(s.actors.a.knowledge.includes('fact-second'));assert.equal(s.dimensional.a.proofs.length,4);validate(s);
+  refill();const {inspectCombatComposition}=await import('./engine.mjs');const composition={spatialCast:{anchor:'west',application:'weave',against:'kinetic',investment:1,method:p.methodId}};
+  const guard=inspectCombatComposition(s,'a','player',composition);assert.ok(guard.ready,JSON.stringify(guard));assert.equal(inspectCombatComposition(s,'a','player',{spatialCast:{...composition.spatialCast,method:parent}}).ready,false);
+  const result=action(guard.targetId,'attempt',guard.inputs);assert.equal(result.combat.kind,'guard');assert.equal(result.dimensional.sruDelta,-app.sruCost);assert.equal(result.dimensional.strainDelta,app.strain);
+
+  s=base;
+ }
  // Direct combat of an already proven spatial weave, without an authored
  // offensive application. The known local anchor remains authoritative.
  {

@@ -1,6 +1,9 @@
 // Combat conversion for explicitly refined native laws. No additional resource
 // owner, generic cultivation rank or unearned inheritance is introduced here.
 import {mcRealm} from './martial-mc01.mjs';
+import {arcaneManifestationPresence} from './arcane-advanced.mjs';
+import {soulManifestationPresence} from './soul-manifestation.mjs';
+import {bladeManifestationPresence} from './martial-depth.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {bornSupreme} from './inheritance.mjs';
 const grades={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
@@ -174,19 +177,19 @@ export function deliveryPrecision(s,a,t,system,plans){
  // automatic accuracy. Control, manifested structure and lineage do.
  return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0))*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
 }
-export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
+export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seconds=0){
  const hp=s.actors[a]?.living?.health;if(!hp?.hp)return 0;
  const candidates=[0],condition=Math.max(50,Math.floor(100*hp.hp/hp.maxHp));
  // Apply matched tracking only to the defence it actually follows. A
  // hybrid may still evade with another intact native apparatus; the two
  // are alternatives, not additive defences or a shared accuracy pool.
- const add=(system,value)=>candidates.push(Math.max(0,Math.min(30,Math.floor(value*condition/100))-(system===incomingSystem?tracking:0)));
+ const add=(system,value,active=0)=>candidates.push(Math.max(0,Math.min(30,Math.floor(value*condition/100))+Math.floor(active*condition/100)-(system===incomingSystem?tracking:0)));
  if(kind==='kinetic'){
   const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
   if((!onlySystem||onlySystem==='martial')&&l?.refinementLaw&&m.awake){
    const anatomy=proofCount(m)*2+Math.floor((m.open?.length??0)/24)+3*(m.mc01?.chambers?.length??0)+(m.mc01?.core?6:0);
    const motor=apt(s,a,'martial','martial-motor-coordination');
-   add('martial',Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200)));
+   add('martial',Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200)),Math.floor(architectureCondition(s,a,'martial')*(bladeManifestationPresence(s,a,seconds)?.kineticEvasion??0)/100));
   }
   const g=s.transmutation?.[a],law=s.transmutationLaws?.[g?.law];
   if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.strain<law.strain){
@@ -202,7 +205,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
    }))):0;
    // Seeing the opposing spell's weave aids evasion, not passive absorption.
    const stability=Math.min(100,Math.floor(100*m.stability/(l.stability??100)));
-   add('arcane',Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)));
+   add('arcane',Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)),Math.floor(architectureCondition(s,a,'arcane')*stability*(arcaneManifestationPresence(s,a,m,seconds)?.magicalEvasion??0)/10000));
   }
   // A spatial distortion and an ordinary spell share a damage channel,
   // but only actual dimensional delivery exposes a lattice to Spatial Eye.
@@ -224,7 +227,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0){
    // comprehension while keeping the actual attained transformations,
    // specialty, spiritual condition and independent tracking intact.
    const learned=soulPerceptionContribution(l,m)/2;
-   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)));
+   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)),Math.floor(architectureCondition(s,a,'soul')*(soulManifestationPresence(s,a,seconds)?.spiritualEvasion??0)/100));
   }
  }
  // Do not stack several disciplines into a synthetic universal defence rank.

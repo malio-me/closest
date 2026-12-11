@@ -51,3 +51,18 @@ test('native harmony combat requires reciprocal pact performance and spends the 
  const p=plan(s,strike),q={actorId:a,targetId:'strike',intent:'attempt'},c=prepareCombat(s,q,strike,4,{covenant:p});assert.equal(c.reason,undefined);assert.equal(c.offense.system,'covenant');assert.ok(c.offense.potentialDamage>10);
  const before=m(s).cru,peer=m(s,b).cru;act(s,strike);applyPhysical(s.actors.opponent,incomingCombat(s,c,true),true);assert.equal(m(s).cru,before-p.cru);assert.equal(m(s,b).cru,peer);assert.equal(s.actors.opponent.living.health.hp,100-c.offense.potentialDamage);assert.equal(plan(s,strike).reason,'covenant-capability');
 });
+
+test('a named personal communion interprets independently offered spiritual knowledge without replacing the initial communion or granting a grade',()=>{
+ const s=commune(communionReady(setup()));refill(s);
+ const x=t('receive-communion',{subject:b,personal:{owner:a,name:'Song of the Windborne Memories',facets:['facet-1','facet-2']}});
+ const offer=t('offer-communion',{subject:a,fact:'fact-private'});validateCovenantTarget(s,x);
+ assert.equal(plan(s,x).reason,'covenant-capability');assert.equal(plan(s,offer,b).reason,'covenant-capability');
+ s.actors.spirit.agency.shareable.push('fact-private');act(s,offer,b);
+ const noConsent=structuredClone(s);noConsent.actors.spirit.agency.shareable=noConsent.actors.spirit.agency.shareable.filter(k=>k!=='fact-private');assert.equal(plan(noConsent,x).reason,'covenant-capability');
+ const distant=structuredClone(s);distant.actors.spirit.location='remote';assert.equal(plan(distant,x).reason,'covenant-capability');
+ const expired=structuredClone(s);expired.time=expired.spiritMessages.a.until;assert.equal(plan(expired,x).reason,'covenant-capability');
+ const wrong=structuredClone(x);wrong.covenant.personal.facets=['facet-12'];assert.equal(plan(s,wrong).reason,'covenant-capability');
+ const original=structuredClone(m(s).communion),before=m(s).cru;act(s,x,a,false);assert.equal(m(s).cru,before-5);assert.ok(s.spiritMessages.a);assert.equal(s.actors.a.knowledge.includes('fact-private'),false);
+ const r=act(s,x);assert.equal(r.learned,'fact-private');assert.equal(r.personalCommunion.name,x.covenant.personal.name);assert.deepEqual(m(s).communion,original);assert.equal(v(s).grade.number,2);assert.equal(s.spiritMessages.a,undefined);assert.equal(plan(s,x).reason,'covenant-capability');assert.deepEqual(s.actors.spirit.knowledge,['fact-spirit','fact-song','fact-private','fact-pact','fact-pact2']);
+ s.targets.song=x;s.history={demonstration:{result:{success:true,covenant:r}}};assert.equal(v(s).personalCommunions[0].stage,'Emerging');assert.equal(v(s).personalCommunions[0].teachings,1);
+});

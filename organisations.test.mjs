@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {currentFixture as fixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {freightGoals} from './institutional-freight.mjs';
+import {livelihoodGoals} from './npc-livelihood.mjs';
+import {dailyCivilian} from './civilian-economy.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -372,7 +374,7 @@ test('earned local noble recognition establishes a legal dynasty without fabrica
 
 test('institutional property purchase transfers the original fixed facility exactly once with treasury settlement and preserved provenance',()=>{
  let s=commissionFixture();s.actors.b.attribute=100;s.actors.b.controller='manager';delete s.actors.b.agency;
- const def={profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['metal']},facility:{access:'private',durability:{property:'hardness',divisor:1,wear:1}}};
+ const def={profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['metal']},facility:{access:'private',durability:{property:'hardness',divisor:1,wear:1},production:{property:'hardness',divisor:1}}};
  const control=(org,kind)=>({location:'yard',progress:0,organisation:{id:org,kind,variable:true,seconds:3,cost:0,uses:10}});
  const reg=author(s,{facts:{'fact-premises-charter':{entityId:'guild',text:'Local commercial charter.',kind:'fact',discovery:'narrative'}},items:{hall:{name:'Guild hall',kind:'building'}},recipes:{hall:{inputs:{metal:1},tools:{hammer:1},outputs:{hall:1},failure:{scrap:1},creation:def}},targets:{buildHall:{location:'yard',progress:0,goods:{kind:'craft',recipe:'hall',cost:0,seconds:5,dc:1,uses:1,institution:{id:'guild',wage:0}},affiliation:{id:'guild',roles:['leader'],standing:0}},listHall:control('guild','premises-sale'),charter:{location:'yard',progress:0,organisation:{id:'guild',kind:'found',seconds:3,cost:0,uses:1,founding:{kind:'company',knowledge:'fact-premises-charter',minimumCapital:5,fee:0,roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Director',rank:2,permissions:['appoint','treasury']}},entryRole:'member',leaderRole:'leader'}}}}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
@@ -380,6 +382,8 @@ test('institutional property purchase transfers the original fixed facility exac
  const perform=(intent,targetId,inputs,actor='a',principal='player')=>{const q={...req(s,intent,targetId,actor),...(inputs?{inputs}:{})},out=resolve(s,q,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);assert.deepEqual(resolve(s,q,principal),out);return out.result;};
  const buyer=perform('found','charter',{founding:{name:'Independent company',capital:5,open:false}}).institution.id;
  const item=perform('craft','buildHall',undefined,'b','manager').inventory.creation.item,original=structuredClone(s.goods.items[item].creationRecord);
+ const district={location:'yard',founder:'guild',resident:100,displaced:0,productivity:40,infrastructure:100};
+ const priorProduction=dailyCivilian(district,s).production;assert.ok(priorProduction>dailyCivilian({...district,founder:buyer},s).production);
  const buy=buyer+'-acquire-premises';
  const quote=price=>resolve(s,{...req(s,'acquire-premises',buy),inputs:{facility:item,price}},'player');
  assert.equal(quote(3).result.reason,'premises-unavailable');
@@ -387,7 +391,7 @@ test('institutional property purchase transfers the original fixed facility exac
  assert.equal(quote(2).result.reason,'premises-unavailable');
  const prior=s.economy.balances.guild;
  perform('acquire-premises',buy,{facility:item,price:3});
- assert.equal(s.economy.balances[buyer],2);assert.equal(s.economy.balances.guild,prior+3);assert.deepEqual(s.goods.items[item].creationRecord,original);assert.equal(s.goods.items[item].facilityTitle.owner,buyer);assert.equal(s.goods.items[item].facilitySale,undefined);assert.equal(quote(3).result.reason,'premises-unavailable');
+ assert.equal(s.economy.balances[buyer],2);assert.equal(s.economy.balances.guild,prior+3);assert.deepEqual(s.goods.items[item].creationRecord,original);assert.equal(s.goods.items[item].facilityTitle.owner,buyer);assert.equal(s.goods.items[item].facilitySale,undefined);assert.equal(quote(3).result.reason,'premises-unavailable');assert.equal(dailyCivilian({...district,founder:buyer},s).production,priorProduction);assert.ok(dailyCivilian(district,s).production<priorProduction);
  perform('establish-office',buyer+'-establish-office',{facility:item,name:'Company headquarters',office:'headquarters'});
  assert.equal(s.organisations[buyer].offices[item].location,'yard');assert.equal(s.goods.stocks[buyer][item],undefined);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
@@ -439,4 +443,22 @@ test('disclosed institutional instruction permits a new member to earn native en
  assert.equal(options().length,0);const blocked=act(s,'cultivate-martial','first-conditioning');assert.equal(blocked.result.status,'rejected');assert.equal(blocked.state,s);assert.equal(s.martial?.a,undefined);
  s=step(s,'join','join');const before=JSON.stringify(s);assert.equal(options().length,1);assert.equal(JSON.stringify(s),before);
  const q=req(s,'cultivate-martial','first-conditioning'),out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.nativeEnrollment.discipline,'martial');assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);assert.equal(out.state.organisations.guild.members.a.standing,1);assert.ok(out.state.martial.a.training.flesh>0);assert.equal(out.state.martial.a.awake,false);assert.deepEqual(resolve(out.state,q,'player'),out);
+});
+
+
+test('independent workshop manufactures for a finite solvent commercial outlet while preserving reserves',()=>{
+ let s=commissionFixture();s.actors.b.attribute=100;s.actors.b.agency.goals=[];s.economy.balances.guild=10;
+ const f='fact-workshop-outlet',vendor='local-dealer',product='trade-fitting';const goods=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:0,seconds:3,dc:0,uses:2,institution:{id:'guild',wage:0},...extra},affiliation:{id:'guild',roles:['leader'],standing:0}});
+ const reg=author(s,{entities:{[vendor]:{kind:'market',name:'Local dealer',summary:'A buyer of fittings.',links:[]}},facts:{[f]:{entityId:vendor,kind:'fact',discovery:'narrative',text:'The dealer offers a finite contract for two fittings.'}},accounts:[vendor],accountEndowments:{[vendor]:{coins:10,fact:f}},stocks:{[vendor]:{}},items:{[product]:{name:'Trade fitting',kind:'goods'}},recipes:{fitting:{inputs:{metal:1},tools:{hammer:1},outputs:{[product]:1},failure:{}}},targets:{makeFitting:goods('craft',{recipe:'fitting',dc:1,uses:4,institution:{id:'guild',wage:1}}),sellFitting:goods('sell',{vendor,item:product,quantity:1,price:5})}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.actors.b.knowledge.push(f);s.organisations.guild.livelihood={coinReserve:2,stock:{[product]:1,metal:1},opportunities:{makeFitting:f,sellFitting:f},sales:['sellFitting']};validate(s);
+ const step=(expected)=>{s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);const q=nextNpcTurn(s,'world');assert.ok(q);const out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.npcAction.targetId,expected);assert.deepEqual(resolve(out.state,q,'world').result,out.result);s=out.state;validate(s);};
+ step('makeFitting');step('makeFitting');assert.equal(s.goods.stocks.guild[product],2);step('sellFitting');assert.equal(s.goods.stocks.guild[product],1);step('makeFitting');step('sellFitting');assert.equal(s.goods.stocks.guild[product],1);assert.equal(s.goods.stocks.guild.metal,1);assert.equal(s.goods.stocks[vendor][product],2);assert.equal(s.economy.balances.guild,17);assert.equal(s.economy.balances.b,3);assert.equal(s.economy.balances[vendor],0);assert.equal(s.targets.sellFitting.goods.uses,0);assert.ok(!livelihoodGoals(s,'b').some(g=>['makeFitting','sellFitting'].includes(g.targetId)));s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);assert.equal(nextNpcTurn(s,'world'),null);
+});
+
+
+test('institutional construction plans establish real offices and configure physical branch supply independently',()=>{
+ let s=commissionFixture();s.actors.b.attribute=100;s.actors.b.agency.goals=[];s.economy.balances.guild=20;
+ const build=location=>({location,progress:0,goods:{kind:'craft',recipe:'plannedHall',cost:0,seconds:5,dc:1,uses:2,institution:{id:'guild',wage:1}},affiliation:{id:'guild',roles:['leader'],standing:0}}),control=location=>({location,progress:0,organisation:{id:'guild',kind:'establish-office',variable:true,seconds:3,cost:0,uses:1}});
+ const reg=author(s,{items:{plannedHall:{name:'Planned workshop',kind:'building'}},recipes:{plannedHall:{inputs:{metal:1},tools:{hammer:1},outputs:{plannedHall:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['metal']},facility:{access:'private',durability:{property:'hardness',divisor:1,wear:1}}}}},targets:{buildPlannedHQ:build('yard'),buildPlannedBranch:build('annex'),openPlannedHQ:control('yard'),openPlannedBranch:control('annex'),planToAnnex:{location:'yard',progress:0,travel:{to:'annex',cost:0,seconds:10}},planToYard:{location:'annex',progress:0,travel:{to:'yard',cost:0,seconds:10}}}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.organisations.guild.livelihood={coinReserve:2,stock:{plannedHall:1},opportunities:{buildPlannedHQ:'notice',buildPlannedBranch:'notice'},premises:{buildPlannedHQ:{control:'openPlannedHQ',name:'Main works',office:'headquarters'},buildPlannedBranch:{control:'openPlannedBranch',name:'Annex works',office:'branch',supply:[{item:'metal',desired:1,reserve:1,batch:1}]}}};validate(s);
+ const seen=[];for(let i=0;i<12&&!Object.values(s.organisations.guild.logistics?.shipments??{}).some(x=>x.status==='delivered');i++){s.time=Math.max(s.time,s.actors.b.agency.routine.nextAt);const q=nextNpcTurn(s,'world');assert.ok(q,JSON.stringify(seen));const out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,q,'world').result,out.result);seen.push(out.result.npcAction.targetId);s=out.state;validate(s);}
+ const offices=Object.entries(s.organisations.guild.offices),hq=offices.find(([,x])=>x.office==='headquarters')[0],branch=offices.find(([,x])=>x.office==='branch')[0],depot=s.organisations.guild.logistics.depots[branch];assert.equal(s.goods.items[hq].creationRecord.facility.target,'buildPlannedHQ');assert.equal(s.goods.items[branch].creationRecord.facility.target,'buildPlannedBranch');assert.equal(s.goods.stocks.guild.metal,1);assert.equal(s.goods.stocks[depot].metal,1);assert.equal(s.economy.balances.guild,18);assert.equal(s.economy.balances.b,2);assert.equal(Object.keys(s.organisations.guild.logistics.supply).length,1);assert.equal(seen.filter(x=>x==='buildPlannedHQ').length,1);assert.equal(seen.filter(x=>x==='buildPlannedBranch').length,1);validate(s);
 });

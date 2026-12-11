@@ -119,13 +119,18 @@ function validRemnants(v){
 }
 // A surviving installation is an actual inscription of a living tradition,
 // not a technology score or a passive regional bonus.
+function validIndustryCommerce(x){
+ if(!record(x)||Object.keys(x).some(k=>!['buys','sales'].includes(k)))return false;
+ const quotes=a=>Array.isArray(a)&&a.length<=8&&a.every(q=>record(q)&&Object.keys(q).every(k=>['vendor','item','amount','price'].includes(k))&&label(q.vendor,80)&&label(q.item,80)&&int(q.amount,1,10000)&&int(q.price,1,1000000));
+ return quotes(x.buys)&&quotes(x.sales)&&x.sales.length>0;
+}
 function validInstallations(t){
  if(t.installations===undefined)return true;
  if(t.system!=='runic'||!Array.isArray(t.installations)||t.installations.length>6)return false;
  const seen=new Set();
  return t.installations.every(x=>{
   if(!record(x)||Object.keys(x).some(k=>!['id','name','history','pattern','application','integrity','charge','repairStock','repairPrice','industry'].includes(k))||!identifier(x.id)||x.id.length>12||seen.has(x.id)||!label(x.name,100)||!label(x.history,1000)||!label(x.pattern,80)||!label(x.application,80)||x.integrity!==undefined&&!int(x.integrity,0,1000000)||x.charge!==undefined&&!int(x.charge,0,1000000)||x.repairStock!==undefined&&!int(x.repairStock,0,1000000)||x.repairPrice!==undefined&&(!int(x.repairPrice,1,1000000)||!x.repairStock))return false;
-  if(x.industry!==undefined){const d=x.industry;if(t.native?.order<13||!record(d)||Object.keys(d).some(k=>!['operator','manager','recipe','batch','wage'].includes(k))||!identifier(d.operator)||!identifier(d.manager)||d.operator===d.manager||!t.members?.some(m=>m.id===d.operator)||!t.members?.some(m=>m.id===d.manager)||!label(d.recipe,80)||!int(d.batch,1,4)||!int(d.wage,0,1000))return false;}
+  if(x.industry!==undefined){const d=x.industry;if(t.native?.order<13||!record(d)||Object.keys(d).some(k=>!['operator','manager','recipe','batch','wage','commerce'].includes(k))||!identifier(d.operator)||!identifier(d.manager)||d.operator===d.manager||!t.members?.some(m=>m.id===d.operator)||!t.members?.some(m=>m.id===d.manager)||!label(d.recipe,80)||!int(d.batch,1,4)||!int(d.wage,0,1000)||d.commerce!==undefined&&!validIndustryCommerce(d.commerce))return false;}
   seen.add(x.id);return true;
  });
 }
@@ -158,11 +163,13 @@ function validTraditionalEconomy(t){
  const j=t.profession,w=t.workshop;
  if(j!==undefined&&(!record(j)||Object.keys(j).some(k=>!['id','skill','cp','reputation'].includes(k))||!identifier(j.id)||!identifier(j.skill)||!int(j.cp,0,1000000)||!int(j.reputation,0,100)))return false;
  if(w!==undefined){
-  if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
-  for(const kind of ['sales','supplies']){
+  if(!record(w)||Object.keys(w).some(k=>!['recipe','stock','reserve','coinReserve','wage','seconds','dc','sales','supplies','wholesale','premises','hires'].includes(k))||!label(w.recipe,80)||!record(w.stock)||!record(w.reserve)||![w.stock,w.reserve].every(o=>Object.keys(o).length<=12&&Object.entries(o).every(([k,n])=>label(k,80)&&int(n,1,1000000)))||!int(w.coinReserve,0,800)||!int(w.wage,0,1000)||!int(w.seconds,1,86400)||!int(w.dc,1,1000))return false;
+  if(w.premises!==undefined&&(!Array.isArray(w.premises)||!w.premises.length||w.premises.length>2||w.premises[0]?.office!=='headquarters'||new Set(w.premises.map(x=>x.at)).size!==w.premises.length||w.premises.some(x=>!record(x)||Object.keys(x).some(k=>!['at','name','office','supply'].includes(k))||!['capital','village'].includes(x.at)||!label(x.name,80)||!['headquarters','branch'].includes(x.office))||w.premises.slice(1).some(x=>x.office!=='branch')))return false;
+  if(w.hires!==undefined&&(!Array.isArray(w.hires)||!w.hires.length||w.hires.length>6||new Set(w.hires.map(x=>x?.id)).size!==w.hires.length||w.hires.some(x=>!record(x)||Object.keys(x).some(k=>!['id','name','race','age','history','role','bonus','knownFacts'].includes(k))||!identifier(x.id)||x.id.length>12||!label(x.name,100)||!identifier(x.race)||!int(x.age,1,1000000)||!label(x.history,1000)||!['member','steward'].includes(x.role)||!int(x.bonus,0,1000)||x.knownFacts!==undefined&&!textKeys(x.knownFacts,20))))return false;
+  for(const kind of ['sales','supplies','wholesale']){
    const a=w[kind]??[],seen=new Set();
    if(!Array.isArray(a)||a.length>6||!a.every(x=>{
-    if(!record(x)||Object.keys(x).some(k=>!(kind==='sales'?['item','price','quantity','uses']:['item','price','quantity','uses','vendor']).includes(k))||!label(x.item,80)||seen.has(x.item)||!int(x.price,1,1000000)||!int(x.quantity,1,1000)||!int(x.uses,1,1000000)||kind==='supplies'&&!label(x.vendor,80))return false;
+    if(!record(x)||Object.keys(x).some(k=>!(kind==='sales'?['item','price','quantity','uses']:['item','price','quantity','uses','vendor']).includes(k))||!label(x.item,80)||seen.has(x.item)||!int(x.price,1,1000000)||!int(x.quantity,1,1000)||!int(x.uses,1,1000000)||kind!=='sales'&&!label(x.vendor,80))return false;
     seen.add(x.item);return true;
    }))return false;
   }
@@ -179,7 +186,7 @@ function validContinuity(t){
   if(!record(x)||Object.keys(x).some(k=>!['id','name','race','age','history','native','focus','knownFacts','shareFacts','profession'].includes(k))||!identifier(x.id)||x.id.length>12||seen.has(x.id)||!label(x.name,100)||!identifier(x.race)||!int(x.age,1,1000000)||!label(x.history,1000)||x.native!==undefined&&!record(x.native)||x.focus!==undefined&&(!x.native||!label(x.focus,80))||x.knownFacts!==undefined&&!textKeys(x.knownFacts,20)||x.shareFacts!==undefined&&(!textKeys(x.shareFacts,20)||!x.shareFacts.every(k=>x.knownFacts?.includes(k)))||!validTraditionalEconomy(x))return false;
   seen.add(x.id);return true;
  }))return false;
- return t.nominee===undefined||seen.has(t.nominee);
+ return t.nominee===undefined||seen.has(t.nominee)||t.workshop?.hires?.some(x=>x.id===t.nominee);
 }
 function validTraditions(v){
  if(v===undefined)return true;
@@ -442,7 +449,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
  for(const t of p.traditions??[]){const b=batch();
   const org=prefix+'-trad-'+t.id,mentor=org+'-mentor',info='fact-'+org,loc=t.at==='village'?village:capital,law='foundation-'+t.system,rp=racialProfile(t.race,s);
   if(!rp||t.age<rp.adultYears)throw Error('invalid historical tradition mentor');
-  b.entities[org]=entity('academy',t.name,t.history,[link('entity',loc),link('entity',prefix),link('actor',mentor)]);
+  b.entities[org]=entity(t.workshop?.premises||t.workshop?.hires?'guild':'academy',t.name,t.history,[link('entity',loc),link('entity',prefix),link('actor',mentor)]);
   b.facts[info]=fact(org,t.history+' This institution preserves '+t.system+' instruction independently of the local government. Admission and personal achievement do not follow from historical prestige.');
   const profession=t.profession?.id??p.profession,skill=t.profession?.skill??p.skill;
   if(!s.economy.professions[profession]?.skills.includes(skill))throw Error('unknown historical tradition profession');
@@ -485,8 +492,18 @@ export function eraTraditionBatches(s,seed,era,land,h){
     (b.historicalAttainment??={})[id]={fact:f,native:{[t.system]:structuredClone(x.native)}};
    }
   }
+  // Applicants start as independent nonmembers. Their biographies and the
+  // institution's vacancy are disclosed, not their consent or appointment.
+  const hires=new Map();
+  for(const x of t.workshop?.hires??[]){
+   const id=org+'-hire-'+x.id,r=racialProfile(x.race,s);if(!r||x.age<r.adultYears)throw Error('invalid historical applicant');
+   const bio=person(b,{id,name:x.name,location:loc,age:x.age,story:x.history,traits:Array.from({length:5},()=>20+d(61)),job:career(profession,[skill],10,10),share:[info,'fact-'+prefix]});
+   b.actors[id].living=mortalBody(x.name,x.race,undefined,undefined,s);for(const key of x.knownFacts??[]){if(!s.world.facts[key])throw Error('unknown historical applicant fact');if(!b.actors[id].knowledge.includes(key))b.actors[id].knowledge.push(key);}b.actors[mentor].knowledge.push(bio);b.actors[mentor].agency.shareable.push(bio);
+   if(x.role==='steward')b.organisations[org].roles.steward??={title:'Financial steward',rank:1,permissions:['treasury']};
+   const job=id+'-work';work(b,job,loc,org,profession,skill,[x.role]);hires.set(x.id,{id,bio,job,role:x.role,bonus:x.bonus});
+  }
   if(t.nominee){
-   const successor=org+'-member-'+t.nominee;
+   const successor=hires.get(t.nominee)?.id??org+'-member-'+t.nominee;
    const nomination=org+'-nominate',accept=org+'-accept',reject=org+'-reject';
    b.targets[nomination]={location:loc,progress:0,political:{org,kind:'nominate-successor',incoming:successor,fallback:'member',seconds:60,cost:0,uses:1}};
    for(const [id,kind] of [[accept,'accept-succession'],[reject,'reject-succession']])b.targets[id]={location:loc,progress:0,political:{org,kind,seconds:60,cost:0,uses:1}};
@@ -524,7 +541,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.organisations[org].roles.steward??={title:'Industrial steward',rank:1,permissions:['treasury']};
     b.organisations[org].members[manager].role='steward';
     if(!b.targets[org+'-work'].affiliation.roles.includes('steward'))b.targets[org+'-work'].affiliation.roles.push('steward');
-    const terms={organisation:org,role:'member',wage:d.wage},method={other:d.recipe,application:x.application,amount:d.batch};
+    const terms={organisation:org,role:'member',wage:d.wage,...(d.commerce?{sales:d.commerce.sales.map((_,i)=>site+'-sell-'+(i+1))}:{})},method={other:d.recipe,application:x.application,amount:d.batch};
     const action=(kind,extra={},seconds=8)=>({location:loc,progress:0,runic:{law,kind,subject:site,seconds,dc:1,...extra}});
     b.targets[site+'-authorize']=action('authorize-production',method);
     b.targets[site+'-offer']=action('offer-enterprise',terms);
@@ -535,6 +552,16 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.targets[site+'-charge']=action('enterprise-charge',{amount:1});
     for(const [i,item] of [...new Set([...Object.keys(recipe.inputs),...Object.keys(recipe.tools),pattern.material])].entries())b.targets[site+'-deposit-'+(i+1)]=action('enterprise-deposit',{item,amount:1});
     for(const [i,item] of Object.keys(recipe.outputs).entries())b.targets[site+'-withdraw-'+(i+1)]=action('enterprise-withdraw',{item,amount:1});
+    if(d.commerce){
+     // Disclosed market opportunities and independent motives, never accepted agreements or free stock.
+     const duty=(actor,target,priority,repeat)=>{const n=b.actors[actor];if(!n.knowledge.includes(f))n.knowledge.push(f);n.agency.goals.push({id:target,intent:'cultivate-runic',targetId:target,motive:'duty',priority,repeat,done:false,requiresKnowledge:f});};
+     for(const [kind,quotes] of [['buy',d.commerce.buys],['sell',d.commerce.sales]])for(const [i,q] of quotes.entries()){
+      const v=s.world.entities[q.vendor];if(!v?.links.some(k=>k.kind==='entity'&&k.id===loc)||!s.goods.stocks[q.vendor]||!Object.hasOwn(s.economy.balances,q.vendor)||s.actors[q.vendor]||s.organisations[q.vendor]||s.runicSites?.[q.vendor]||!s.goods.items[q.item]||(kind==='sell'?!Object.hasOwn(recipe.outputs,q.item):!Object.hasOwn(recipe.inputs,q.item)&&!Object.hasOwn(recipe.tools,q.item)&&q.item!==pattern.material))throw Error('invalid local historical industry market');
+      const target=site+'-'+kind+'-'+(i+1);b.targets[target]=action('enterprise-'+kind,{other:q.vendor,item:q.item,amount:q.amount,price:q.price});duty(manager,target,kind==='sell'?95:85,true);
+     }
+     duty(mentor,site+'-authorize',98,false);duty(mentor,site+'-offer',97,false);duty(manager,site+'-accept',98,false);
+     duty(operator,site+'-produce',90,true);duty(operator,site+'-charge',85,true);duty(mentor,site+'-maintain',94,true);
+    }
     b.facts[f]=fact(site,x.history+' A completed construct was previously operated by '+b.actors[operator].living.name+'. Its present production and institutional agreement must be authorised separately.');
    }
    if(x.repairStock){
@@ -552,6 +579,16 @@ export function eraTraditionBatches(s,seed,era,land,h){
    for(const [item,n] of Object.entries(w.stock))b.stocks[org][item]=(b.stocks[org][item]??0)+n;
    b.targets[craft]={location:loc,progress:0,goods:{kind:'craft',recipe:w.recipe,seconds:w.seconds,cost:1,dc:w.dc,uses:Number.MAX_SAFE_INTEGER,institution:{id:org,wage:w.wage},requiresKnowledge:[info,...(recipe.manual?[recipe.manual]:[])]},affiliation:{id:org,roles}};
    const policy={coinReserve:w.coinReserve,stock:structuredClone(w.reserve),opportunities:{[craft]:info}};
+   if(hires.size){const control=org+'-invite-worker';b.targets[control]={location:loc,progress:0,organisation:{id:org,kind:'invite-member',variable:true,seconds:60,cost:0,uses:hires.size}};policy.staffing=[...hires.values()].map(x=>({control,fact:x.bio,subject:x.id,role:x.role,bonus:x.bonus,work:x.job}));}
+   if(w.premises){
+    if(!recipe.creation?.facility||w.premises[0].at!==(t.at??'capital'))throw Error('invalid historical construction plan');
+    const output=Object.keys(recipe.outputs)[0];if(!policy.stock[output])policy.stock[output]=1;policy.premises={};
+    for(const [i,x] of w.premises.entries()){
+     const build=i?org+'-build-'+(i+1):craft,control=org+'-open-premises-'+(i+1),location=x.at==='village'?village:capital;
+     if(i)b.targets[build]={...structuredClone(b.targets[craft]),location};b.targets[control]={location,progress:0,organisation:{id:org,kind:'establish-office',variable:true,seconds:300,cost:0,uses:1}};
+     policy.opportunities[build]=info;policy.premises[build]={control,name:x.name,office:x.office,...(x.supply?{supply:x.supply.map(q=>q.courier===undefined?structuredClone(q):{...structuredClone(q),courier:hires.get(q.courier)?.id??q.courier})}:{})};
+    }
+   }
    for(const [i,x] of (w.supplies??[]).entries()){
     // Vendor and stock already belong to another real entity. The quote
     // cannot fabricate inventory and ordinary trade validates every purchase.
@@ -563,6 +600,11 @@ export function eraTraditionBatches(s,seed,era,land,h){
    for(const [i,x] of (w.sales??[]).entries()){
     if(!Object.hasOwn(recipe.outputs,x.item)||recipe.creation)throw Error('historical retail requires ordinary recipe output');
     b.targets[org+'-retail-'+(i+1)]={location:loc,progress:0,goods:{kind:'buy',vendor:org,...x,seconds:60,cost:0,dc:0,requiresKnowledge:[info]}};
+   }
+   for(const [i,x] of (w.wholesale??[]).entries()){
+    const market=s.world.entities[x.vendor];if(!market?.links.some(k=>k.kind==='entity'&&k.id===loc)||!s.goods.stocks[x.vendor]||!Object.hasOwn(s.economy.balances,x.vendor)||!Object.hasOwn(recipe.outputs,x.item)||recipe.creation)throw Error('invalid local historical wholesale outlet');
+    const id=org+'-wholesale-'+(i+1);b.targets[id]={location:loc,progress:0,goods:{kind:'sell',...x,seconds:60,cost:0,dc:0,institution:{id:org,wage:0},requiresKnowledge:[info]},affiliation:{id:org,roles}};
+    policy.opportunities[id]=info;(policy.sales??=[]).push(id);
    }
    b.organisations[org].livelihood=policy;
   }
@@ -844,20 +886,32 @@ export function eraCivilisationSociety(s,seed,era,land,h){
 // not era labels. No treaty or shipment exists until ordinary actions commit.
 // Only public, ordinary land routes are considered by this genesis example;
 // contextual authors may use the existing owners for other routes and goods.
-export function eraCommercialBatches(s,seed,prefixes,h){
+export function eraCommercialBatches(s,seed,prefixes,h,era){
  const {batch,fact,person,career}=h,out=[];
  const districts=prefixes.map(prefix=>{const settlement=prefix+'-civilian-capital',market=settlement+'-market',loc=s.civilianSettlements[settlement].location;return {prefix,settlement,market,loc,org:prefix+'-authority',leader:prefix+'-leader',buy:s.targets[market+'-buy'].goods,sell:s.targets[market+'-sell'].goods,world:s.worldScopes[regionAt(s,loc)]?.parent};});
  const publicRoads=Object.fromEntries(Object.entries(s.targets).filter(([,t])=>t.travel&&!t.secret&&!t.travel.concealed&&!t.travel.knowledge&&!t.travel.rift&&!t.dimensionalGateAccess&&!t.treatyAccess&&!t.beastUtility&&!t.wildlifeInstinct&&!t.affiliation));
  const roadState={...s,targets:publicRoads};
- for(const [i,dest] of districts.entries()){
-  const food=dest.sell.item,commodity=s.goods.items[food].name;
-  const candidates=districts.filter(src=>src!==dest&&src.world===dest.world&&src.buy.item===food&&dest.sell.item===food&&src.buy.quantity===dest.sell.quantity&&src.buy.price<dest.sell.price&&(s.goods.stocks[src.market][food]??0)>=src.buy.quantity&&s.economy.balances[dest.market]>=dest.sell.price).sort((a,b)=>a.buy.price-b.buy.price||a.prefix.localeCompare(b.prefix));
+ const plans=districts.map((dest,i)=>({key:'era-commerce-'+(i+1),dest,food:dest.sell.item,candidates:districts.filter(src=>src!==dest&&src.world===dest.world&&src.buy.item===dest.sell.item&&src.buy.quantity===dest.sell.quantity&&src.buy.price<dest.sell.price&&(s.goods.stocks[src.market][dest.sell.item]??0)>=src.buy.quantity&&s.economy.balances[dest.market]>=dest.sell.price).sort((a,b)=>a.buy.price-b.buy.price||a.prefix.localeCompare(b.prefix))}));
+ const seen=new Set();
+ for(const x of era?.industryTrade??[]){
+  if(!record(x)||Object.keys(x).some(k=>!['id','source','destination','item','quantity','buyPrice','sellPrice','retailPrice'].includes(k))||!identifier(x.id)||x.id.length>16||seen.has(x.id)||!identifier(x.source)||!identifier(x.destination)||!label(x.item,80)||!s.goods.items[x.item]||!int(x.quantity,1,10000)||!int(x.buyPrice,1,1000000)||!int(x.sellPrice,x.buyPrice+1,1000000)||!int(x.retailPrice,x.sellPrice+1,1000000))throw Error('invalid industrial distribution charter');
+  const src=districts.find(d=>d.prefix==='era-polity-'+x.source),dest=districts.find(d=>d.prefix==='era-polity-'+x.destination);
+  if(!src||!dest||src===dest||src.world!==dest.world)throw Error('invalid industrial trade geography');
+  // A published quote may precede production, but it must refer to a real
+  // industry outlet at the actual source market. No opening stock is created.
+  const outlet=Object.values(s.targets).find(t=>t.location===src.loc&&(t.runic?.kind==='enterprise-sell'&&t.runic.other===src.market&&t.runic.item===x.item&&t.runic.price*x.quantity<x.buyPrice*t.runic.amount||t.goods?.kind==='sell'&&t.goods.vendor===src.market&&t.goods.item===x.item&&t.goods.institution&&t.goods.price*x.quantity<x.buyPrice*t.goods.quantity&&s.organisations[t.goods.institution.id]?.livelihood?.sales?.some(k=>s.targets[k]===t)));
+  if(!outlet)throw Error('industrial trade requires a real source outlet');
+  const quote=(market,kind,price)=>({kind,vendor:market,item:x.item,quantity:x.quantity,price,cost:0,seconds:60,dc:0,uses:400});
+  plans.push({key:'era-industry-'+x.id,food:x.item,candidates:[{...src,buy:quote(src.market,'buy',x.buyPrice)}],dest:{...dest,sell:quote(dest.market,'sell',x.sellPrice)},retail:quote(dest.market,'buy',x.retailPrice)});seen.add(x.id);
+ }
+ for(const [i,plan] of plans.entries()){
+  const {key,dest,food,candidates,retail}=plan,commodity=s.goods.items[food].name;
   if(!candidates.length)continue;
-  const key='era-commerce-'+(i+1),id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i),name=populationName(rng);
+  const id=key+'-merchant',charter='fact-'+key,buy=key+'-buy',sell=key+'-sell',rng=makeRng(seed,0x491b2d+i),name=populationName(rng);
   // A real two-way public path is required. The ordinary movement planner
   // remains authoritative at runtime, including collapse and changing access.
   const src=candidates.find(src=>{const traveler={...s.actors[dest.leader],location:src.loc};const reverse={...traveler,location:dest.loc};return routeToward(roadState,traveler,dest.loc).length&&routeToward(roadState,reverse,src.loc).length;});
-  if(!src)continue;
+  if(!src){if(retail)throw Error('industrial trade requires a public two-way route');continue;}
   const b=batch(),terms='Mutual permission for the receiving authority’s registered merchants to buy '+commodity+' at '+s.world.entities[src.loc].name+' and sell it at '+s.world.entities[dest.loc].name+'. Existing stock, lawful travel and available funds govern every exchange.';
   b.facts[charter]=fact(src.org,'A proposed commercial charter: '+terms+' Either authority can refuse or end the arrangement.');
   const political=(location,org,kind,extra={})=>({location,progress:0,political:{org,kind,treaty:key,seconds:300,cost:0,uses:1,...extra},opportunity:{intent:kind,motive:'duty',priority:95,knowledge:charter,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:1}});
@@ -867,6 +921,7 @@ export function eraCommercialBatches(s,seed,prefixes,h){
   b.worldEventLaws={[key+'-negotiation']:{name:'Commercial charter deliberation',location:dest.loc,fact:charter,duration:7*86400,treaty:key}};
   for(const x of [src,dest])b.targets[key+'-end-'+(x===src?'source':'destination')]={location:x.loc,progress:0,political:{org:x.org,kind:'end-treaty',treaty:key,seconds:300,cost:0,uses:1}};
   for(const [target,x,quote] of [[buy,src,src.buy],[sell,dest,dest.sell]])b.targets[target]={location:x.loc,progress:0,goods:{...structuredClone(quote),requiresKnowledge:[charter],tradeStudy:{profession:'commerce',skill:'accounting',challenge:40}},treatyAccess:{treaty:key,org:dest.org}};
+  if(retail)b.targets[key+'-retail']={location:dest.loc,progress:0,goods:{...retail,requiresKnowledge:[charter]}};
   const biography=person(b,{id,name,location:src.loc,age:30+drawPopulation(rng,20),story:name+' is a registered resident of '+s.world.entities[dest.loc].name+' working abroad as an independent merchant. A proposed charter may allow trade in '+commodity+'.',traits:[65,80,65,45,70],job:career('commerce',['accounting'],8,8),org:dest.org,share:[charter]});
   b.backgrounds[id].memberships={[dest.org]:{fact:biography,role:'member',standing:1}};
   b.actors[id].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:charter,[sell]:charter},commerce:[{buy,sell,margin:1}]};

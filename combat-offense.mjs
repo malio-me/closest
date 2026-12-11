@@ -108,7 +108,7 @@ export function nativeOffense(s,a,t,plans={}){
   const glyphs=pattern.glyphs.map(k=>l.glyphs[k]),roots=glyphs.filter(k=>k.kind==='root').length;
   const base=glyphs.reduce((v,g)=>v+g.mu-(g.discount??0),0),scale=l.maxOrder>=10?Math.ceil(t.context.seconds/2):1;
   const nominal=n(Math.max(1,base))*n(scale);
-  const paid=p.apex?p.costs.reduce((v,x)=>v+n(x.charge),0n):n(p.cost)+n(p.charge)+n(p.donorCharge??0);
+  const paid=p.apex?p.costs.reduce((v,x)=>v+n(x.charge),0n):n(p.cost)+n(p.charge)+n(p.donorCharge??0)+n(p.latticeSupply?.charge??0);
   if(paid<=0n)return bad;
   const energy=nominal*investment>paid?nominal*investment:paid;
   const material=l.materials[pattern.material],core=l.cores[pattern.core];
@@ -197,6 +197,9 @@ export function nativeOffense(s,a,t,plans={}){
  if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
  if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
  bonus+=release*BigInt(refined?.condition??100)/100n;
+ // Prepaid presence reinforces native output, not the permanent carrier.
+ const presence=system==='arcane'?plans.arcaneUse?.presence:system==='martial'?plans.technique?.presence:system==='soul'?plans.soulAccess?.presence:system==='runic'?plans.runicUse?.presence:system==='dimensional'?plans.dimensional?.presence:system==='transmutation'?plans.transmutation?.presence:system==='covenant'?plans.covenant?.presence:system==='mysticism'?plans.mysticism?.presence:system==='godhood'?plans.godhood?.presence:null;
+ if(refined&&presence)bonus=bonus*BigInt(100+presence.outputPercent)/100n;
  // An authored base may describe the delivery vehicle, but cannot itself
  // grant unlimited supernatural output to a refined native application.
  // Legacy and unscaled actions retain their original authored magnitude.

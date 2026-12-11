@@ -210,3 +210,271 @@ test('G01 earned Spatial authority enhances a local combat composition through t
  ctx.diagnostic('Independent Spatial response '+JSON.stringify({action:reply.result.npcAction,native:reply.result.dimensional,combat:reply.result.combat}));
  ctx.diagnostic(JSON.stringify({plain:{output:plain.r.combat.offense.potentialDamage,damage:plain.r.combat.damage,sru:-plain.r.dimensional.sruDelta},authority:{output:boost.r.combat.offense.potentialDamage,damage:boost.r.combat.damage,sru:-boost.r.dimensional.sruDelta},invested:{output:invested.r.combat.offense.potentialDamage,damage:invested.r.combat.damage,sru:-invested.r.dimensional.sruDelta}}));
 });
+
+test('a demonstrated personal fold mends a previously traversed severed rift through paid local dominion before Primordial attainment',()=>{
+ const s=reachAdv(advanced(true),14);renewDominion(s);
+ const id='original-spatial-'+'a'.repeat(32),manual='fact-'+id,proof=manual+'-proven',method={...use('fold','west'),context:{...use('fold','west').context,requiresKnowledge:[manual],successFacts:[proof]},dimensionalUse:{law:'da',application:'fold',anchor:'west',personal:'a',routing:['junction-1','junction-2','junction-3']}};
+ // The native fixture earns the fold; ordinary engine context receipt
+ // records knowledge/progress in the integration path.
+ s.world.entities[id]={kind:'manual'};s.world.facts[manual]={entityId:id,kind:'fact'};s.world.facts[proof]={entityId:id,kind:'fact'};s.actors.a.knowledge.push(manual);
+ s.targets[id+'-prove']=method;act(s,method);method.progress=1;method.context.uses=0;s.actors.a.knowledge.push(proof);
+ refill(s);renewDominion(s);const r=s.dimensionalRifts.rift;r.severedAt=s.time;
+ const restore=here(s,'rejoin-rift',{subject:'rift',method:id,seconds:12});assert.equal(plan(s,here(s,'rejoin-rift',{subject:'rift',seconds:12})).reason,'dimensional-capability');
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!==proof);assert.equal(plan(unknown,restore).reason,'dimensional-capability');
+ const before=m(s).sanctuary.remaining;act(s,restore,false);assert.ok(r.severedAt!==undefined);assert.equal(m(s).sanctuary.remaining,before-1);renewDominion(s);
+ const old=[...m(s).riftHistory],resident=structuredClone(s.actors.b),ward=m(s).sanctuary.remaining;
+ const result=act(s,restore);assert.deepEqual(result.riftEffect.rifts,['rift']);assert.equal(r.severedAt,undefined);assert.equal(m(s).sanctuary.remaining,ward-1);assert.deepEqual(m(s).riftHistory,old);assert.deepEqual(s.actors.b,resident);assert.equal(v(s).attainment.number,14);validateDimensional(s);
+});
+
+test('a personal fold adds a paid persistent alternate Inner World corridor without replacing the original or granting advancement',()=>{
+ const s=reachApex(apex(true),17),id='original-spatial-'+'b'.repeat(32),manual='fact-'+id,proof=manual+'-proven';
+ const method={...use('fold','far'),location:'far-realm',context:{...use('fold','far').context,requiresKnowledge:[manual],successFacts:[proof]},dimensionalUse:{law:'da',application:'fold',anchor:'far',personal:'a',routing:['junction-1','junction-2','junction-3']}};
+ s.world.entities[id]={kind:'manual'};s.world.facts[manual]={entityId:id,kind:'fact'};s.world.facts[proof]={entityId:id,kind:'fact'};s.actors.a.knowledge.push(manual);s.targets[id+'-prove']=method;refill(s);act(s,method);method.progress=1;method.context.uses=0;s.actors.a.knowledge.push(proof);
+ s.world.entities['second-rift']={};s.world.facts['fact-second-rift']={entityId:'second-rift',kind:'fact'};s.actors.a.knowledge.push('fact-second-rift');registerDimensional(s,{dimensionalRifts:{'second-rift':{law:'da',from:'far',to:'east',fact:'fact-second-rift',opensAt:0,closesAt:1000000,requires:['walk'],mana:5}}});
+ refill(s);act(s,here(s,'cross-rift',{subject:'second-rift',seconds:6}));assert.equal(s.actors.a.location,'east');refill(s);act(s,here(s,'realmwalk',{subject:'second-rift',anchor:'east',seconds:6}));assert.equal(s.actors.a.location,'far-realm');refill(s);act(s,cross(s));refill(s);if(m(s).inner.boundary.until<=s.time)act(s,boundary(s));refill(s);
+ const x=ax(s,'weave-world-corridor',{rift:'second-rift',anchor:'east',method:id}),old=structuredClone(m(s).inner.corridor),stock=s.goods.stocks.a.ore,remaining=m(s).inner.boundary.remaining;
+ const noProof=structuredClone(s);noProof.actors.a.knowledge=noProof.actors.a.knowledge.filter(k=>k!==proof);assert.equal(plan(noProof,x).reason,'dimensional-capability');
+ act(s,x,false);assert.equal(m(s).inner.alternate,undefined);assert.equal(s.goods.stocks.a.ore,stock-4);assert.equal(m(s).inner.boundary.remaining,remaining-1);refill(s);if(m(s).inner.boundary.until<=s.time)act(s,boundary(s));refill(s);
+ const r=act(s,x);assert.equal(r.alternateCorridor.method,id);assert.equal(s.goods.stocks.a.ore,stock-8);assert.deepEqual(m(s).inner.corridor,old);assert.equal(m(s).inner.alternate.used,false);assert.equal(v(s).attainment.number,17);
+ const crossAlt=()=>ax(s,'cross-world-corridor',{rift:'second-rift',anchor:'east'});refill(s);act(s,crossAlt());assert.equal(s.actors.a.location,'east');assert.equal(m(s).inner.alternate.used,true);refill(s);act(s,crossAlt());assert.equal(s.actors.a.location,'inner-entry');refill(s);act(s,cross(s));assert.equal(s.actors.a.location,'far-realm');assert.equal(v(s).attainment.number,17);assert.deepEqual(m(s).inner.corridor,old);validateDimensional(s);
+});
+
+
+test('a personal spatial marker actually exchanges places with its owner through the shared reposition resolver',async()=>{
+ const {currentFixture,resolve,validate,inspectCombatComposition,nativeProgressionOptions,nextNpcTurn}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const trained=reachMid(extended(true),7);refill(trained);
+ let s={...currentFixture('personal-spatial-mark'),...trained,revision:0,history:{},targets:{}};
+ const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Thread dancer'),...a.living};a.combatCoordinates={location:'east',x:0,y:0};
+ s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
+ for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
+ // Align the independent training clocks before the finite marker is made.
+ const {ready:arcReady,currentArcaneSetup,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ let mage=arcReady(currentArcaneSetup());
+ for(const group of ['channel','node','junction','affinity','formation'])mage=arcStep(mage,group+'-1');
+ mage=arcFill(arcStep(mage,'circle-1'));
+ s.time=Math.max(s.time,mage.time);
+ const expression={id:'silken-knot',owner:'a',name:'Silken Knot',appearance:'An intricate floating red knot with a silver tassel'};
+ const mark=t('manifest-spatial-mark',{subject:'east',expression,seconds:4},'east');
+ const route={location:'east',progress:0,context:{actorId:'a',description:'Cross the courtyard',dc:1,cost:1,seconds:20,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:40,y:0},requires:['movement'],repeatable:true}};
+ const develop=(id,name,mode)=>t('develop-spatial-mark',{subject:expression.id,expression:{id,name,mode},seconds:4},'east');
+ s.targets={mark,route,stable:develop('still-thread','Still Thread','stability'),distant:develop('long-thread','Horizon Thread','distance')};validate(s);
+ const req=(n,id,intent,inputs)=>({requestId:'thread-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
+ // Forming the reference during an observed fight is a real exposed
+ // interval. The peaceful original branch below still forms normally.
+ {
+  const {resolveEncounter}=await import('./engine.mjs');
+  const {intrinsicDurability}=await import('./native-durability.mjs');
+  const duel=structuredClone(s),owner=duel.actors.a;
+  if(Number.isSafeInteger(owner.living.health.maxStamina))owner.living.health.stamina=owner.living.health.maxStamina;
+  duel.actors.foe={controller:'world',location:'east',attribute:1000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Courtyard rival'),combatCoordinates:{location:'east',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+  const strike=(actorId,opponent,seconds,damage)=>({location:'east',progress:0,context:{actorId,description:'Observed courtyard contact',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true}});
+  duel.targets.probe=strike('a','foe',1,1);const observed=resolve(duel,req(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));
+  const n=observed.state;n.targets.interrupt=strike('foe','a',2,intrinsicDurability(n,'a').kinetic+12);n.actors.foe.agency.goals=[{id:'interrupt',targetId:'interrupt',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];validate(n);
+  const request=req(n,'mark','cultivate-dimensional'),out=resolveEncounter(n,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));assert.equal(out.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(out.result));
+  assert.equal(out.state.time,n.time+2);assert.equal(m(out.state).sru,m(n).sru-18);assert.equal(m(out.state).strain,m(n).strain+5);assert.equal(m(out.state).integrity,Math.max(0,m(n).integrity-2));
+  assert.equal(m(out.state).spatialMark,undefined);assert.equal(m(out.state).personalMarks?.[expression.id],undefined);assert.deepEqual(m(out.state).proofs,m(n).proofs);
+  const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
+ }
+ const start=req(s,'mark','cultivate-dimensional'),made=resolve(s,start,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.ok(made.result.success);assert.deepEqual(resolve(made.state,start,'player'),made);
+ s=made.state;assert.equal(resolve(s,req(s,'stable','cultivate-dimensional'),'player').result.status,'rejected');assert.equal(m(s).spatialMark.remaining,3);assert.deepEqual(m(s).spatialMark.point,{x:0,y:0});
+ const choice={spatialExchange:'silken-knot'};assert.equal(inspectCombatComposition(s,'a','player',choice).ready,false);
+ const moved=resolve(s,req(s,'route','attempt'),'player');assert.equal(moved.result.status,'committed',JSON.stringify(moved.result));s=moved.state;
+ assert.equal(s.actors.a.combatCoordinates.x,40);
+ const preview=inspectCombatComposition(s,'a','player',choice);assert.ok(preview.ready,JSON.stringify(preview));
+ assert.ok(preview.expenditure.some(x=>x.resource==='spatial-marker-uses'&&x.owner===expression.id&&x.amount===1&&x.onSuccess===true));assert.ok(preview.funding.uses<=3);
+ const request=req(s,preview.targetId,'attempt',preview.inputs),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);
+ assert.equal(out.result.combat.spatialExchange,'silken-knot');assert.ok(out.result.combat.execution.expenditure.some(x=>x.resource==='spatial-marker-uses'&&x.owner===expression.id&&x.amount===1&&!x.onSuccess));assert.equal(out.state.actors.a.combatCoordinates.x,0);assert.deepEqual(m(out.state).spatialMark.point,{x:40,y:0});assert.equal(m(out.state).spatialMark.remaining,2);assert.equal(m(out.state).personalMarks['silken-knot'].exchanges,1);assert.equal(m(out.state).sru,m(s).sru+out.result.dimensional.sruDelta);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ const expired=structuredClone(out.state);expired.time=m(expired).spatialMark.until;assert.equal(inspectCombatComposition(expired,'a','player',choice).ready,false);
+ const poor=structuredClone(out.state);m(poor).sru=0;assert.equal(inspectCombatComposition(poor,'a','player',choice).ready,false);
+ {
+  const independent=structuredClone(out.state),actor=independent.actors.a;
+  actor.controller='world';actor.agency={personality:{ambition:80,diligence:100,caution:30,compassion:30,sociability:20},relationships:{},goals:[{id:'return-to-post',targetId:'returnPost',intent:'attempt',motive:'duty',priority:95,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+  independent.targets.returnPost={location:'east',progress:0,context:{actorId:'a',description:'Return to the marked duty post',dc:1,cost:1,seconds:20,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:40,y:0},requires:['movement'],repeatable:true}};
+  validate(independent);
+  const turn=nextNpcTurn(independent,'world');assert.ok(turn);
+  const result=resolve(independent,turn,'world');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.ok(result.result.success,JSON.stringify(result.result));assert.equal(result.result.combat.spatialExchange,'silken-knot');assert.equal(result.state.actors.a.combatCoordinates.x,40);assert.equal(m(result.state).spatialMark.point.x,0);assert.equal(m(result.state).spatialMark.remaining,1);assert.equal(m(result.state).personalMarks['silken-knot'].exchanges,2);assert.equal(result.state.actors.a.agency.goals[0].done,true);assert.equal(result.state.time,independent.time+4);assert.deepEqual(resolve(result.state,turn,'world'),result);validate(result.state);
+  const expired=structuredClone(independent);expired.time=m(expired).spatialMark.until;
+  const ordinaryTurn=nextNpcTurn(expired,'world');assert.ok(ordinaryTurn);const normal=resolve(expired,ordinaryTurn,'world');assert.equal(normal.result.combat.spatialExchange,undefined);assert.equal(normal.state.actors.a.combatCoordinates.x,40);assert.equal(normal.state.actors.a.agency.goals[0].done,true);
+ }
+ // A wounded spatial practitioner with an existing offensive intention
+ // can choose a faster paid retreat from a separately earned Arcane
+ // attack. The slow intention is not a compulsory action.
+ {
+  const {resolveEncounter}=await import('./engine.mjs');
+  let duel=structuredClone(out.state);
+  const entities={},facts={};
+  for(const [id,x] of Object.entries(mage.world.entities))if(!duel.world.entities[id]){const {revision,...rest}=x;entities[id]=rest;}
+  for(const [id,x] of Object.entries(mage.world.facts))if(!duel.world.facts[id]){const {revision,...rest}=x;facts[id]=rest;}
+  const registered=resolve(duel,{requestId:'join-spatial-mage',campaignId:duel.campaignId,expectedRevision:duel.revision,rulesVersion:duel.rulesVersion,intent:'gm-register',inputs:{entities,facts,arcaneLaws:mage.arcaneLaws,arcaneSpells:mage.arcaneSpells}},'gm');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));duel=registered.state;
+  duel.time=Math.max(duel.time,mage.time);
+  duel.actors.b={...structuredClone(mage.actors.a),location:'east',controller:'caster',combatCoordinates:{location:'east',x:1,y:0}};duel.arcane={b:structuredClone(mage.arcane.a)};
+  const actor=duel.actors.a;actor.controller='world';actor.living.health.hp=Math.ceil(actor.living.health.maxHp*0.4);actor.living.health.stamina=actor.living.health.maxStamina;
+  actor.agency={personality:{ambition:0,diligence:80,caution:100,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  duel.world.entities['known-mage']={kind:'person',name:'Known mage',summary:'Observed local opponent',links:[{kind:'actor',id:'b'}],revision:duel.revision};
+  duel.world.facts['fact-known-mage']={entityId:'known-mage',kind:'fact',text:'Known mage',discovery:'narrative',revision:duel.revision};actor.knowledge.push('fact-known-mage');
+  const context=(actorId,description,seconds,cost=0)=>({actorId,description,dc:1,cost,seconds,uses:1,requiresKnowledge:[],successFacts:[]});
+  duel.targets['mage-probe']={location:'east',progress:0,context:context('b','Probe the spatial practitioner',1),combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',repeatable:true}};
+  const observed=resolve(duel,{...req(duel,'mage-probe','attempt'),actorId:'b'},'caster');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
+  duel.targets['slow-response']={location:'east',progress:0,context:context('a','Considered physical retaliation',10,1),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};
+  duel.actors.a.agency.goals.push({id:'slow-response',targetId:'slow-response',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false});
+  duel.targets['mage-attack']={location:'east',progress:0,context:{...context('b','Paid flame circuit',6),requiresKnowledge:['fact-manual']},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-1',application:'heat'}};
+  validate(duel);
+  const available=inspectCombatComposition(duel,'a','gm',{spatialExchange:expression.id});assert.ok(available.ready,JSON.stringify(available));assert.equal(available.seconds,4);
+  const marker=m(duel).spatialMark,uses=marker.remaining,before=m(duel).sru,history=m(duel).personalMarks[expression.id].exchanges,hp=duel.actors.a.living.health.hp,mu=duel.actors.b.mana;
+  const request={...req(duel,'mage-attack','attempt'),actorId:'b'},battle=resolveEncounter(duel,request,'caster');assert.equal(battle.result.status,'committed',JSON.stringify(battle.result));
+  const response=battle.result.combat.exchange?.reaction;
+  assert.equal(response?.kind,'reposition',JSON.stringify(battle.result));assert.equal(response.spatialExchange,expression.id);assert.equal(response.to.x,40);assert.equal(battle.result.combat.interrupted,'combat-out-of-reach');assert.equal(battle.result.combat.damage,0);
+  assert.equal(battle.state.time,duel.time+4);assert.equal(battle.state.actors.a.living.health.hp,hp);
+  assert.equal(m(battle.state).spatialMark.remaining,uses-1);assert.equal(m(battle.state).personalMarks[expression.id].exchanges,history+1);assert.ok(m(battle.state).sru<before);
+  assert.equal(battle.state.actors.b.mana,mu+battle.result.spellUse.manaDelta);assert.ok(battle.result.spellUse.manaDelta<0);
+  assert.equal(battle.state.actors.a.agency.goals[0].done,false);
+  const replay=resolveEncounter(battle.state,request,'caster');assert.deepEqual(replay.state,battle.state);assert.deepEqual(replay.result,battle.result);validate(battle.state);
+ }
+ s=out.state;const until=m(s).spatialMark.until;
+ const {spatialManifestationPresence,spatialMarkDestination}=await import('./dimensional.mjs');
+ const ordinary=use('fold','east','east'),base=plan(expired,ordinary),enhanced=plan(s,ordinary);assert.equal(base.reason,undefined);assert.equal(enhanced.reason,undefined);assert.equal(base.sru,enhanced.sru);assert.ok(enhanced.strain<base.strain);assert.equal(enhanced.presence.foundation,expression.id);const {manifestationLocomotion}=await import('./combat.mjs');assert.ok(manifestationLocomotion(s,'a').some(x=>x.system==='dimensional'));assert.deepEqual(manifestationLocomotion(expired,'a'),[]);
+ for(const id of ['stable','distant']){const request=req(s,id,'cultivate-dimensional'),learned=resolve(s,request,'player');assert.ok(learned.result.success,JSON.stringify(learned.result));assert.equal(m(learned.state).spatialMark.until,until);assert.equal(m(learned.state).spatialMark.remaining,2);assert.deepEqual(resolve(learned.state,request,'player'),learned);s=learned.state;}
+ const longer=structuredClone(s);longer.actors.a.combatCoordinates.x=-60;assert.equal(spatialMarkDestination(longer,'a',expression.id),null);assert.ok(spatialMarkDestination(longer,'a',expression.id,4,'long-thread'));
+ const stableChoice={spatialExchange:{mark:expression.id,application:'still-thread'}};
+ const next=inspectCombatComposition(s,'a','player',stableChoice);assert.ok(next.ready,JSON.stringify(next));const back=resolve(s,req(s,next.targetId,'attempt',next.inputs),'player');assert.equal(back.result.status,'committed',JSON.stringify(back.result));assert.equal(back.state.actors.a.combatCoordinates.x,40);assert.deepEqual(m(back.state).spatialMark.point,{x:0,y:0});assert.equal(m(back.state).personalMarks['silken-knot'].exchanges,2);assert.equal(m(back.state).personalMarks['silken-knot'].applications['still-thread'].uses,1);assert.equal(back.result.dimensional.spatialExchange.application,'still-thread');assert.equal(m(back.state).spatialMark.until,until);assert.equal(spatialManifestationPresence(expired,'a'),null);validate(back.state);
+ // Voluntary dissolution keeps the actual history and allows a newly
+ // funded deployment, not an extension or a free reset.
+ {
+  const branch=structuredClone(back.state);refill(branch);
+  const remembered=structuredClone(m(branch).personalMarks);
+  const dismiss=nativeProgressionOptions(branch,'a','player').find(x=>x.kind==='dismiss-spatial-mark'&&x.mark===expression.id);assert.ok(dismiss,JSON.stringify(nativeProgressionOptions(branch,'a','player')));
+  const q=req(branch,dismiss.targetId,'cultivate-dimensional'),ended=resolve(branch,q,'player');assert.equal(ended.result.status,'committed',JSON.stringify(ended.result));assert.ok(ended.result.success);
+  assert.equal(ended.result.dimensional.dismissedMark.released,1);assert.equal(ended.result.dimensional.dismissedMark.remaining,0);assert.equal(ended.state.time,branch.time+4);
+  assert.equal(m(ended.state).sru,m(branch).sru+ended.result.dimensional.sruDelta);assert.ok(ended.result.dimensional.sruDelta<0);assert.deepEqual(m(ended.state).personalMarks,remembered);
+  assert.equal(spatialManifestationPresence(ended.state,'a'),null);assert.equal(inspectCombatComposition(ended.state,'a','player',choice).ready,false);assert.deepEqual(resolve(ended.state,q,'player'),ended);validate(ended.state);
+  const fresh=nativeProgressionOptions(ended.state,'a','player').find(x=>x.kind==='manifest-spatial-mark'&&x.expression?.id===expression.id);assert.ok(fresh,JSON.stringify(nativeProgressionOptions(ended.state,'a','player')));
+  const renewed=resolve(ended.state,req(ended.state,fresh.targetId,'cultivate-dimensional'),'player');assert.ok(renewed.result.success,JSON.stringify(renewed.result));assert.equal(m(renewed.state).spatialMark.remaining,3);
+  assert.deepEqual(m(renewed.state).spatialMark.point,{x:40,y:0});assert.deepEqual(m(renewed.state).personalMarks,remembered);assert.ok(renewed.result.dimensional.sruDelta<0);validate(renewed.state);
+ }
+ // A second independent practitioner can interfere only with a witnessed
+ // marker at its actual location. The learned expression survives depletion.
+ const contested=structuredClone(back.state),peer=contested.actors.b={...structuredClone(contested.actors.a),controller:'rival',combatCoordinates:{location:'east',x:0,y:0}};
+ contested.dimensional.b=structuredClone(m(contested));delete contested.dimensional.b.spatialMark;delete contested.dimensional.b.personalMarks;
+ contested.dimensional.b.strain=0;contested.dimensional.b.integrity=l(contested).integrity;
+ contested.world.entities['known-marker-owner']={kind:'person',name:'Thread dancer',summary:'Witnessed maker of the silken knot',links:[{kind:'actor',id:'a'}],revision:0};
+ contested.world.facts['fact-marker-owner']={entityId:'known-marker-owner',kind:'fact',text:'The knot belongs to the thread dancer.',discovery:'narrative',revision:0};
+ peer.knowledge.push('fact-marker-owner');
+ contested.targets.disrupt=t('disrupt-spatial-mark',{subject:'east',other:'a',mark:expression.id,point:{x:0,y:0},fact:'fact-marker-owner',seconds:4},'east');
+ validate(contested);
+ const counter={...req(contested,'disrupt','cultivate-dimensional'),actorId:'b'};
+ const previewCounter=prepareDimensional(contested,counter,contested.targets.disrupt);assert.equal(previewCounter.reason,undefined,JSON.stringify(previewCounter));
+ const distantPeer=structuredClone(contested);distantPeer.actors.b.combatCoordinates.x=1;assert.equal(prepareDimensional(distantPeer,counter,distantPeer.targets.disrupt).reason,'dimensional-capability');
+ const absentOwner=structuredClone(contested);absentOwner.actors.a.location='elsewhere';delete absentOwner.actors.a.combatCoordinates;
+ assert.equal(spatialManifestationPresence(absentOwner,'a'),null);assert.equal(prepareDimensional(absentOwner,counter,absentOwner.targets.disrupt).reason,undefined);
+ const unknown=structuredClone(contested);unknown.actors.b.knowledge=unknown.actors.b.knowledge.filter(k=>k!=='fact-marker-owner');assert.equal(prepareDimensional(unknown,counter,unknown.targets.disrupt).reason,'dimensional-capability');
+ const dryPeer=structuredClone(contested);dryPeer.dimensional.b.sru=0;assert.equal(prepareDimensional(dryPeer,counter,dryPeer.targets.disrupt).reason,'spatial-resonance');
+ const severed=resolve(contested,counter,'rival');assert.equal(severed.result.status,'committed',JSON.stringify(severed.result));assert.ok(severed.result.success);
+ assert.equal(severed.result.dimensional.disruptedMark.remaining,0);assert.equal(severed.state.dimensional.b.sru,contested.dimensional.b.sru-previewCounter.sru);
+ assert.equal(m(severed.state).spatialMark.remaining,0);assert.deepEqual(m(severed.state).personalMarks,m(contested).personalMarks);
+ assert.deepEqual(severed.state.actors.a.living.health,contested.actors.a.living.health);
+ assert.equal(spatialManifestationPresence(severed.state,'a'),null);assert.equal(inspectCombatComposition(severed.state,'a','player',choice).ready,false);
+ assert.deepEqual(resolve(severed.state,counter,'rival'),severed);validate(severed.state);
+});
+
+
+test('Eternal Anchor Heart sustains two distinct paid spatial positions without stacking native reinforcement',async()=>{
+ const {currentFixture,resolve,validate,inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {dimensionalHeritage}=await import('./dimensional-identity.mjs');
+ const {spatialManifestationPresence}=await import('./dimensional.mjs');
+ for(const inherited of [false,true]){
+  const initial=extended(true),gift='eternal-anchor-heart';
+  if(inherited){
+   const heritage=dimensionalHeritage();initial.inheritanceCatalog={[gift]:heritage.inheritanceCatalog[gift]};initial.supremeInheritances={[gift]:heritage.supremeInheritances[gift]};
+   const dev=initial.actors.a.living.development;dev.ancestry.lineages.push(gift);dev.constitutions.push({id:gift,nativeLaw:'dimensional-v1',origin:'inherited',lineage:gift,expression:'dormant'});
+  }
+  const trained=reachMid(initial,7);refill(trained);
+  let s={...currentFixture('twin-spatial-marks'),...trained,revision:0,history:{},targets:{}};
+  const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Horizon Weaver'),...a.living};a.combatCoordinates={location:'east',x:0,y:0};
+  s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
+  for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
+  const formation=(id,name)=>t('manifest-spatial-mark',{subject:'east',expression:{id,owner:'a',name,appearance:'A silver spatial knot'},seconds:4},'east');
+  const route=(from,to)=>({location:'east',progress:0,context:{actorId:'a',description:'Cross the courtyard',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement'],repeatable:true}});
+  s.targets={first:formation('first-horizon','First Horizon'),second:formation('second-horizon','Second Horizon'),walk1:route(0,30),walk2:route(30,60)};validate(s);
+  const req=(n,id,intent,inputs)=>({requestId:'twin-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
+  const step=(id,intent='cultivate-dimensional',inputs)=>{const request=req(s,id,intent,inputs),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;validate(s);return out;};
+  step('first');step('walk1','attempt');const first=structuredClone(m(s).spatialMark),single=spatialManifestationPresence(s,'a');
+  if(!inherited){assert.equal(resolve(s,req(s,'second','cultivate-dimensional'),'player').result.status,'rejected');continue;}
+  const debit=plan(s,s.targets.second);assert.equal(debit.reason,undefined,JSON.stringify(debit));const before=m(s).sru;
+  step('second');assert.equal(m(s).sru,before-debit.sru);assert.deepEqual(m(s).spatialMark,first);assert.equal(m(s).parallelSpatialMark.remaining,6);assert.deepEqual(m(s).parallelSpatialMark.point,{x:30,y:0});assert.equal(v(s).personalMarks.filter(x=>x.manifested.active).length,2);
+  const double=spatialManifestationPresence(s,'a');for(const key of ['control','strainRelief','outputPercent','motionPercent'])assert.equal(double[key],single[key]);
+  assert.equal(resolve(s,req(s,'first','cultivate-dimensional'),'player').result.status,'rejected');
+  const invalid=structuredClone(s);m(invalid).parallelSpatialMark.id='first-horizon';assert.throws(()=>validate(invalid),/invalid dimensional actor/);
+  step('walk2','attempt');
+  const exchange=id=>{const preview=inspectCombatComposition(s,'a','player',{spatialExchange:id});assert.ok(preview.ready,JSON.stringify(preview));return step(preview.targetId,'attempt',preview.inputs);};
+  const second=structuredClone(m(s).parallelSpatialMark);exchange('first-horizon');assert.deepEqual(m(s).parallelSpatialMark,second);assert.equal(s.actors.a.combatCoordinates.x,0);assert.deepEqual(m(s).spatialMark.point,{x:60,y:0});assert.equal(m(s).spatialMark.remaining,5);
+  const shifted=structuredClone(m(s).spatialMark);exchange('second-horizon');assert.deepEqual(m(s).spatialMark,shifted);assert.equal(s.actors.a.combatCoordinates.x,30);assert.deepEqual(m(s).parallelSpatialMark.point,{x:0,y:0});assert.equal(m(s).parallelSpatialMark.remaining,5);
+  assert.equal(m(s).personalMarks['first-horizon'].exchanges,1);assert.equal(m(s).personalMarks['second-horizon'].exchanges,1);assert.equal(v(s).attainment.number,7);assert.equal(Object.keys(s.actors).length,1);
+  const dismiss=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='dismiss-spatial-mark'&&x.mark==='second-horizon');assert.ok(dismiss,JSON.stringify(nativeProgressionOptions(s,'a','player')));step(dismiss.targetId);
+  assert.equal(m(s).parallelSpatialMark.remaining,0);assert.deepEqual(m(s).spatialMark,shifted);assert.equal(spatialManifestationPresence(s,'a').foundation,'first-horizon');
+ }
+});
+
+
+test('a proven personal pocket becomes a portable aperture and later an independently paid Inner World opening',async()=>{
+ const {currentFixture,resolve,validate,inspectSpatialMethod,nativeProgressionOptions,nextNpcTurn}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ // Earn the ordinary pocket and later World Boundary using the current native law.
+ const trained=reachApex(apex(true),16);act(trained,exit(trained));refill(trained);delete trained.actors.b;
+ let s={...currentFixture('personal-pocket-aperture'),...trained,revision:0,history:{},targets:{}};
+ const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Pocket artisan'),...a.living};
+ s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
+ for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
+ const known=use('fold','west');known.context.description='Demonstrate an anchored fold';known.context.requiresKnowledge=['fact-west'];
+ s.targets={fold:known,road:{location:'yard',progress:0,travel:{to:'unanchored',cost:1,seconds:2}},back:{location:'unanchored',progress:0,travel:{to:'yard',cost:1,seconds:2}},enter:enter(s),exit:{...t('leave-inner-world',{subject:'seed',seconds:6},'inner-entry')},worldWard:t('raise-world-boundary',{subject:'seed',seconds:6},'inner-entry'),boundary:t('raise-boundary',{subject:'west',seconds:4})};
+ validate(s);
+ const req=(n,id,intent,inputs)=>({requestId:'pocket-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
+ const step=(id,intent='cultivate-dimensional',inputs)=>{const request=req(s,id,intent,inputs),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;validate(s);return out;};
+ step('fold','attempt');
+ const proof=inspectSpatialMethod(s,'a','player',{name:'Folded Cabinet',template:'fold',junctions:['junction-1','junction-2'],personal:true});assert.ok(proof.ready,JSON.stringify(proof));step(proof.targetId,'attempt',proof.inputs);
+ const design={name:'Cabinet Between Horizons',appearance:'An ivory door folded into the palm',method:proof.methodId};
+ const shape=t('shape-pocket-aperture',{subject:'vault',anchor:'west',expression:{...design,mode:'mobile'},seconds:4});
+ const inner=t('shape-pocket-aperture',{subject:'vault',expression:{...design,mode:'interior'},seconds:4},'inner-entry');
+ const storeAway=t('store-pocket',{subject:'vault',aperture:true,item:'ore',amount:3,seconds:2},'unanchored');
+ const retrieveAway=t('retrieve-pocket',{subject:'vault',aperture:true,item:'ore',amount:1,seconds:2},'unanchored');
+ const retrieveInside=t('retrieve-pocket',{subject:'vault',aperture:true,item:'ore',amount:2,seconds:2},'inner-entry');
+ // New authored targets are genuine native opportunities; no goods or proof are inserted.
+ Object.assign(s.targets,{shape,inner,storeAway,retrieveAway,retrieveInside});validate(s);
+ if(m(s).boundary?.until<=s.time)step('boundary');
+ // Independent origination uses the same personally proved fold and an actual
+ // known remote inventory goal. It cannot create or shuffle goods while idle.
+ {
+  let npc=structuredClone(s);delete npc.targets.shape;delete npc.targets.inner;
+  npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:30,compassion:50,sociability:20},relationships:{},goals:[{id:'carry-ore',targetId:'storeAway',intent:'cultivate-dimensional',motive:'growth',priority:95,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+  const idle=structuredClone(npc);idle.actors.a.agency.goals=[];const idleTurn=nextNpcTurn(idle,'world');if(idleTurn){const idleResult=resolve(idle,idleTurn,'world');assert.equal(idleResult.state.dimensional.a.pocketForm,undefined);}
+  const initial=npc.goods.stocks.a.ore;
+  for(let i=0;i<3;i++){
+   // The disposable fixture advances the world clock to the next routine
+   // deadline; it does not clear the independently scheduled cooldown.
+   npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);
+   const turn=nextNpcTurn(npc,'world');assert.ok(turn,JSON.stringify({i,npc:npc.actors.a.agency}));const out=resolve(npc,turn,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,turn,'world'),out);npc=out.state;
+   if(i===0){assert.equal(m(npc).pocketForm.method,proof.methodId);assert.equal(m(npc).pocketAperture.remaining,3);assert.equal(npc.goods.stocks.a.ore,initial);}
+   if(i===1)assert.equal(npc.actors.a.location,'unanchored');
+  }
+  assert.equal(npc.goods.stocks.a.ore,initial-3);assert.equal(npc.goods.stocks.vault.ore,3);assert.equal(m(npc).pocketForm.transfers,1);assert.equal(m(npc).pocketAperture.remaining,2);validate(npc);
+ }
+ const before=m(s).sru,stock=s.goods.stocks.a.ore;step('shape');assert.ok(m(s).sru<before);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(m(s).pocketForm.transfers,0);
+ const early=structuredClone(s);early.actors.a.location='inner-entry';assert.equal(plan(early,inner).reason,'dimensional-capability');
+ step('road','move');assert.equal(s.actors.a.location,'unanchored');
+ assert.equal(plan(s,t('store-pocket',{subject:'vault',anchor:'west',item:'ore',amount:3},'unanchored')).reason,'dimensional-capability');
+ step('storeAway');assert.equal(s.goods.stocks.a.ore,stock-3);assert.equal(s.goods.stocks.vault.ore,3);assert.equal(m(s).pocketAperture.remaining,2);
+ const expired=structuredClone(s);expired.time=m(expired).pocketAperture.until;assert.equal(plan(expired,retrieveAway).reason,'dimensional-capability');
+ const options=nativeProgressionOptions(s,'a','player');assert.ok(options.some(x=>x.kind==='retrieve-pocket'&&x.aperture&&x.item==='ore'));
+ const dismiss=options.find(x=>x.kind==='dismiss-pocket-aperture');assert.ok(dismiss);step(dismiss.targetId);assert.equal(m(s).pocketAperture.remaining,0);
+ step('back','move');step('enter');assert.equal(s.actors.a.location,'inner-entry');
+ s.targets.innerStabilize=t('stabilize',{effort:10,seconds:10},'inner-entry');
+ s.targets.innerRecover=t('recover',{effort:10,seconds:10},'inner-entry');
+ while(m(s).strain||m(s).integrity<l(s).integrity)step('innerStabilize');
+ while(m(s).sru<v(s).resonance.capacity)step('innerRecover');
+ if(m(s).inner.boundary.until-s.time<10){if(m(s).inner.boundary.until>s.time){s.targets.wait={location:'inner-entry',progress:0,context:{actorId:'a',description:'Allow the old World Boundary to expire',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]}};step('wait','attempt');}step('worldWard');}
+ while(m(s).strain||m(s).integrity<l(s).integrity)step('innerStabilize');
+ const ward=m(s).inner.boundary.remaining;step('inner');assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
+ step('retrieveInside');assert.equal(s.goods.stocks.a.ore,stock-1);assert.equal(s.goods.stocks.vault.ore,1);assert.equal(m(s).pocketForm.transfers,2);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(v(s).attainment.number,16);
+ step('exit');assert.equal(v(s).pocket.personalForm.presence.active,false);assert.equal(Object.keys(s.goods.stocks).filter(k=>k==='vault').length,1);validate(s);
+});

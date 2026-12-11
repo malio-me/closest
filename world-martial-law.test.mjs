@@ -199,3 +199,54 @@ test('high-workload physical training stops at actual stamina, and ordinary rest
  assert.equal(rested.state.martial.a.training.flesh,n.martial.a.training.flesh);
  validate(rested.state);
 });
+
+test('Thousandfold innate parallel flow sustains separately earned bodily manifestations with independent funding and expiry',async()=>{
+ const {inspectOriginalTechnique}=await import('./engine.mjs');
+ const {bladeManifestationPresence,bladeControlLimit}=await import('./martial-depth.mjs');
+ const {manifestationResistance,manifestationLocomotion}=await import('./combat.mjs');
+ const request=(s,targetId,intent='cultivate-martial',inputs)=>({requestId:'parallel-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
+ const pay=(s,targetId,inputs)=>{const q=request(s,targetId,'cultivate-martial',inputs),out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,q,'player'),out);validate(out.state);return out.state;};
+ const fill=s=>{while(s.martial.a.vital<view(s,'a','player').martial.capacity)s=pay(s,'mc-circulate');return s;};
+ const learn=(s,focus)=>{
+  s=fill(s);const design={name:focus==='guard'?'Iron-root Mantle':'River-step Mantle',application:'strike',pathways:[],manifestation:'body',bodyForm:{focus,appearance:focus==='guard'?'Root-shaped armour along the torso':'Flowing ribbons of Vital Force around the legs'}};
+  const p=inspectOriginalTechnique(s,'a','player',design);assert.ok(p.ready,JSON.stringify(p));s=pay(s,p.targetId,p.inputs);const id=p.techniqueId;
+  while(s.martial.a.depth.techniques[id].practice<4)s=pay(fill(s),id+'-study');
+  s=pay(fill(s),id+'-prove');return [s,id];
+ };
+ const option=(s,k)=>nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-personal-blades'&&x.subject===k);
+ const records=s=>view(s,'a','player').martial.personalManifestations;
+ for(const inherited of [false,true]){
+  let s=awakenFixture(inherited?inheritedFixture('thousandfold-heavenly-meridian'):fresh()).state,guard,stride;
+  [s,guard]=learn(s,'guard');[s,stride]=learn(s,'stride');s=fill(s);
+  assert.equal(bladeControlLimit(s,'a'),inherited?2:1);
+  const initial=s.martial.a.vital;s=pay(s,option(s,guard).targetId);assert.equal(s.martial.a.vital,initial-12);
+  const first=records(s).find(x=>x.id===guard),expiry=first.until;
+  assert.equal(first.remaining,3);assert.ok(manifestationResistance(s,'a','kinetic'));
+  if(!inherited){assert.equal(option(s,stride),undefined);continue;}
+  const second=option(s,stride);assert.ok(second,JSON.stringify(nativeProgressionOptions(s,'a','player')));
+  s=pay(s,second.targetId);assert.equal(s.martial.a.vital,initial-24);
+  assert.equal(view(s,'a','player').martial.manifestationControl.active,2);
+  assert.equal(records(s).find(x=>x.id===guard).until,expiry);
+  assert.equal(records(s).find(x=>x.id===stride).remaining,3);
+  assert.equal(bladeManifestationPresence(s,'a',0,'resistance').foundation,guard);
+  assert.equal(bladeManifestationPresence(s,'a',0,'motion').foundation,stride);
+  assert.equal(manifestationResistance(s,'a','kinetic').foundation,guard);
+  assert.equal(manifestationLocomotion(s,'a').find(x=>x.system==='martial').foundation,stride);
+  assert.equal(option(s,guard),undefined);assert.equal(option(s,stride),undefined);
+  const expired=structuredClone(s);expired.time=expiry;assert.equal(records(expired).find(x=>x.id===guard).active,false);assert.equal(records(expired).find(x=>x.id===stride).active,true);assert.equal(manifestationResistance(expired,'a','kinetic'),null);validate(expired);
+  // An independent practitioner may select a registered protective
+  // expression as an ordinary duty, not a free GM activation.
+  s.time=records(s).find(x=>x.id===stride).until;s=fill(s);
+  const raise=option(s,guard);assert.ok(raise);
+  const target={location:s.actors.a.location,progress:0,martial:{law:martialWorldLaw,kind:'raise-personal-blades',subject:guard,seconds:3,cost:0,dc:8,vitalCost:10}};
+  const reg=resolve(s,{requestId:'npc-body-registration-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:{'npc-root-mantle':target}}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+  // Disposable fixture changes control; player-only persona cannot follow it.
+  delete s.personas.a;
+  s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:30,diligence:90,caution:70,compassion:60,sociability:20},relationships:{},goals:[{id:'protect-self',targetId:'npc-root-mantle',intent:'cultivate-martial',motive:'duty',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:s.time}};
+  // Resolve this actor's own due turn; the global scheduler may choose
+  // another resident of the production world first.
+  validate(s);const turn=request(s,'a','npc-turn');
+  const out=resolve(s,turn,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'npc-root-mantle');assert.equal(out.state.martial.a.vital,s.martial.a.vital-12);assert.deepEqual(resolve(out.state,turn,'world'),out);validate(out.state);
+ }
+});

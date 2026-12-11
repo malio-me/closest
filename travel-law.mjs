@@ -1,4 +1,5 @@
 import {naturalAccess} from './species.mjs';
+import {prepareSacredTraversal} from './mysticism-middle.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
 // Natural public passage is opt-in at the originating source. Bind the
@@ -33,14 +34,26 @@ export function prepareTravel(a,t,s){
 }
 
 
+// Ordinary movement remains authoritative. Only the particular temporary
+// granted function may substitute for the missing anatomical function.
+export function prepareManifestedTravel(a,t,s){
+ const ordinary=prepareTravel(a,t,s);
+ if(!['racial-capability','route-obstructed'].includes(ordinary.reason)||!s)return ordinary;
+ const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a),form=actorId&&prepareSacredTraversal(s,actorId,t);
+ if(!form)return ordinary;
+ const {requiresCompletion,...unblocked}=t.travel;
+ if(form.capability==='bridge'&&!validRouteCompletion(s,t))return ordinary;
+ const route=prepareTravel(a,{...t,travel:form.capability==='bridge'?unblocked:{...t.travel,natural:t.travel.natural.filter(k=>k!==form.capability)}},s);
+ return route.reason?route:{...route,sacredTraversal:form};
+}
 // Known alternative physical passages use the ordinary movement planner.
 // Do not disclose secret routes, unfamiliar maps or another actor's body.
 export function localNaturalRoutes(s,actorId,ready=()=>true){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
  return Object.entries(s.targets).flatMap(([targetId,t])=>{
   const p=t.travel;if(!p?.natural?.length||t.location!==a.location||t.secret||t.opportunity||!p.knowledge||!a.knowledge.includes(p.knowledge))return [];
-  const plan=prepareTravel(a,t,s),reason=plan.reason??(a.mana<p.cost?'mana':null);
+  const plan=prepareManifestedTravel(a,t,s),reason=plan.reason??(a.mana<p.cost?'mana':null);
   const available=!reason&&ready({actorId,targetId,intent:'move'});
-  return [{targetId,to:p.to,seconds:p.seconds,cost:p.cost,natural:[...p.natural],available,...(!available?{reason:reason??'unavailable'}:{})}];
+  return [{targetId,to:p.to,seconds:p.seconds,cost:p.cost,natural:[...p.natural],...(plan.sacredTraversal?{sacredTraversal:plan.sacredTraversal}:{}),available,...(!available?{reason:reason??'unavailable'}:{})}];
  });
 }

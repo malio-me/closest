@@ -236,6 +236,16 @@ export function freightGoals(s,a){
   for(const [key,x] of Object.entries(o.logistics?.shipments??{}))if(x.status==='in-transit'&&x.carrier===a&&usable(s,o,x.to))out.push({id:key,targetId:key+'-deliver',intent:'deliver-freight',source:'freight',motive:'duty',priority:70,repeat:false,done:false});
   const role=o.roles[o.members[a]?.role];
   if(!role?.permissions.includes('appoint')||!role.permissions.includes('treasury'))continue;
+  // A declared expansion plan may establish an ordinary supply policy
+  // after real branch premises and headquarters exist. No stock is moved here.
+  const hq=Object.entries(o.offices??{}).find(([,x])=>x.office==='headquarters');
+  if(hq&&usable(s,o,hq[0]))for(const [build,project] of Object.entries(o.livelihood?.premises??{})){
+   if(!project.supply?.length||!actor.knowledge.includes(o.livelihood.opportunities[build]))continue;
+   const branch=Object.entries(o.offices).find(([,x])=>x.office==='branch'&&x.location===s.targets[build].location);if(!branch||!usable(s,o,branch[0]))continue;
+   const control=Object.entries(s.targets).find(([,t])=>t.location===hq[1].location&&!t.secret&&t.organisation?.id===org&&t.organisation.kind==='configure-supply'&&t.organisation.variable&&t.organisation.uses);
+   if(!control)continue;
+   for(const x of project.supply){const inputs={from:hq[0],to:branch[0],...x,courier:x.courier??null,wage:x.wage??0},key=supplyKey(inputs);if(own(o.logistics?.supply,key))continue;out.push({id:key,targetId:control[0],intent:'configure-supply',inputs,source:'freight',motive:'duty',priority:70,repeat:false,done:false});}
+  }
   // Do not repeatedly dispatch while already carrying an active shipment.
   if(Object.values(o.logistics?.shipments??{}).some(x=>x.status==='in-transit'&&x.carrier===a))continue;
   for(const [key,x] of Object.entries(o.logistics?.supply??{})){

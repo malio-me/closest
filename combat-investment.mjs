@@ -3,6 +3,7 @@ import {mcRealm} from './martial-mc01.mjs';
 import {supremeArcaneLimits,supremeSpellComplexity} from './arcane-identity.mjs';
 import {refinedNative} from './native-combat-delivery.mjs';
 import {offensiveSystem} from './combat-offense.mjs';
+import {amplifyLatticeFunding,runicConcentrationFits} from './runic.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),max=BigInt(Number.MAX_SAFE_INTEGER);
 const directRunic=t=>!['network','array','construct','relay','authority'].some(k=>own(t.runicUse,k));
 const directArcane=(s,t)=>!s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&!t.arcaneUse.origin;
@@ -58,9 +59,20 @@ export function prepareInvestment(s,q,t,plans){
  if(sys==='runic'){
   const p=plans.runicUse,v=s.runicArtifacts[p.site],pattern=s.runicPatterns[s.runicSites[p.site].pattern],l=s.runicLaws[pattern.law];
   if(p.apex||p.donor||!directRunic(t))return bad;
+  if(!runicConcentrationFits(s,t,p,f))return {reason:'runic-capability'};
   // Calibration establishes tolerance for extra delivery. Consume actual
   // charge or operator mana and actual wear from this one proven artifact.
   const limit=Math.min(4,1+(v.calibration?.level??0));
+  if(p.latticeSupply||p.charge>0&&BigInt(p.charge)*BigInt(f)>BigInt(v.charge)){
+   if(f>limit)return bad;
+   const values=change(p,['cost','wear']);if(!values)return {reason:'overflow'};
+   if(v.integrity<values.wear||s.actors[a].mana<values.cost)return {reason:'runic-capability'};
+   // Recalculate the full amplified demand through the native lattice,
+   // rather than multiplying only the depleted receiving artifact's share.
+   const routed=amplifyLatticeFunding(s,a,t,p,f);
+   if(routed.reason)return routed;
+   Object.assign(p,routed,values);return {factor:f,system:sys};
+  }
   return gate(p,['cost','charge','wear'],limit,x=>v.charge>=x.charge&&v.integrity>=x.wear&&s.actors[a].mana>=x.cost,'runic-capability');
  }
  if(sys==='dimensional'){
@@ -84,8 +96,11 @@ export function prepareInvestment(s,q,t,plans){
   const p=plans.mysticism,source=p.source??a,m=s.mysticism[source],fields=sacredFields[t.mysticismUse.mode];
   // An accessible public field allows ordinary use, not appropriation of
   // multiple prepaid uses. Only its actual owner can amplify a discharge.
-  if(source!==a||!m||!fields||p.charge!==0||f>Math.min(4,1+Math.floor(m.proofs.length/5)))return bad;
+  if(source!==a||!m||!fields||p.charge!==0&&!p.radiance||f>Math.min(4,1+Math.floor(m.proofs.length/5)))return bad;
   if(fields.some(k=>!m[k]||m[k].remaining<f))return {reason:'mysticism-uses'};
+  // A portable radiance is an exact already approved expression, but
+  // every amplified contact must also fund its current sacred charge.
+  if(p.radiance){const charge=mult(p.charge,f);if(charge===null)return {reason:'overflow'};if(m.charge<charge)return {reason:'mysticism-charge'};p.charge=charge;}
   p.combatUses=f;return {factor:f,system:sys};
  }
  if(sys==='godhood'){

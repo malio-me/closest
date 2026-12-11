@@ -134,3 +134,86 @@ test('earned Covenant sovereignty defends the owner through paid personal resona
  const silent=structuredClone(s);silent.covenantFields.r1.mode='silent';assert.equal(localAuthorities(silent,a,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);assert.equal(protectCovenantExposure(silent,a,scene,hit,true).report,undefined);
  assert.equal(protectCovenantExposure(s,a,scene,{onSuccess:{damage:100,damageKind:'magical'}},true).report,undefined);validateCovenant(s);
 });
+
+test('a jointly authorized sanctuary field shelters others through actual owner-paid resonance',async()=>{
+ const {protectCovenantExposure}=await import('./covenant-apex.mjs');const s=readyXIV(universe());s.embodiedAscension=true;refill(s);
+ const x=s.targets.shelter={...region,covenant:{...region.covenant,shelter:true}};
+ act(s,permitA('shelter'),b);assert.equal(getPlan(s,x,a,'shelter').reason,'covenant-capability');refill(s,'fire');act(s,permitA('shelter'),'fire');act(s,x);refill(s);
+ assert.equal(s.covenantFields.r1.shelter,true);assert.equal(v(s).grade.number,13);const before=m(s).cru,spirit=m(s,b).cru;
+ const physical={onSuccess:{damage:12,damageKind:'spiritual'}},t={location:'grove',combatImpact:true};
+ const r=protectCovenantExposure(s,b,t,physical,true);assert.equal(r.report.protector,a);assert.ok(r.report.absorbed>0);assert.equal(m(s).cru,before-r.report.cruSpent);assert.equal(m(s,b).cru,spirit);
+ const ordinary=structuredClone(s);delete ordinary.covenantFields.r1.shelter;assert.equal(protectCovenantExposure(ordinary,b,t,physical,true).report,undefined);
+ const departed=structuredClone(s);departed.actors.fire.location='hill';assert.equal(protectCovenantExposure(departed,b,t,physical,true).report,undefined);validateCovenant(s);
+});
+
+test('a jointly authorised personal spirit procession opens a finite temporary crossing without completing the physical obstruction',async()=>{
+ const {withCovenantRefinement}=await import('./covenant-refinement.mjs');
+ const {prepareCovenantPassage,consumeCovenantPassage,covenantManifestationPresence}=await import('./covenant-apex.mjs');
+ const {prepareTravel}=await import('./travel-law.mjs');
+ const {withCovenantIdentity,enrollCovenantIdentity}=await import('./covenant-identity.mjs');
+ const s=readyXIV(universe());s.embodiedAscension=true;s.covenantLaws.cv=withCovenantRefinement(withCovenantIdentity(s.covenantLaws.cv));for(const who of Object.keys(s.covenant))enrollCovenantIdentity(s,who,s.covenantLaws.cv,{});
+ // The existing route and obstruction remain real shared world state.
+ s.worldScopes.r1.locations.push('ford');s.targets.rubble={location:'grove',progress:0,context:{actorId:a,description:'Clear the ruined crossing',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]}};
+ s.targets.ford={location:'grove',progress:0,travel:{to:'ford',seconds:8,cost:2,knowledge:'fact-r1',requires:['walk'],requiresCompletion:'rubble'}};
+ s.worldScopes.r1.locations.push('bridge');s.targets.bridge={...structuredClone(s.targets.ford),travel:{...s.targets.ford.travel,to:'bridge'}};
+ const expression={name:'Procession of the Firebird',appearance:'Fire-feathered palanquins borne by a wind spirit',route:'ford',applications:[{name:'Windborne Bridge',route:'bridge'}],ward:'magical'};
+ s.targets.procession={...region,covenant:{...region.covenant,expression}};validateCovenant(s);
+ assert.equal(prepareTravel(s.actors.a,s.targets.ford,s).reason,'route-obstructed');assert.equal(prepareCovenantPassage(s,a,'ford',s.targets.ford),null);
+ refill(s);refill(s,b);refill(s,'fire');act(s,permitA('procession'),b);assert.equal(getPlan(s,s.targets.procession,a,'procession').reason,'covenant-capability');act(s,permitA('procession'),'fire');act(s,t('revoke-sovereignty',{network:'chorus'}),'fire');assert.equal(getPlan(s,s.targets.procession,a,'procession').reason,'covenant-capability');refill(s,'fire');act(s,permitA('procession'),'fire');
+ const before=m(s).cru,result=act(s,s.targets.procession);assert.ok(result.fieldEffect.passage);assert.ok(m(s).cru<before);assert.equal(covenantField(s,'grove').passage.remaining,2);assert.equal(covenantManifestationPresence(s,a).control,2);assert.equal(covenantManifestationPresence(s,a).ward,'magical');const {covenantProtectionCapacity,protectCovenantExposure}=await import('./covenant-apex.mjs');assert.ok(covenantProtectionCapacity(s,a,'magical')>0);assert.equal(covenantProtectionCapacity(s,a,'kinetic'),0);const defended=structuredClone(s),incoming={location:'grove',combatImpact:true},harm={onSuccess:{damage:1,damageKind:'magical'}};const reserve=m(defended).cru,shield=protectCovenantExposure(defended,a,incoming,harm,true);assert.equal(shield.report.absorbed,1);assert.ok(m(defended).cru<reserve);assert.equal(defended.covenantFields.r1.passage.remaining,2);assert.equal(s.covenantSovereignPermissions.chorus,undefined);
+ const ready=prepareCovenantPassage(s,a,'ford',s.targets.ford);assert.equal(ready.to,'ford');assert.equal(ready.action.seconds,8);assert.equal(ready.action.cost,2);
+ const withdrawn=structuredClone(s);act(withdrawn,network('leave-network'),b);assert.equal(prepareCovenantPassage(withdrawn,a,'ford',withdrawn.targets.ford),null);assert.equal(covenantManifestationPresence(withdrawn,a),null);assert.equal(covenantProtectionCapacity(withdrawn,a,'magical'),0);
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-r1');assert.equal(prepareCovenantPassage(unknown,a,'ford',unknown.targets.ford),null);
+ const wounded=structuredClone(s);wounded.actors.a.living.health.injuries=[{blocks:['walk']}];assert.equal(prepareCovenantPassage(wounded,a,'ford',wounded.targets.ford),null);
+ const expiry=structuredClone(s);expiry.time=expiry.covenantFields.r1.passage.until;assert.equal(prepareCovenantPassage(expiry,a,'ford',expiry.targets.ford),null);
+ assert.equal(consumeCovenantPassage(s,ready.covenantPassage).remaining,1);assert.equal(covenantManifestationPresence(s,a).control,4);const next=prepareCovenantPassage(s,a,'bridge',s.targets.bridge);assert.equal(next.to,'bridge');assert.equal(next.covenantPassage.name,'Windborne Bridge');assert.equal(consumeCovenantPassage(s,next.covenantPassage).remaining,0);assert.equal(covenantManifestationPresence(s,a),null);assert.equal(prepareCovenantPassage(s,a,'ford',s.targets.ford),null);assert.equal(s.targets.rubble.progress,0);validateCovenant(s);
+ assert.deepEqual(m(s).personalProcessions.procession,{crossings:2,routes:{ford:1,bridge:1}});
+ assert.equal(v(s).personalProcessions.find(x=>x.mission==='procession').active,false);
+ // A mature founding Procession can negotiate a genuinely new route.
+ // Its specific revision must be approved by every independent spirit.
+ {
+  const branch=structuredClone(s);
+  branch.worldScopes.r1.locations.push('cliff');
+  branch.targets.cliff={...structuredClone(branch.targets.ford),travel:{...branch.targets.ford.travel,to:'cliff'}};
+  const expanded={...expression,applications:[...expression.applications,{name:'Feather Stair',route:'cliff'}]};
+  branch.targets.expanded={...region,covenant:{...region.covenant,foundation:'procession',expression:expanded}};
+  validateCovenantTarget(branch,branch.targets.expanded);validateCovenant(branch);
+  const malformed={...branch.targets.expanded,covenant:{...branch.targets.expanded.covenant,expression:{...expanded,appearance:'A different manifestation'}}};
+  assert.throws(()=>validateCovenantTarget(branch,malformed),/invalid apex Covenant target/);
+  assert.equal(prepareCovenantPassage(branch,a,'cliff',branch.targets.cliff),null);
+  assert.equal(sovereignConsentRelevant(branch,permitA('expanded')),true);
+  const unlearned=structuredClone(branch);delete unlearned.covenantFields.r1.passage;delete m(unlearned).personalProcessions;
+  assert.equal(sovereignConsentRelevant(unlearned,permitA('expanded')),false);
+  refill(branch);refill(branch,b);refill(branch,'fire');
+  act(branch,permitA('expanded'),b);assert.equal(getPlan(branch,branch.targets.expanded,a,'expanded').reason,'covenant-capability');
+  act(branch,permitA('expanded'),'fire');
+  const readyExpansion=getPlan(branch,branch.targets.expanded,a,'expanded');assert.ok(!readyExpansion.reason,JSON.stringify(readyExpansion));
+  const charge=m(branch).cru;act(branch,branch.targets.expanded);
+  assert.equal(m(branch).cru,charge-readyExpansion.cru);
+  assert.deepEqual(m(branch).personalProcessions.procession,{crossings:2,routes:{ford:1,bridge:1},designs:['expanded']});
+  assert.equal(m(branch).personalProcessions.expanded,undefined);
+  assert.equal(covenantField(branch,'grove').passage.remaining,2);assert.equal(covenantManifestationPresence(branch,a).control,4);
+  const path=prepareCovenantPassage(branch,a,'cliff',branch.targets.cliff);assert.equal(path.to,'cliff');assert.equal(path.covenantPassage.name,'Feather Stair');
+  const crossing=consumeCovenantPassage(branch,path.covenantPassage);assert.equal(crossing.manifestation,'procession');assert.equal(crossing.approvedDesign,'expanded');assert.equal(crossing.routeDemonstrations,1);
+  assert.deepEqual(m(branch).personalProcessions.procession,{crossings:3,routes:{ford:1,bridge:1,cliff:1},designs:['expanded']});
+  const known=v(branch).personalProcessions.find(x=>x.mission==='procession');assert.ok(known.active);assert.equal(known.approvedDesigns[0].applications[1].name,'Feather Stair');
+  const corrupt=structuredClone(branch);delete m(corrupt).personalProcessions.procession.designs;assert.throws(()=>validateCovenant(corrupt),/invalid Covenant/);
+  const second=prepareCovenantPassage(branch,a,'ford',branch.targets.ford);consumeCovenantPassage(branch,second.covenantPassage);
+  refill(branch);approve(branch,'procession');act(branch,branch.targets.procession);
+  assert.equal(prepareCovenantPassage(branch,a,'cliff',branch.targets.cliff),null);assert.equal(m(branch).personalProcessions.procession.routes.cliff,1);
+  assert.equal(covenantField(branch,'grove').passage.crossings,4);validateCovenant(branch);
+ }
+ const alternative={...expression,name:'Procession of the Silver Heron',appearance:'Silver wings around a lantern'};
+ s.targets.heron={...region,covenant:{...region.covenant,expression:alternative}};validateCovenant(s);
+ refill(s);refill(s,b);refill(s,'fire');act(s,permitA('heron'),b);act(s,permitA('heron'),'fire');act(s,s.targets.heron);
+ assert.equal(covenantField(s,'grove').passage.crossings,0);assert.equal(covenantManifestationPresence(s,a).control,2);
+ assert.deepEqual(m(s).personalProcessions.procession,{crossings:2,routes:{ford:1,bridge:1}});
+ assert.deepEqual(m(s).personalProcessions.heron,{crossings:0,routes:{}});
+ const withoutConsent=getPlan(s,s.targets.procession,a,'procession');assert.equal(withoutConsent.reason,'covenant-capability');
+ const alternateUse=prepareCovenantPassage(s,a,'ford',s.targets.ford);consumeCovenantPassage(s,alternateUse.covenantPassage);consumeCovenantPassage(s,prepareCovenantPassage(s,a,'bridge',s.targets.bridge).covenantPassage);
+ refill(s);refill(s,b);refill(s,'fire');act(s,permitA('procession'),b);act(s,permitA('procession'),'fire');act(s,s.targets.procession);
+ assert.equal(covenantField(s,'grove').passage.remaining,2);assert.equal(covenantField(s,'grove').passage.crossings,2);assert.equal(covenantManifestationPresence(s,a).control,4);
+ assert.equal(v(s).personalProcessions.find(x=>x.mission==='heron').active,false);assert.equal(v(s).personalProcessions.find(x=>x.mission==='procession').active,true);
+ const malformed=structuredClone(s);m(malformed).personalProcessions.procession.routes.fake=1;assert.throws(()=>validateCovenant(malformed),/invalid Covenant actor/);
+ validateCovenant(s);
+});

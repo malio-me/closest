@@ -53,7 +53,7 @@ export function validOrganisationInputs(intent,x){
  if(intent==='establish-office')return keys(x,['facility','name','office'])&&id(x.facility)&&text(x.name)&&x.name.trim().length<=80&&['headquarters','branch'].includes(x.office);
  if(intent==='create-role')return keys(x,['role','definition'])&&id(x.role)&&keys(x.definition,['title','rank','permissions','credential'])&&text(x.definition.title)&&x.definition.title.length<=80&&uint(x.definition.rank)&&Array.isArray(x.definition.permissions)&&x.definition.permissions.every(p=>permissions.includes(p))&&new Set(x.definition.permissions).size===x.definition.permissions.length;
  if(intent==='set-recruitment')return keys(x,['open'])&&typeof x.open==='boolean';
- if(intent==='configure-policy')return keys(x,['policy'])&&keys(x.policy,['coinReserve','stock','opportunities'])&&uint(x.policy.coinReserve)&&rec(x.policy.stock)&&rec(x.policy.opportunities)&&Object.keys(x.policy.stock).length<=32&&Object.keys(x.policy.opportunities).length<=32;
+ if(intent==='configure-policy')return keys(x,['policy'])&&keys(x.policy,['coinReserve','stock','opportunities','sales','premises','staffing'])&&uint(x.policy.coinReserve)&&rec(x.policy.stock)&&rec(x.policy.opportunities)&&Object.keys(x.policy.stock).length<=32&&Object.keys(x.policy.opportunities).length<=32;
  if(intent==='brief-member')return keys(x,['subject','work'])&&id(x.subject)&&id(x.work);
  if(intent==='end-employment')return keys(x,['offer'])&&id(x.offer);
  if(intent==='invite-member')return keys(x,['subject','role','bonus','work'])&&id(x.subject)&&id(x.role)&&uint(x.bonus)&&(!own(x,'work')||id(x.work));
@@ -297,6 +297,7 @@ function prepareManagement(s,a,t,q,p,o){
   if(!manager.permissions.includes('treasury'))return {reason:'organisation-authority'};
   const policy=p.policy;
   try{validateInstitutionalLivelihood(s,p.id,policy);}catch{return {reason:'organisation-policy'};}
+  if(policy.staffing?.some(x=>!a.knowledge.includes(x.fact)||x.work!==undefined&&!validEmployment(s,p.id,x.role,x.work)))return {reason:'organisation-knowledge'};
   if(Object.entries(policy.opportunities).some(([id,fact])=>{const x=s.targets[id];return !x||x.secret||x.opportunity||x.affiliation?.id!==p.id||!a.knowledge.includes(fact)||s.world.facts[fact]?.kind!=='fact';}))return {reason:'organisation-knowledge'};
  }else if(p.kind==='brief-member'){
   const x=s.targets[p.work],fact=o.livelihood?.opportunities[p.work],subject=s.actors[p.subject];
@@ -461,15 +462,27 @@ export function institutionalDutyGoals(s,a){
 export function recruitmentGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n||!alive(s,a))return [];
  const out=[];
+ for(const [org,o] of Object.entries(s.organisations??{})){
+  const manager=role(o,a);if(!manager?.permissions.includes('appoint'))continue;
+  for(const x of o.livelihood?.staffing??[]){
+   const t=s.targets[x.control],candidate=s.actors[x.subject],p=x.work&&s.targets[x.work].profession;
+   if(!actor.knowledge.includes(x.fact)||!t.organisation.uses||t.location!==actor.location||candidate.location!==actor.location||Object.values(o.recruitment??{}).some(y=>y.subject===x.subject)||s.economy.balances[org]-x.bonus<(o.livelihood.coinReserve??0)||recruitmentCapability(s,org,o,a,x.subject,x.role,x.bonus,x.work,t.location))continue;
+   // An authored recruitment plan may identify a candidate, but it may
+   // not substitute for the actual qualifications required by the job.
+   const career=p&&candidate.career?.[p.profession];if(p&&((career?.cp??0)<p.minimumCP||p.requiresSkills.some(k=>!career?.skills.includes(k))||p.requiresQualifications.some(k=>!career?.qualifications.includes(k))))continue;
+   const inputs={subject:x.subject,role:x.role,bonus:x.bonus,...(x.work?{work:x.work}:{})};out.push({id:'hire-'+x.subject,targetId:x.control,intent:'invite-member',inputs,source:'recruitment',motive:'duty',priority:88,repeat:false,done:false});
+  }
+ }
  for(const [org,o] of Object.entries(s.organisations??{}))for(const [key,x] of Object.entries(o.recruitment??{})){
-  if(x.subject!==a||x.location!==actor.location)continue;
+  if(x.subject!==a)continue;
   if(x.status==='offered'){
+   if(x.location!==actor.location)continue;
    const rel=n.relationships[x.from],p=n.personality,terms=x.bonus>0||x.work?15:0;
    const willing=p.ambition+p.sociability+Math.max(0,rel?.trust??0)+terms>=p.caution+60+Math.max(0,rel?.resentment??0);
    const feasible=!recruitmentCapability(s,org,o,x.from,a,x.role,x.bonus,x.work,x.location);
    const intent=willing&&feasible?'accept-recruitment':'decline-recruitment';
    out.push({id:key+'-'+intent,targetId:key+'-'+intent,intent,source:'recruitment',motive:'duty',priority:60,repeat:false,done:false});
-  }else if(x.status==='accepted'&&x.work&&member(o,a)?.role===x.role&&s.targets[x.work].profession.uses&&s.targets[x.work].location===actor.location&&!n.goals.some(g=>!g.done&&g.targetId===x.work))out.push({id:x.work,targetId:x.work,intent:'work',source:'employment',motive:'duty',priority:35,repeat:true,done:false});
+  }else if(x.status==='accepted'&&x.work&&member(o,a)?.role===x.role&&s.targets[x.work].profession.uses&&!n.goals.some(g=>!g.done&&g.targetId===x.work))out.push({id:x.work,targetId:x.work,intent:'work',source:'employment',motive:'duty',priority:35,repeat:true,done:false});
  }
  return out;
 }

@@ -145,12 +145,31 @@ test('independent divinities transmit shaping knowledge and adapt it through the
  assert.equal(contact.state.time,combat.time+5);assert.equal(contact.state.revision,combat.revision+2);
  for(const id of peers){assert.equal(contact.state.divineFirmaments[id].deu,0);assert.equal(contact.state.actors[id].mana,combat.actors[id].mana-2);assert.deepEqual(contact.state.divineFirmaments[id].proofs,combat.divineFirmaments[id].proofs);}
  assert.deepEqual(contact.state.divinities,combat.divinities);assert.deepEqual(contact.state.divineEssenceSources,combat.divineEssenceSources);validate(contact.state);assert.deepEqual(resolveEncounter(contact.state,contactReq,'player'),{state:contact.state,result:contact.result});
+ // A separately paid nascent expression may now branch through an earned anchor.
+ {
+  const initial=state;
+  const reg=resolve(state,{requestId:'divine-early-definition',campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs:{targets:{earlyEcho:{location:'realm',progress:0,context:{actorId:'god',description:'Examine the spring through a personal resonance',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-spring'],successFacts:[]},godhoodUse:{law:'firm',mode:'spark',source:'spring',personal:{owner:'god',name:'Echo of the Hearth',investment:2}}}}}},'gm');assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));state=reg.state;
+  const receipt='divine-integration-'+state.revision;
+  const echo=run('god','earlyEcho');assert.equal(echo.godhood.personalResonance.name,'Echo of the Hearth');
+  const evolved={name:'Anchored Echo',template:'practice',shaping:2,evolves:receipt};
+  assert.equal(inspectDivineMethod(state,'god','player',{...evolved,evolves:'missing-receipt'}).ready,false);
+  assert.equal(inspectDivineMethod(state,'other-god','learner',{...evolved,template:'other-practice'}).ready,false);
+  {const n=structuredClone(state);n.actors.god.controller='world';n.actors.god.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+   const p=inspectDivineMethod(n,'god','gm',evolved);assert.ok(p.ready,JSON.stringify(p));const req={requestId:'npc-anchored-echo',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'god',targetId:p.targetId,intent:p.intent,inputs:p.inputs};assert.equal(resolve(n,req,'player').result.reason,'unauthorized');
+   const r=resolve(n,req,'gm');assert.equal(r.result.success,true,JSON.stringify(r.result));assert.equal(r.state.divineFirmaments.god.deu,n.divineFirmaments.god.deu-4000);assert.deepEqual(r.state.divineEssenceSources,n.divineEssenceSources);assert.deepEqual(resolve(r.state,req,'gm'),r);validate(r.state);}
+  const p=inspectDivineMethod(state,'god','player',evolved);assert.ok(p.ready,JSON.stringify(p));const before=state.divineFirmaments.god.deu;run('god',p.targetId,p.intent,p.inputs);assert.equal(state.divineFirmaments.god.deu,before-4000);assert.match(state.world.entities[p.methodId].summary,/Evolved from the demonstrated resonance/);assert.ok(state.actors.god.knowledge.includes('fact-'+p.methodId+'-proven'));state=initial;
+ }
  const design={name:'Hearth shaping',template:'practice',shaping:2},original=inspectDivineMethod(state,'god','player',design);
  assert.ok(original.ready,JSON.stringify(original));assert.equal(original.deuCost,4000);
  const share=()=>inspectFormulaShare(state,'god','player',{method:original.methodId,recipient:'other-god'});
  assert.equal(share().ready,false);
  const teacherBefore=state.divineFirmaments.god.deu;run('god',original.targetId,original.intent,original.inputs);
  assert.equal(state.divineFirmaments.god.deu,teacherBefore-4000);
+ {const n=structuredClone(state);n.divineFirmaments.god.deu=4000;
+  const composition={divineCast:{domain:n.divineFirmaments.god.domain,against:'kinetic',investment:1,method:original.methodId}},cast=inspectCombatComposition(n,'god','player',composition);assert.ok(cast.ready,JSON.stringify(cast));
+  assert.equal(inspectCombatComposition(n,'god','player',{divineCast:{...composition.divineCast,mode:'domain'}}).ready,false);
+  const req={requestId:'shaped-anchor-guard',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'god',targetId:cast.targetId,intent:cast.intent,inputs:cast.inputs},out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.godhood.deuSpent,4000);assert.equal(out.state.divineFirmaments.god.deu,0);assert.deepEqual(out.state.divinities,n.divinities);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ }
  const adapt={name:'Independent shaping',template:'other-practice',shaping:2,source:original.methodId},adaptation=()=>inspectDivineMethod(state,'other-god','learner',adapt);
  assert.equal(adaptation().ready,false);
  const offer=share();assert.ok(offer.ready);const learnerBefore=structuredClone(state.divineFirmaments['other-god']),teacherAfter=structuredClone(state.divineFirmaments.god),dp=structuredClone(state.divinities),sources=structuredClone(state.divineEssenceSources);
@@ -196,4 +215,25 @@ test('contextual divine transitions require native capability, actual payment an
  perform('petition-domain');assert.equal(m(s).claim.status,'pending');assert.equal(r(s),2);assert.equal(option('petition-domain'),undefined);assert.ok(plan(s,use()).reason);assert.ok(!option('acknowledge-domain'));assert.ok(!option('anchor-existence'));
  act(s,accept(),b);act(s,use());assert.equal(r(s),3);fill(s);assert.equal(option('anchor-existence'),undefined);
  for(const k of three)act(s,open(k));perform('anchor-existence');assert.equal(r(s),4);assert.deepEqual(m(s).anchor,{domain:'hearth',location:'realm'});assert.equal(s.divinities[a].dp,75);
+});
+
+test('nascent personal divine resonance reads the actual local source through own essence without domain, grant, or DP transfer',()=>{
+ const s=nascent(),x={location:'realm',progress:0,context:{actorId:a,description:'Read a divine spring through the Echo of First Light',dc:12,cost:0,seconds:5,uses:1,requiresKnowledge:['spring-fact'],successFacts:[]},godhoodUse:{law:'firm',mode:'spark',source:'spring',personal:{owner:a,name:'Echo of First Light',investment:2}}};
+ validateGodhoodTarget(s,x);s.targets.echo=x;assert.equal(godhoodView(s,a).godhood.personalResonances[0].stage,'Foundation');assert.equal(plan(spark(),x).reason,'divine-capability');assert.equal(plan(s,x,c).reason,'divine-capability');
+ const remote=structuredClone(s);remote.actors[a].location='elsewhere';assert.equal(plan(remote,x).reason,'divine-capability');const unknown=structuredClone(s);unknown.actors[a].knowledge=[];assert.equal(plan(unknown,x).reason,'divine-capability');const depleted=structuredClone(s);m(depleted).deu=0;assert.equal(plan(depleted,x).reason,'divine-essence');assert.throws(()=>validateGodhoodTarget(s,{...x,combat:{kind:'strike',opponent:c,damage:10,damageKind:'magical'}}),/invalid personal divine resonance/);
+ const prior=m(s).deu,balance=stock(s),dp=s.divinities.god.dp,failed=act(s,x,a,false);assert.equal(failed.personalResonance,undefined);assert.equal(m(s).deu,prior-1000);assert.equal(stock(s),balance);
+ const done=act(s,x);assert.deepEqual(done.personalResonance,{owner:a,name:'Echo of First Light',source:'spring',investment:2,remaining:balance,capacity:s.divineEssenceSources.spring.capacity});assert.equal(m(s).deu,prior-2000);assert.equal(stock(s),balance);assert.equal(s.divinities.god.dp,dp);assert.equal(r(s),2);assert.equal(m(s).domain,undefined);assert.equal(m(s).claim,undefined);
+ s.history={proof:{result:{success:true,godhood:done}}};assert.equal(godhoodView(s,a).godhood.personalResonances[0].stage,'Emerging');assert.equal(godhoodView(s,a).godhood.personalResonances[0].sourcesExamined,1);assert.equal(godhoodView(s,c).godhood.personalResonances,undefined);
+});
+
+test('personal divine source examination is a registered exact-once native transaction and reports real measured essence',async()=>{
+ const {view}=await import('./engine.mjs'),{actionWindows}=await import('./system-windows.mjs');
+ const n=JSON.parse(JSON.stringify(nascent()).replaceAll('spring-fact','fact-spring').replaceAll('domain-fact','fact-domain')),s={...fixture('personal-divine-resonance'),revision:1,time:n.time,actors:{},targets:{},divinities:{god:{...n.divinities.god,origin:'traditional',revision:1}},divineFirmamentLaws:n.divineFirmamentLaws,divineFirmaments:{god:n.divineFirmaments.god},divineDomains:n.divineDomains,divineEssenceSources:n.divineEssenceSources,world:{gm:'gm',entities:{},facts:{}}};
+ for(const id of ['god','custodian']){const x=n.actors[id];s.actors[id]={...x,controller:id==='god'?'player':'custodian-player',attribute:100,proficiency:2,living:{...ordinaryHuman(id),...x.living,...(id==='god'?{origin:'divine'}:{})}};}
+ for(const [id,x] of Object.entries(n.world.facts)){s.world.entities[x.entityId]={kind:'object',name:x.entityId,summary:'Known divine structure',links:[],revision:1};s.world.facts[id]={...x,text:id,discovery:'narrative',revision:1};}
+ validate(s);
+ const target={location:'realm',progress:0,context:{actorId:'god',description:'Read the divine source through an individually interpreted spark',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-spring'],successFacts:['fact-spring-resonance']},godhoodUse:{law:'firm',mode:'spark',source:'spring',personal:{owner:'god',name:'Echo of First Light',investment:2}}};
+ const reg=resolve(s,{requestId:'personal-resonance-register',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{facts:{'fact-spring-resonance':{entityId:'spring',kind:'fact',text:'The spring resonates with the god’s own spark.',discovery:'resolved'}},targets:{echo:target}}},'gm');assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const ready=reg.state;
+ const before=ready.divineFirmaments.god.deu,balance=ready.divineEssenceSources.spring.remaining,dp=ready.divinities.god.dp,request={requestId:'personal-resonance-use',campaignId:ready.campaignId,expectedRevision:ready.revision,rulesVersion:ready.rulesVersion,actorId:'god',targetId:'echo',intent:'attempt'};
+ const out=resolve(ready,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.godhood.deuSpent,1000);assert.equal(out.result.godhood.personalResonance.remaining,balance);assert.equal(out.state.divineFirmaments.god.deu,before-1000);assert.equal(out.state.divineEssenceSources.spring.remaining,balance);assert.equal(out.state.divinities.god.dp,dp);assert.deepEqual(out.result.discovery.learned,['fact-spring-resonance']);assert.equal(out.state.divineFirmaments.god.domain,undefined);assert.equal(view(out.state,'god','player').godhood.personalResonances[0].stage,'Emerging');assert.deepEqual(resolve(out.state,request,'player'),out);assert.equal(actionWindows(out.result).windows.find(x=>x.kind==='godhood').rows.find(x=>x.label==='Observed essence').value,balance);validate(out.state);
 });

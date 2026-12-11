@@ -40,11 +40,12 @@ export function chooseHistoricalEra(seed,choice){
  if(choice===undefined)return null; // legacy fixtures retain exact foundations
  if(choice==='random'){const rng={rng:Math.imul(seed^0xc1785739,0x9e3779b1)>>>0};choice=Object.keys(profiles)[drawPopulation(rng,Object.keys(profiles).length)];}
  if(typeof choice==='string'){if(!own(profiles,choice))throw Error('unknown historical era');return {...profiles[choice]};}
- if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year','customCulture','civilisations','histories','localEras','transitions','originRecords',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
+ if(!choice||typeof choice!=='object'||Array.isArray(choice)||Object.keys(choice).some(k=>!['name','year','customCulture','civilisations','histories','localEras','transitions','originRecords','industryTrade',...Object.keys(defaults)].includes(k))||typeof choice.name!=='string'||!choice.name.trim()||choice.name.length>100||!Number.isSafeInteger(choice.year)||choice.year<1||choice.year>1000000000)throw Error('invalid authored historical era');
  const out={...defaults,...choice};
  if(Object.keys(defaults).some(k=>k==='culture'?!own(eraCultures,out[k]):!levels.includes(out[k])))throw Error('invalid historical conditions');
  if(out.customCulture!==undefined&&!validCustomCulture(out.customCulture))throw Error('invalid authored culture');
  if(out.civilisations!==undefined&&(!Array.isArray(out.civilisations)||out.civilisations.length>8))throw Error('invalid authored civilisation list');
+ if(out.industryTrade!==undefined&&(!Array.isArray(out.industryTrade)||out.industryTrade.length>12||!Array.isArray(out.civilisations)))throw Error('invalid historical industry trade');
  if(out.transitions!==undefined&&(!Array.isArray(out.transitions)||out.transitions.length>8||!Array.isArray(out.civilisations)))throw Error('invalid authored civilisation transitions');
  if(out.histories!==undefined&&(!out.histories||typeof out.histories!=='object'||Array.isArray(out.histories)||Object.values(out.histories).some(h=>!h||typeof h!=='object'||Object.keys(h).some(k=>!['era','year','periods','traditions'].includes(k))||!textList(h.periods,1)||!textList(h.traditions,1)||h.era!==undefined&&!textValue(h.era,100)||h.year!==undefined&&(!Number.isSafeInteger(h.year)||h.year<1||h.year>1000000000))))throw Error('invalid authored historical annals');
  if(out.originRecords!==undefined){
@@ -77,7 +78,7 @@ export function chooseHistoricalEra(seed,choice){
  if(out.localEras!==undefined){
   if(!out.localEras||typeof out.localEras!=='object'||Array.isArray(out.localEras)||Object.keys(out.localEras).length>12)throw Error('invalid local era definitions');
   for(const [key,value] of Object.entries(out.localEras)){
-   if(!/^[a-z][a-z0-9-]{0,55}$/.test(key)||key==='elyndra-world'||value===undefined||value===null||typeof value==='object'&&Object.keys(value).some(k=>['localEras','civilisations','histories','transitions','originRecords'].includes(k)))throw Error('invalid local era');
+   if(!/^[a-z][a-z0-9-]{0,55}$/.test(key)||key==='elyndra-world'||value===undefined||value===null||typeof value==='object'&&Object.keys(value).some(k=>['localEras','civilisations','histories','transitions','originRecords','industryTrade'].includes(k)))throw Error('invalid local era');
    chooseHistoricalEra(seed,value);
   }
  }

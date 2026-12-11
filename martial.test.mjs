@@ -457,3 +457,20 @@ test('independent Genesis aspirant can pursue a personal perception proof throug
  assert.equal(result.state.actors.aspirant.agency.goals[0].done,true);assert.deepEqual(resolve(result.state,turn,'world'),result);
  assert.deepEqual(decodeCurrent(JSON.stringify(result.state),s.campaignId),result.state);
 });
+
+test('a transformed personal Martial fusion retains actual intercepted force instead of inheriting its component attacks',async()=>{
+ const {bladeConceptAllows,validBladeForm,captureBladeForce,applyTechniqueUse,bladeProfile,reliquaryLimit}=await import('./martial-depth.mjs');
+ const form={kind:'reliquary',appearance:'A hollow bronze war drum surrounded by rings of folded blades'};
+ const concept={parent:'parent',effect:'concord',components:['ward','return'],form};
+ const transformed={name:'Drum of the Returning Storm',personalBlade:'a',bladeConcept:concept};
+ const s={time:10,actors:{a:{location:'yard',living:{health:{hp:100}}},b:{location:'yard',living:{health:{hp:100}}}},martialTechniques:{ward:{bladeConcept:{effect:'ward'}},return:{bladeConcept:{effect:'redirection'}},drum:transformed},martial:{a:{vital:100,depth:{techniques:{drum:{proven:true}}},personalBlades:{technique:'drum',location:'yard',until:190,remaining:3,captured:0}}}};
+ const b=s.martial.a.personalBlades;
+ assert.ok(validBladeForm(s,concept));assert.equal(validBladeForm(s,{...concept,components:['ward']}),false);assert.equal(bladeProfile({},transformed).stage,'Transformed');assert.equal(bladeConceptAllows(s,transformed,'ward'),true);assert.equal(bladeConceptAllows(s,transformed,'redirection'),false);
+ assert.equal(captureBladeForce(s,'a','drum',0,20),null);assert.equal(captureBladeForce(s,'b','drum',20,20),null);
+ assert.deepEqual(captureBladeForce(s,'a','drum',40,25),{technique:'drum',retained:25,stored:25});assert.equal(b.captured,25);assert.equal(captureBladeForce(s,'a','drum',30,30),null);
+ const report=applyTechniqueUse(s,{actorId:'a'},{technique:'drum',cost:12,modifier:1,personalBlade:true,bladeUses:1,bladeApplication:'intent',capturedForce:25});
+ assert.equal(report.capturedForceSpent,25);assert.equal(report.personalManifestation.stored,0);assert.equal(b.captured,0);assert.equal(b.remaining,2);assert.equal(s.martial.a.vital,88);
+ assert.equal(captureBladeForce(s,'a','drum',reliquaryLimit+1,reliquaryLimit+1).retained,reliquaryLimit);
+ const expired=structuredClone(s);expired.time=190;expired.martial.a.personalBlades.captured=0;assert.equal(captureBladeForce(expired,'a','drum',20,20),null);
+ const gone=structuredClone(s);gone.actors.a.location='elsewhere';gone.martial.a.personalBlades.captured=0;assert.equal(captureBladeForce(gone,'a','drum',20,20),null);
+});

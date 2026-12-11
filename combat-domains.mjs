@@ -1,5 +1,8 @@
+import {arcaneLayerSuppressed} from './arcane-world-layer.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {covenantFieldPressure} from './covenant-apex.mjs';
+import {soulManifestationPresence} from './soul-manifestation.mjs';
+import {divineEdictPresence} from './godhood-advanced.mjs';
 // Persistent native fields are owned by their existing manifestations and
 // clock. This module reads them; it neither creates fields nor spends uses.
 // Only participants in a hostile combat application are compared, never
@@ -11,20 +14,20 @@ const scale=(v,condition,max)=>Number.isSafeInteger(v)&&v>0&&condition>0&&max>0?
 const cap=x=>Math.min(6,Math.max(0,Math.floor(x)));
 export function localAuthorities(s,a,loc,seconds,kind){
  if(!local(s,a,loc))return [];
- const fields=[],add=(system,form,strength)=>{if(strength>0)fields.push({system,form,strength:cap(strength*architectureCondition(s,a,system)/100)});};
+ const fields=[],add=(system,form,strength,personal=0)=>{const condition=architectureCondition(s,a,system);if(strength>0||personal>0)fields.push({system,form,strength:cap(strength*condition/100)+Math.floor(Math.min(6,Math.max(0,personal))*condition/100)});};
  if(kind==='magical'){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law],w=m?.apex?.world,d=m?.advanced?.domain;
   if(l?.refinementLaw&&m.stability>0){
    if(m.circle>=15&&timed(s,w,seconds)&&w.location===loc)add('arcane','arcane-world',scale(l.apex?.worldBonus,m.stability,l.stability)/2);
-   else if(m.circle>=14&&timed(s,d,seconds)&&d.location===loc)add('arcane','arcane-domain',scale(l.advanced?.domainBonus,m.stability,l.stability)/2);
+   else if(m.circle>=14&&timed(s,d,seconds)&&d.location===loc&&!arcaneLayerSuppressed(s,a,'domain',d)){const signature=m.advanced?.personalDomains?.[d.signature],witnessed=signature?.witnessed??[];const personal=s.embodiedAscension===true&&witnessed.includes(d.signature)?Math.min(6,2+witnessed.length)*m.stability/l.stability:0;add('arcane','arcane-domain',scale(l.advanced?.domainBonus,m.stability,l.stability)/2,personal);}
   }
  }
  if(kind==='spiritual'){
   const m=s.souls?.[a],l=s.soulLaws?.[m?.law],d=m?.manifestations?.domain;
   if(l?.refinementLaw&&m.proofs.length>=12&&timed(s,d,seconds)&&d.location===loc)
-   add('soul','soul-domain',scale(m.authority,Math.min(m.integrity,m.coherence,m.consciousness),100)/2);
-  add('covenant','covenant-resonance',covenantFieldPressure(s,a,seconds));
- }
+   add('soul','soul-domain',scale(m.authority,Math.min(m.integrity,m.coherence,m.consciousness),100)/2,Math.floor((soulManifestationPresence(s,a,seconds)?.control??0)/2));
+  }
+ if(['kinetic','magical','spiritual'].includes(kind))add('covenant','covenant-resonance',covenantFieldPressure(s,a,seconds,kind));
  if(kind==='magical'||kind==='kinetic'){
   const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],d=m?.authority,anchor=s.dimensionalAnchors?.[d?.anchor];
   if(l?.refinementLaw&&m.proofs.length>=13&&timed(s,d,seconds)&&m.anchors.includes(d.anchor)&&anchor?.law===m.law&&anchor.location===loc&&m.integrity>0&&m.strain<l.strain)
@@ -38,6 +41,7 @@ export function localAuthorities(s,a,loc,seconds,kind){
   if(law?.refinementLaw&&g.proofs.length>=7&&timed(s,v,seconds)&&v.remaining>0&&domain?.law===g.law&&domain.location===loc)
    add('godhood','divine-manifestation',5);
  }
+ const edict=divineEdictPresence(s,a,seconds),record=s.divineFirmaments?.[a]?.personalEdicts?.[edict?.foundation];if(edict&&record?.channels.includes(kind))add('godhood','personal-divine-edict',0,edict.control);
  return fields.filter(x=>x.strength>0);
 }
 const strongest=fields=>fields.reduce((best,x)=>!best||x.strength>best.strength?x:best,null);

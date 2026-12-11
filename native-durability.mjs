@@ -133,21 +133,36 @@ function intrinsicProfiles(s,a){
   spiritual:[profile('soul',soulStructure(s,a)),profile('covenant',covenantStructure(s,a)),profile('mysticism',sacredStructure(s,a,'spiritual')),profile('godhood',divineStructure(s,a,'spiritual'))].reduce(best)
  };
 }
+// Each active reinforcement is derived from the same native anatomy which
+// would otherwise resist this contact. Never amplify a hybrid's foreign body.
+export function nativeStructuralResistance(s,a,system,channel){
+ let native=0;
+ if(channel==='kinetic'&&['martial','transmutation'].includes(system)){
+  const depth=embodiedDevelopment(s,a).find(([k])=>k===system)?.[1]??0;
+  if(!depth)return 0;
+  native=Math.max(8*(embodiedScale(s,a,system,depth)-1),system==='martial'?martialStructure(s,a):genesisStructure(s,a,channel));
+ }else if(channel==='magical'){
+  native=system==='arcane'?arcaneStructure(s,a):system==='dimensional'?spatialStructure(s,a):system==='transmutation'?genesisStructure(s,a,channel):0;
+ }else if(channel==='spiritual'){
+  native=system==='soul'?soulStructure(s,a):system==='godhood'?divineStructure(s,a,channel):0;
+ }
+ return Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(native*architectureCondition(s,a,system)/100)));
+}
 export function intrinsicDurability(s,a){
  const p=intrinsicProfiles(s,a);
  return {kinetic:p.kinetic.resistance,spiritual:p.spiritual.resistance,...(p.magical.resistance?{magical:p.magical.resistance}:{})};
 }
-export function applyIntrinsicDurability(s,a,t,plan,success){
+export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null){
  const k=success?'onSuccess':'onFailure',e=plan?.[k];
  if(!t.combatImpact||!e?.damage||!s.actors[a]?.living?.health.hp)return {plan};
- const profile=intrinsicProfiles(s,a)[e.damageKind],resistance=profile?.resistance??0;
+ const permanent=intrinsicProfiles(s,a)[e.damageKind],profile=manifestation?.channel===e.damageKind&&manifestation.resistance>(permanent?.resistance??0)?manifestation:permanent,resistance=profile?.resistance??0;
  if(!int(resistance)||!resistance)return {plan};
  const bypass=breachResistance(resistance,e.damage,t.tacticalBreach),effective=resistance-bypass;
  const absorbed=Math.min(e.damage,effective),damage=e.damage-absorbed,penetrated=Math.min(e.damage,resistance)-absorbed;
  // An attack that barely exceeds intrinsic resistance cannot force the
  // scenario's injury tag through fully integrated anatomy.
  const injuryPrevented=!!e.injury&&damage<=Math.floor(effective/4);
- return {plan:{...plan,[k]:{...e,damage,...(!damage?{fatal:false}:{}),...(!damage||injuryPrevented?{injury:undefined}:{})}},report:{system:profile.system,absorbed,...(penetrated?{breach:{opportunity:t.tacticalBreach.opportunity,bypassed:penetrated}}:{}),...(injuryPrevented?{injuryPrevented:true}:{})}};
+ return {plan:{...plan,[k]:{...e,damage,...(!damage?{fatal:false}:{}),...(!damage||injuryPrevented?{injury:undefined}:{})}},report:{system:profile.system,absorbed,...(profile.foundation?{manifestation:{foundation:profile.foundation,resistance:profile.resistance,...(profile.bodyStage?{bodyStage:profile.bodyStage,until:profile.until,extraAbsorbed:Math.max(0,absorbed-Math.min(e.damage,(permanent?.resistance??0)-breachResistance(permanent?.resistance??0,e.damage,t.tacticalBreach)))}:{})}}:{}),...(penetrated?{breach:{opportunity:t.tacticalBreach.opportunity,bypassed:penetrated}}:{}),...(injuryPrevented?{injuryPrevented:true}:{})}};
 }
 // High-grade paid wards can fully intercept sufficiently weak channel-matched
 // output. Use remaining funded capacity, not total theoretical capacity.

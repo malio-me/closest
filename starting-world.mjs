@@ -343,7 +343,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
     s.actors[actor].agency.shareable.push(...fresh.filter(f=>!s.actors[actor].agency.shareable.includes(f)));
    }
   }
-  for(const [i,commerce] of eraCommercialBatches(s,worldSeed,polityPrefixes,helpers).entries()){
+  for(const [i,commerce] of eraCommercialBatches(s,worldSeed,polityPrefixes,helpers,era).entries()){
    s=register(s,commerce.batch,'era-commercial-'+(i+1));
    s.economy.balances[commerce.merchant]=commerce.coins;
    if(physicalEndurance){const actor=s.actors[commerce.merchant],capacity=100+enduranceDevelopment(s,commerce.merchant);Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}

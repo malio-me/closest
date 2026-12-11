@@ -76,7 +76,19 @@ export function populationAdult(s,a){return !s.populationOrigins?.[a]||age(s,a)>
 // Generated newborns do not speak; older children can participate in ordinary conversation.
 export function populationCanConverse(s,a){return populationAdult(s,a)||age(s,a)>=3n*BigInt(YEAR);}
 export function populationInputs(s,p){
- if(!only(p,['location','count','birth','discipline','pools','race','subtype','mixedHeritage'])||p.race!==undefined&&p.race!=='random'&&!racialProfile(p.race,s)||p.race==='random'&&(p.birth!==undefined||p.subtype!==undefined||p.mixedHeritage!==undefined)||!id(p.location)||!['city','estate','settlement','village','town'].includes(s.world?.entities[p.location]?.kind)||!int(p.count,1,5)||p.discipline!==undefined&&!mortalDisciplines.includes(p.discipline)||p.pools!==undefined&&(!Array.isArray(p.pools)||!p.pools.length||p.pools.length>4||new Set(p.pools).size!==p.pools.length||p.pools.some(k=>!own(s.inheritancePools,k)))||s.time>Number.MAX_SAFE_INTEGER-3600)throw Error('invalid population introduction');
+ if(!only(p,['location','count','birth','discipline','pools','race','subtype','mixedHeritage','nativeLaw','nativeTraining','livelihood','knownFacts'])||p.race!==undefined&&p.race!=='random'&&!racialProfile(p.race,s)||p.race==='random'&&(p.birth!==undefined||p.subtype!==undefined||p.mixedHeritage!==undefined)||!id(p.location)||!['city','estate','settlement','village','town'].includes(s.world?.entities[p.location]?.kind)||!int(p.count,1,5)||p.discipline!==undefined&&!mortalDisciplines.includes(p.discipline)||p.pools!==undefined&&(!Array.isArray(p.pools)||!p.pools.length||p.pools.length>4||new Set(p.pools).size!==p.pools.length||p.pools.some(k=>!own(s.inheritancePools,k)))||s.time>Number.MAX_SAFE_INTEGER-3600)throw Error('invalid population introduction');
+ // Contextual introduction binds to actual local opportunities, not an invented
+ // historical career or rank. A newborn cannot be assigned adult obligations.
+ const law=p.discipline&&(p.nativeLaw??'foundation-'+p.discipline);
+ if(p.nativeLaw!==undefined&&(!p.discipline||!id(p.nativeLaw))||law&&!own(s[p.discipline+'Laws'],law))throw Error('population native law unavailable');
+ const list=(x,max)=>Array.isArray(x)&&x.length>0&&x.length<=max&&new Set(x).size===x.length&&x.every(id);
+ if(p.birth&&(p.livelihood!==undefined||p.nativeTraining!==undefined||p.knownFacts!==undefined))throw Error('newborn contextual obligations');
+ if(p.knownFacts!==undefined&&(!list(p.knownFacts,24)||p.knownFacts.some(k=>!own(s.world.facts,k))))throw Error('invalid resident knowledge');
+ const localTraining=k=>{const t=s.targets[k];return t&&t.location===p.location&&!t.secret&&!t.context;};
+ if(p.livelihood!==undefined&&!rec(p.livelihood))throw Error('invalid resident livelihood');
+ if(p.nativeTraining!==undefined&&(!law||!list(p.nativeTraining,8)||p.nativeTraining.some(k=>!localTraining(k)||s.targets[k][p.discipline]?.law!==law)))throw Error('invalid local native training');
+ const careers=new Set(Object.keys(p.livelihood?.opportunities??{}).map(k=>s.targets[k]?.profession?.profession).filter(Boolean));
+ const goals=(p.nativeTraining??[]).map((targetId,i)=>({id:'native-training-'+i,intent:'cultivate-'+p.discipline,targetId,motive:'growth',priority:60,repeat:true,done:false}));
  let parents=[],houses=[],birthOrder=0,race=p.race??'human',subtype=p.subtype,mixedHeritage=p.mixedHeritage;
  if(p.birth!==undefined){
   if(p.count!==1||!only(p.birth,['parents','house','plan'])||!Array.isArray(p.birth.parents)||p.birth.parents.length<1||p.birth.parents.length>2||new Set(p.birth.parents).size!==p.birth.parents.length||!id(p.birth.house)||!own(s.families,p.birth.house))throw Error('invalid recorded birth');
@@ -96,22 +108,21 @@ export function populationInputs(s,p){
   const a='resident-'+s.revision+'-'+(i+1),entity='person-'+a,bio='fact-'+a+'-biography';
   if(own(s.actors,a))throw Error('population identity collision');
   const surname=p.birth?s.world.entities[p.birth.house].name.replace(/^House /,''):undefined,familyRoll=p.birth?undefined:nameRoll(s,16);
-  const name=formatPopulationName(nameRoll(s,20),familyRoll,surname),years=p.birth?0:adultFor({race},s)/YEAR+drawPopulation(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.';
+  const name=formatPopulationName(nameRoll(s,20),familyRoll,surname),years=p.birth?0:adultFor({race},s)/YEAR+drawPopulation(s,Math.max(1,Math.min(53,racialProfile(race,s).typicalLifespan-racialAdultYears({race},s)))),story=p.birth?name+' has been recorded as a newborn member of '+s.world.entities[p.birth.house].name+'.':name+' is a resident of '+s.world.entities[p.location].name+'.'+(careers.size?' Pursues local '+[...careers].join(' and ')+' opportunities.':'')+(p.nativeTraining?' Seeks instruction in an established local native tradition.':'');
   b.entities[entity]={kind:'person',name,summary:story,links:[{kind:'actor',id:a},{kind:'entity',id:p.location}]};
   b.facts[bio]={entityId:entity,text:story,kind:'fact',discovery:'narrative'};
-  b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+drawPopulation(s,41),attribute:p.birth?10:10+drawPopulation(s,13),proficiency:0,knowledge:[bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[])],living:race==='human'&&p.race===undefined&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+drawPopulation(s,61)])),relationships:{},goals:[],memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
+  b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+drawPopulation(s,41),attribute:p.birth?10:10+drawPopulation(s,13),proficiency:0,knowledge:[...new Set([bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[]),...(p.knownFacts??[])])],living:race==='human'&&p.race===undefined&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+drawPopulation(s,61)])),relationships:{},goals:structuredClone(goals),...(p.livelihood?{livelihood:structuredClone(p.livelihood)}:{}),memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
   // Preserve the fresh-campaign endurance choice for subsequent residents
   // and recorded births; no retrofit to existing actors.
   if(Object.hasOwn(s.actors.a?.living?.health??{},'stamina'))Object.assign(b.actors[a].living.health,{stamina:100,maxStamina:100});
   b.accounts.push(a);b.stocks[a]={};b.lifecycles[a]={ageSeconds:years*YEAR};
   if(p.birth)b.kinship[a]={houses,parents,birthOrder,legitimacy:'recognised',fact:bio};
   b.targets['greet-'+a]={location:p.location,progress:0,social:{npc:a,kind:'greet',seconds:60}};
-  if(p.discipline==='arcane'){if(!own(s.arcaneLaws,'foundation-arcane'))throw Error('population Arcane law unavailable');(b.arcaneEnroll??={})[a]={law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane']}};}
-  if(p.discipline==='runic'){if(!own(s.runicLaws,'foundation-runic'))throw Error('population Runic law unavailable');(b.runicEnroll??={})[a]={law:'foundation-runic'};}
+  if(p.discipline==='arcane')(b.arcaneEnroll??={})[a]={law,talent:{group:'arcane',disciplines:['arcane']}};
+  if(p.discipline==='runic')(b.runicEnroll??={})[a]={law};
   if(p.discipline&&p.discipline!=='arcane'&&p.discipline!=='runic'){
-   const system=p.discipline,law='foundation-'+system;
-   if(!own(s[system+'Laws'],law))throw Error('population native law unavailable');
-   (b[system+'Enroll']??={})[a]={law,talent:{group:system,disciplines:[system]}};
+   const system=p.discipline;
+   (b[system+'Enroll']??={})[a]={law,talent:{group:system==='mysticism'?'sacred':system,disciplines:[system]}};
   }
   const pools=p.pools??(p.discipline&&s.inheritancePools?.[nativePool(p.discipline)]?[nativePool(p.discipline)]:null);
   if(pools)(b.inheritanceGenerate??={})[a]=pools;

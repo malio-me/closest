@@ -162,7 +162,11 @@ export function applyPolitics(s,q,{p,dynastic}){
  else if(p.kind==='end-rivalry')d.rivalries=d.rivalries.filter(v=>v.from!==p.org||v.to!==p.other);
  else if(p.kind==='set-objective'){o.objectives[p.objective]={description:p.description,required:p.required,progress:0};result.objective=p.objective;}
  else if(p.kind==='nominate-successor'){d.nominations[p.org]={outgoing:actor,incoming:p.incoming,leadRole:o.members[actor].role,oldRole:o.members[p.incoming].role,fallback:p.fallback,revision:s.revision};result.incoming=p.incoming;}
- else if(p.kind==='accept-succession'){const n=p.vacancy!==undefined?{outgoing:p.vacancy,leadRole:o.members[p.vacancy].role,fallback:o.entryRole}:d.nominations[p.org];o.members[n.outgoing].role=n.fallback;o.members[actor].role=n.leadRole;delete d.nominations[p.org];result.successor=actor;if(p.vacancy!==undefined)result.predecessor=p.vacancy;}
+ else if(p.kind==='accept-succession'){const n=p.vacancy!==undefined?{outgoing:p.vacancy,leadRole:o.members[p.vacancy].role,fallback:o.entryRole}:d.nominations[p.org];o.members[n.outgoing].role=n.fallback;o.members[actor].role=n.leadRole;
+  // Like an ordinary appointment, a succession ends any accepted job
+  // whose agreed role no longer matches. Other contracts are unaffected.
+  for(const x of Object.values(o.recruitment??{}))if(x.status==='accepted'&&x.work&&[n.outgoing,actor].includes(x.subject)&&o.members[x.subject]?.role!==x.role)x.status='ended';
+  delete d.nominations[p.org];result.successor=actor;if(p.vacancy!==undefined)result.predecessor=p.vacancy;}
  else if(p.kind==='reject-succession'){result.declined=actor;if(p.vacancy!==undefined)result.predecessor=p.vacancy;else delete d.nominations[p.org];}
  else delete d.nominations[p.org];
  if(p.treaty){result.treaty=p.treaty;result.status=d.treaties[p.treaty].status;}if(p.other)result.other=p.other;

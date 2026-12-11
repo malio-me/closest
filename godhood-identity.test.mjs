@@ -131,3 +131,17 @@ test('earned continuity can deliberately restore multiple funded portions in a s
  const out=act(s,x);assert.equal(out.hpRestored,120);assert.equal(h.hp,220);assert.equal(m(s).continuity.balance,before-30000000);assert.equal(m(s).deu,reserve);assert.equal(r(s),rank);
  h.hp=0;assert.equal(plan(s,x).reason,'divine-capability');
 });
+
+test('Eyes of Eternal Jurisdiction compare a paid personal reading with its owner’s earlier observed source, without remote omniscience',()=>{
+ const s=grant(nascent(),eyes);s.embodiedAscension=true;
+ const x={location:'realm',progress:0,context:{actorId:a,description:'Trace the changing current of divine essence',dc:12,cost:0,seconds:5,uses:1,requiresKnowledge:['spring-fact'],successFacts:[]},godhoodUse:{law:'firm',mode:'spark',source:'spring',personal:{owner:a,name:'Celestial Measure',investment:2}}};
+ const baseline=act(s,x);s.history={baseline:{result:{success:true,godhood:baseline}}};
+ const next=structuredClone(x);next.godhoodUse.personal.reference='baseline';
+ const ordinary=structuredClone(s);delete ordinary.embodiedAscension;assert.equal(plan(ordinary,next).reason,'divine-capability');
+ const forged=structuredClone(next);forged.godhoodUse.personal.reference='unseen';assert.equal(plan(s,forged).reason,'divine-capability');
+ const wrong=structuredClone(s);wrong.history.baseline.result.godhood.personalResonance.owner=c;assert.equal(plan(wrong,next).reason,'divine-capability');
+ const foreign=structuredClone(s);foreign.history.baseline.result.success=false;assert.equal(plan(foreign,next).reason,'divine-capability');
+ act(s,gather(),c);const current=stock(s),before=m(s).deu,dp=s.divinities[a].dp;
+ const failed=act(s,next,a,false);assert.equal(failed.personalResonance,undefined);assert.equal(m(s).deu,before-1500);assert.equal(stock(s),current);
+ const result=act(s,next);assert.equal(result.personalResonance.comparison.delta,current-baseline.personalResonance.remaining);assert.equal(result.personalResonance.comparison.observed,baseline.personalResonance.remaining);assert.equal(m(s).deu,before-3000);assert.equal(stock(s),current);assert.equal(s.divinities[a].dp,dp);assert.equal(r(s),2);
+});
