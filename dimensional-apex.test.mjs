@@ -309,3 +309,42 @@ test('a personal spatial marker actually exchanges places with its owner through
  assert.equal(spatialManifestationPresence(severed.state,'a'),null);assert.equal(inspectCombatComposition(severed.state,'a','player',choice).ready,false);
  assert.deepEqual(resolve(severed.state,counter,'rival'),severed);validate(severed.state);
 });
+
+
+test('Eternal Anchor Heart sustains two distinct paid spatial positions without stacking native reinforcement',async()=>{
+ const {currentFixture,resolve,validate,inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {dimensionalHeritage}=await import('./dimensional-identity.mjs');
+ const {spatialManifestationPresence}=await import('./dimensional.mjs');
+ for(const inherited of [false,true]){
+  const initial=extended(true),gift='eternal-anchor-heart';
+  if(inherited){
+   const heritage=dimensionalHeritage();initial.inheritanceCatalog={[gift]:heritage.inheritanceCatalog[gift]};initial.supremeInheritances={[gift]:heritage.supremeInheritances[gift]};
+   const dev=initial.actors.a.living.development;dev.ancestry.lineages.push(gift);dev.constitutions.push({id:gift,nativeLaw:'dimensional-v1',origin:'inherited',lineage:gift,expression:'dormant'});
+  }
+  const trained=reachMid(initial,7);refill(trained);
+  let s={...currentFixture('twin-spatial-marks'),...trained,revision:0,history:{},targets:{}};
+  const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Horizon Weaver'),...a.living};a.combatCoordinates={location:'east',x:0,y:0};
+  s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
+  for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
+  const formation=(id,name)=>t('manifest-spatial-mark',{subject:'east',expression:{id,owner:'a',name,appearance:'A silver spatial knot'},seconds:4},'east');
+  const route=(from,to)=>({location:'east',progress:0,context:{actorId:'a',description:'Cross the courtyard',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement'],repeatable:true}});
+  s.targets={first:formation('first-horizon','First Horizon'),second:formation('second-horizon','Second Horizon'),walk1:route(0,30),walk2:route(30,60)};validate(s);
+  const req=(n,id,intent,inputs)=>({requestId:'twin-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
+  const step=(id,intent='cultivate-dimensional',inputs)=>{const request=req(s,id,intent,inputs),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;validate(s);return out;};
+  step('first');step('walk1','attempt');const first=structuredClone(m(s).spatialMark),single=spatialManifestationPresence(s,'a');
+  if(!inherited){assert.equal(resolve(s,req(s,'second','cultivate-dimensional'),'player').result.status,'rejected');continue;}
+  const debit=plan(s,s.targets.second);assert.equal(debit.reason,undefined,JSON.stringify(debit));const before=m(s).sru;
+  step('second');assert.equal(m(s).sru,before-debit.sru);assert.deepEqual(m(s).spatialMark,first);assert.equal(m(s).parallelSpatialMark.remaining,6);assert.deepEqual(m(s).parallelSpatialMark.point,{x:30,y:0});assert.equal(v(s).personalMarks.filter(x=>x.manifested.active).length,2);
+  const double=spatialManifestationPresence(s,'a');for(const key of ['control','strainRelief','outputPercent','motionPercent'])assert.equal(double[key],single[key]);
+  assert.equal(resolve(s,req(s,'first','cultivate-dimensional'),'player').result.status,'rejected');
+  const invalid=structuredClone(s);m(invalid).parallelSpatialMark.id='first-horizon';assert.throws(()=>validate(invalid),/invalid dimensional actor/);
+  step('walk2','attempt');
+  const exchange=id=>{const preview=inspectCombatComposition(s,'a','player',{spatialExchange:id});assert.ok(preview.ready,JSON.stringify(preview));return step(preview.targetId,'attempt',preview.inputs);};
+  const second=structuredClone(m(s).parallelSpatialMark);exchange('first-horizon');assert.deepEqual(m(s).parallelSpatialMark,second);assert.equal(s.actors.a.combatCoordinates.x,0);assert.deepEqual(m(s).spatialMark.point,{x:60,y:0});assert.equal(m(s).spatialMark.remaining,5);
+  const shifted=structuredClone(m(s).spatialMark);exchange('second-horizon');assert.deepEqual(m(s).spatialMark,shifted);assert.equal(s.actors.a.combatCoordinates.x,30);assert.deepEqual(m(s).parallelSpatialMark.point,{x:0,y:0});assert.equal(m(s).parallelSpatialMark.remaining,5);
+  assert.equal(m(s).personalMarks['first-horizon'].exchanges,1);assert.equal(m(s).personalMarks['second-horizon'].exchanges,1);assert.equal(v(s).attainment.number,7);assert.equal(Object.keys(s.actors).length,1);
+  const dismiss=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='dismiss-spatial-mark'&&x.mark==='second-horizon');assert.ok(dismiss,JSON.stringify(nativeProgressionOptions(s,'a','player')));step(dismiss.targetId);
+  assert.equal(m(s).parallelSpatialMark.remaining,0);assert.deepEqual(m(s).spatialMark,shifted);assert.equal(spatialManifestationPresence(s,'a').foundation,'first-horizon');
+ }
+});

@@ -622,8 +622,7 @@ function contextualTraining(s,actorId){
   if(space?.proofs.length){offer('dimensional','recover',{effort:4});offer('dimensional','stabilize',{effort:4});
    if(space.proofs.length>=2)for(const [subject,anchor] of Object.entries(s.dimensionalAnchors??{}))if(anchor.law===space.law&&anchor.location===actor.location&&actor.knowledge.includes(anchor.fact)&&!space.anchors.includes(subject))established('dimensional','attune-anchor',{subject},8);
    if(space.personalMarks){
-    const mark=space.spatialMark;
-    if(mark?.location===actor.location&&mark.remaining&&mark.until>s.time)established('dimensional','dismiss-spatial-mark',{subject:mark.anchor,mark:mark.id},4);
+    for(const mark of [space.spatialMark,space.parallelSpatialMark])if(mark?.location===actor.location&&mark.remaining&&mark.until>s.time)established('dimensional','dismiss-spatial-mark',{subject:mark.anchor,mark:mark.id},4);
     for(const [id,design] of Object.entries(space.personalMarks))for(const subject of space.anchors){
      if(s.dimensionalAnchors[subject]?.location!==actor.location)continue;
      const expression={id,owner:actorId,name:design.name,appearance:design.appearance},target={location:actor.location,progress:0,dimensional:{law:space.law,kind:'manifest-spatial-mark',subject,expression,seconds:4,dc:8}};
