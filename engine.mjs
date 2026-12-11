@@ -4173,17 +4173,14 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   }
   if(id.startsWith('original-pattern-')&&t.runicUse?.site&&t.context?.actorId===actorId&&t.location===a.location&&t.context.uses&&s.runicArtifacts?.[t.runicUse.site]?.owner===actorId&&!runicSignatureComplete(s,t.runicUse.site)&&!s.runicArtifacts[t.runicUse.site].personalApplications?.includes(t.runicUse.application)&&!authored.has(id))choices.push({id,source:'native-development',targetId:id,intent:'attempt',motive:'growth',priority:35,repeat:false,done:false});
  }
- const portable=contextualTraining(s,actorId);
- for(const [id,x] of Object.entries(portable)){
-  if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
   // A dormant conduit may make an already chosen local duty feasible.
   // Preview only paid activation; actual selection and resolution still roll.
-  else if(x.key==='runic'&&x.target.runic.kind==='raise-personal-lattice'){
-   const subject=x.target.runic.subject,v=s.runicArtifacts[subject],field=v?.personalLattice;
-   if(!field?.conduit)continue;
-   const planning={...s,targets:{...s.targets,[id]:x.target}};
+ const offerLatticeActivation=(id,target)=>{
+   const subject=target.runic.subject,v=s.runicArtifacts?.[subject],field=v?.personalLattice;
+   if(!field?.conduit||!plainTraining(target,'runic'))return;
+   const planning={...s,targets:{...s.targets,[id]:target}};
    const activation=planAction(planning,{actorId,targetId:id,intent:'cultivate-runic'},principal);
-   if(activation.reason)continue;
+   if(activation.reason)return;
    const end=s.time+activation.action.seconds,debit=activation.runic.latticeDebit;
    const preview={...s,time:end,actors:{...s.actors,[actorId]:{...a,mana:a.mana-activation.action.cost}},runicArtifacts:{...s.runicArtifacts,[subject]:{...v,charge:v.charge-debit.charge,integrity:v.integrity-debit.wear,personalLattice:{...field,until:end+120}}}};
    for(const goal of n.goals){
@@ -4191,9 +4188,14 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     if(goal.done||goal.intent!=='attempt'||goal.inputs||task?.secret||task?.combat||task?.location!==a.location||task.context?.actorId!==actorId||!field.members.includes(task.runicUse?.site))continue;
     const request={actorId,targetId:goal.targetId,intent:'attempt'};
     if(planAction(s,request,principal).reason!=='runic-capability'||npcApplicationAlternative(s,actorId,goal.targetId,principal,applicationMethods())||planAction(preview,request,principal).reason)continue;
-    add('runic',x.target,id,goal.motive,goal.priority);break;
+    add('runic',target,id,goal.motive,goal.priority);break;
    }
-  }
+ };
+ for(const [id,target] of localTargets)if(target.runic?.kind==='raise-personal-lattice')offerLatticeActivation(id,target);
+ const portable=contextualTraining(s,actorId);
+ for(const [id,x] of Object.entries(portable)){
+  if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
+  else if(x.key==='runic'&&x.target.runic.kind==='raise-personal-lattice')offerLatticeActivation(id,x.target);
   // An independently developed conduit may designate its first witnessed reserve.
   // Do not repeatedly switch reserves or activate a timed lattice merely to idle.
   else if(x.key==='runic'&&x.target.runic.kind==='develop-lattice-reserve'&&!s.runicArtifacts[x.target.runic.subject]?.personalLattice?.reserve){
