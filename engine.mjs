@@ -10,6 +10,7 @@ import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates} from './martial-mc01.mjs';
 import {historicalArcane} from './arcane.mjs';
 import {historicalSoul,soulMethodProven} from './soul.mjs';
+import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven,naturalProjection} from './covenant-middle.mjs';
@@ -2760,7 +2761,7 @@ function contestedNative(s,q,p){
  }
  return false;
 }
-function earlyReaction(s,q,p){
+function earlyReaction(s,q,p,echoDefender){
  // A held person has direct knowledge of their own restraint. They may
  // independently finish a feasible escape before its planned renewal or
  // escalation; voluntary surrender acceptance is not a contested hold.
@@ -2773,7 +2774,7 @@ function earlyReaction(s,q,p){
  const resting=nativeRest||s.embodiedAscension===true&&p.combat?.kind==='recover'&&p.t.combat.repeatable===true&&
   Object.keys(p.t).every(k=>['location','progress','context','combat'].includes(k));
  if(!nativeRest&&q.intent!=='attempt'||q.inputs!=null&&!q.inputs.composition||!(restraint||resting||preparableStrike(s,p))||s.revision>Number.MAX_SAFE_INTEGER-2)return null;
- let b=p.combat?.opponent;
+ let b=echoDefender??p.combat?.opponent;
  if(resting){
   const actor=s.actors[q.actorId];
   if(!actor.combatCoordinates)return null;
@@ -2793,7 +2794,7 @@ function earlyReaction(s,q,p){
  if(first&&!restraint&&s.embodiedAscension!==true&&!due(foe,s.time))return null;
  const held=restraint&&activeControl(s,b);
  if(restraint&&!(held?.role==='held'&&held.holder===q.actorId))return null;
- const cue=restraint||resting?null:preparationCue(s,q,p,b);
+ const cue=restraint||resting||echoDefender?null:preparationCue(s,q,p,b);
  if(!restraint&&first&&!cue)return null;
  if(cue){
   // Ephemeral observation for this deliberation only. No fabricated attack
@@ -2812,7 +2813,7 @@ function earlyReaction(s,q,p){
   // A qualified rival may independently spend the existing native action
   // on a previously observed projection, before another release completes.
   // No private current outlet position is supplied to tactical selection.
-  if(!restraint&&!resting&&!first&&projectedArcaneContact(s,p)&&candidate.goal.tactic==='projection-severance'&&x.t.arcane?.kind==='sever-projection'&&x.t.arcane.expression.owner===q.actorId)
+  if(!echoDefender&&!restraint&&!resting&&!first&&projectedArcaneContact(s,p)&&candidate.goal.tactic==='projection-severance'&&x.t.arcane?.kind==='sever-projection'&&x.t.arcane.expression.owner===q.actorId)
    return x.action.seconds<p.action.seconds;
   // A witnessed spiritual assault can justify a real earlier personal
   // ward. In particular the existing Soul owner severs hostile chorus
@@ -2820,10 +2821,12 @@ function earlyReaction(s,q,p){
   // channel, never a private list of current linked recipients.
   if(!restraint&&!resting&&!first&&p.t.soulAccess?.chorus&&
    s.souls?.[q.actorId]?.manifestations?.chorus?.links.includes(b)&&
-   combatAwareness(s,b).threats.get(q.actorId)?.kind==='spiritual'&&
+   awareness.threats.get(q.actorId)?.kind==='spiritual'&&
    x.t.soul?.kind==='raise-soul-ward'&&x.soul&&Object.keys(x.t).every(k=>['location','progress','soul'].includes(k)))
    return x.action.seconds<p.action.seconds;
-  if(!localExchange(x))return false;
+  // A secondary defender may protect their own witnessed link, not
+  // interrupt an unrelated fight with an additional attack or guard.
+  if(echoDefender||!localExchange(x))return false;
   if(restraint)return x.combat?.kind==='control'&&['escape','surrender'].includes(x.combat.mode)&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds;
   if(resting)return x.combat?.kind==='strike'&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds&&preparableStrike(s,x);
   // An ordinary contextual strike is the same paid kinetic contact as a
@@ -3059,7 +3062,17 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // player-initiated encounters. A selected reaction cannot recurse, and
  // contextual NPC attacks are already owned and validated by selectNpc.
  if(allowReaction&&!creationState&&(!npc||npc.combatTactics===true)&&(!contextualTarget||q.inputs?.composition||npc&&q.targetId.startsWith('composed-combat-')||planned.combat?.kind==='recover'||contestedNative(s,q,planned))){
-  const reaction=earlyReaction(s,q,planned);
+  let reaction=earlyReaction(s,q,planned);
+  // Retain the single shared response window. If the primary target has
+  // no feasible response, an exposed, previously attacked linked peer may
+  // independently choose a faster native ward before the echo settles.
+  const chorus=planned.t.soulAccess;
+  if(!reaction&&chorus?.chorus&&preparableStrike(s,planned)){
+   for(const peer of chorusEchoRecipients(s,q.actorId,planned.combat.opponent,chorus.chorus,chorus.chorusApplication,planned.action.seconds)){
+    reaction=earlyReaction(s,q,planned,peer);
+    if(reaction)break;
+   }
+  }
   if(reaction){
    const startedAt=s.time,scheduledAt=startedAt+planned.action.seconds;
    s=reaction.state;
