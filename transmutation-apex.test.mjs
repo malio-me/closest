@@ -262,4 +262,22 @@ test('a witnessed reserve-organ form can evolve into a living nursery that gives
  const regrown=turn();assert.equal(regrown.transmutation.livingNursery.cycles,2);assert.equal(regrown.transmutation.consumed.amount,6);
  const completed=turn();assert.deepEqual(completed.transmutation.treatment.restoredInjuries,['third-heart-b']);assert.equal(npc.genesisCare.b,undefined);assert.equal(npc.goods.stocks.grove.fruit,initialFood);assert.deepEqual(npc.genesisSites.grove.nursery.spares,['lung']);assert.equal(v(npc).stage.number,13);
 
+ // The same persistent nursery may grow a reserve into a consenting
+ // recipient. Unlike injury treatment, this does not heal or grant rank.
+ const implant=t('implant-genesis-reserve',{subject:'nursery',site:'grove',patient:'b',organ:'lung',seconds:12});
+ const authorizeReserve=t('authorize-genesis-care',{subject:'reserve',healer:'a',seconds:2}),discard=t('discard-genesis-reserve',{subject:'reserve',healer:'a',seconds:2});
+ s.targets.reserve=implant;validateTransmutationTarget(s,implant);validateTransmutationTarget(s,discard);
+ const requestReserve={actorId:'a',targetId:'reserve'},prepareReserve=n=>prepareTransmutation(n,requestReserve,n.targets.reserve);
+ refill(s);assert.equal(prepareReserve(s).reason,'patient-consent-required');other(s,authorizeReserve);
+ const paid=prepareReserve(s);assert.ok(!paid.reason,JSON.stringify(paid));const failedReserve=structuredClone(s);failedReserve.time+=paid.action.seconds;
+ const failedReceipt=applyTransmutation(failedReserve,requestReserve,paid,false);assert.equal(failedReceipt.implantedReserve,undefined);assert.equal(failedReserve.genesisImplants,undefined);assert.deepEqual(failedReserve.genesisSites.grove.nursery.spares,['heart']);assert.equal(failedReserve.genesisCare.b,undefined);validateTransmutation(failedReserve);
+ const patientHp=s.actors.b.living.health.hp,patientRank=s.transmutation.b.proofs.length,beforeStock=s.goods.stocks.a.biomass;
+ s.time+=paid.action.seconds;const receipt=applyTransmutation(s,requestReserve,paid,true);assert.equal(receipt.implantedReserve.patient,'b');assert.equal(receipt.implantedReserve.organ,'lung');assert.equal(s.goods.stocks.a.biomass,beforeStock-paid.consume.amount);assert.equal(s.genesisCare.b,undefined);assert.deepEqual(s.genesisSites.grove.nursery.spares,['heart']);assert.equal(s.actors.b.living.health.hp,patientHp);assert.equal(s.transmutation.b.proofs.length,patientRank);validateTransmutation(s);
+ const withdrawn=structuredClone(s);assert.equal(prepareTransmutation(withdrawn,{actorId:'a'},discard).reason,'patient-consent-required');other(withdrawn,discard);assert.equal(withdrawn.genesisImplants.b.status,'discarded');
+ s.actors.b.location='far';s.time+=10000;assert.equal(transmutationView(s,'b').genesisImplant.status,'active');
+ const contact={onSuccess:{damage:4,damageKind:'kinetic',injury:{site:'lung',description:'Lung injury'}}};
+ assert.equal(replaceInjuredOrgan(s,'b',{onSuccess:{...contact.onSuccess,fatal:true}},true).report,undefined);
+ assert.equal(replaceInjuredOrgan(s,'b',{onSuccess:{...contact.onSuccess,damageKind:'spiritual'}},true).report,undefined);
+ const protection=replaceInjuredOrgan(s,'b',contact,true);assert.equal(protection.report.implanted,true);assert.equal(s.genesisImplants.b.status,'spent');applyPhysical(s.actors.b,protection.plan,true);assert.equal(s.actors.b.living.health.hp,patientHp-4);assert.ok(!s.actors.b.living.health.injuries.some(x=>x.site==='lung'));assert.equal(replaceInjuredOrgan(s,'b',contact,true).report,undefined);assert.deepEqual(s.genesisSites.grove.nursery.spares,['heart']);validateTransmutation(s);
+
 });

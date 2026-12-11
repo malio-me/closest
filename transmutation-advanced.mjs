@@ -41,8 +41,17 @@ export function genesisManifestationPresence(s,a,seconds=0){
 function spendOrgan(m,organ){const f=m.form,record=m.personalForms[f.signature];f.spares.splice(f.spares.indexOf(organ),1);if(!record.witnessed.includes(organ))record.witnessed.push(organ);return {id:f.signature,name:record.name,organ,remaining:count(f.spares,organ),spares:[...f.spares]};}
 export function replaceInjuredOrgan(s,a,physical,success){
  const m=s.transmutation?.[a],f=m?.form,k=success?'onSuccess':'onFailure',e=physical?.[k],h=s.actors[a]?.living?.health;
- if(!m||!f?.signature||!m.personalForms?.[f.signature]||m.personalForms[f.signature].evolves||!live(s,a)||f.until<s.time||!e?.injury||!e.damage||e.damage>=h.hp||e.fatal||['spiritual','backlash'].includes(e.damageKind)||!f.spares.includes(e.injury.site)||h.injuries.some(i=>i.site===e.injury.site))return {plan:physical};
- const report=spendOrgan(m,e.injury.site);
+ if(!live(s,a)||!e?.injury||!e.damage||e.damage>=h.hp||e.fatal||['spiritual','backlash'].includes(e.damageKind)||h.injuries.some(i=>i.site===e.injury.site))return {plan:physical};
+ // Prefer an actually expressed native reserve. A consented implant is
+ // the recipient's anatomy, not a remotely controlled donor ability.
+ let report;
+ if(m&&f?.signature&&m.personalForms?.[f.signature]&&!m.personalForms[f.signature].evolves&&f.until>=s.time&&f.spares.includes(e.injury.site))report=spendOrgan(m,e.injury.site);
+ else{
+  const implant=s.genesisImplants?.[a];
+  if(implant?.status!=='active'||implant.organ!==e.injury.site)return {plan:physical};
+  implant.status='spent';
+  report={id:implant.foundation,name:s.genesisSites[implant.site].nursery.name,organ:implant.organ,remaining:0,spares:[],implanted:true,site:implant.site,healer:implant.healer};
+ }
  return {plan:{...physical,[k]:{...e,injury:undefined}},report:{...report,kind:'sacrifice',prevented:e.injury.site}};
 }
 const traitId=m=>'genesis-imprint-'+m.refinement;

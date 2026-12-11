@@ -351,6 +351,8 @@ export function actionWindows(r){
   if(r.success===true&&key==='transmutation'&&x.fieldCare){const c=x.fieldCare;changes.push(row('Formation',label(c.unit)),row('Wounded recovered',c.recovered));}
   if(key==='transmutation'&&x.consumed?.item&&num(x.consumed.amount))changes.push(row('Material consumed',x.consumed.amount+' '+label(x.consumed.item)));
   if(key==='runicCultivation'&&Array.isArray(x.consumed))for(const item of x.consumed)if(typeof item==='string')changes.push(row('Material consumed',label(item)));
+  if(key==='transmutation'&&x.implantedReserve){const z=x.implantedReserve;changes.push(row('Reserve implanted',label(z.organ)),row('Recipient',label(z.patient)),row('Living nursery',label(z.site)));}
+  if(key==='transmutation'&&x.discardedReserve)changes.push(row('Implanted reserve','Discarded by recipient'));
   if(key==='transmutation'&&x.treatment){const t=x.treatment;changes.push(row('Patient',label(t.patient)),row('Patient health restored',t.hpDelta,'HP'),row('Injury restored',label(t.restoredInjury)));}
   if(changes.length)out.push(panel(key,title,changes));
  }
