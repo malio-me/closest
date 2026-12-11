@@ -1190,6 +1190,16 @@ test('a personal Runic threshold consumes real inscription charge and interrupts
  reject(s,'signal-seal');s=step(s,'signal-link');reject(s,'signal-seal');s=step(s,'signal-witness','attempt');
  // Keep the established binding expenditure separate from the transfer.
  if(s.runicArtifacts[site].charge<10)s=step(s,'signal-refill');
+ // An alternative, direction-sensitive signal is an authored variation
+ // of the same witnessed threshold. It cannot interrupt a traveler.
+ const signalOnly=t('inscribe-personal-threshold',site,{amount:2,appearance:seal.runic.appearance,point:{x:10,y:0},seconds:4,relay,direction:{x:1,y:0},mode:'signal'});
+ const variant=gm(s,{targets:{'one-way-signal':signalOnly}});assert.equal(variant.result.status,'committed',JSON.stringify(variant.result));
+ const signal=resolve(variant.state,q(variant.state,'one-way-signal'),'player');assert.ok(signal.result.success,JSON.stringify(signal.result));
+ const reverse=move(signal.state,'walkBack');assert.equal(reverse.result.combat.threshold,undefined);assert.equal(reverse.state.actors.b.combatCoordinates.x,0);assert.equal(reverse.state.runicArtifacts[site].personalThreshold.remaining,2);
+ const signalBefore=reverse.state.runicArtifacts[site].charge,receiverBefore=reverse.state.runicArtifacts[receiver].charge;
+ const transmitted=move(reverse.state,'walkThrough');assert.equal(transmitted.result.combat.threshold.passThrough,true);assert.equal(transmitted.result.combat.threshold.signals.length,1);assert.equal(transmitted.result.combat.threshold.relay.transferred,1);assert.equal(transmitted.state.actors.b.combatCoordinates.x,20);assert.equal(transmitted.result.combat.distance,20);assert.equal(transmitted.state.runicArtifacts[site].charge,signalBefore-1);assert.equal(transmitted.state.runicArtifacts[receiver].charge,receiverBefore+1);assert.equal(transmitted.state.runicArtifacts[site].personalThreshold.remaining,1);
+ const invalidDirection=structuredClone(transmitted.state);invalidDirection.runicArtifacts[site].personalThreshold.direction={x:0,y:0};assert.throws(()=>validate(invalidDirection),/invalid runic artifact/);
+ const expiredSignal=structuredClone(reverse.state);expiredSignal.time=expiredSignal.runicArtifacts[site].personalThreshold.until+1;const noSignal=move(expiredSignal,'walkThrough');assert.equal(noSignal.result.combat.threshold,undefined);
  const program=resolve(s,q(s,'signal-seal'),'player');assert.ok(program.result.success,JSON.stringify(program.result));s=program.state;
  assert.deepEqual(s.runicArtifacts[site].personalThreshold.relay,relay);assert.equal(s.runicArtifacts[site].personalThreshold.contacts,2);
  const beforeSource=s.runicArtifacts[site].charge,beforeReceiver=s.runicArtifacts[receiver].charge;

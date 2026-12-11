@@ -194,7 +194,7 @@ function prepareReposition(s,a,t,seconds,reinforcement,allowPresence=true){
 }
 export function applyReposition(s,q,p,success){
  if(!success)return {kind:'reposition',moved:false};
- const a=s.actors[q.actorId],threshold=!p.spatialExchange?interceptRunicThreshold(s,q.actorId,p.from,p.to):null,to=threshold?.point??p.to;a.combatCoordinates={location:a.location,...to};
+ const a=s.actors[q.actorId],threshold=!p.spatialExchange?interceptRunicThreshold(s,q.actorId,p.from,p.to):null,to=threshold&&!threshold.passThrough?threshold.point:p.to;a.combatCoordinates={location:a.location,...to};
  delete a.combatGuard;clearGroupMovement(s,q.actorId);
  const projectionLoss=reconcileProjectionDisplacement(s,q.actorId,p.from);
  const m=p.mount;
@@ -203,7 +203,7 @@ export function applyReposition(s,q,p,success){
   b.combatCoordinates={location:b.location,...to};delete b.combatGuard;clearGroupMovement(s,m.beast);
   projectionLoss.push(...reconcileProjectionDisplacement(s,m.beast,from));
  }
- return {kind:'reposition',targetId:q.targetId,moved:true,from:p.from,to:{...to},distance:threshold?distance(p.from,to):p.distance,arrivedAt:s.time,...(projectionLoss.length?{projectionLoss}:{}),...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.manifestationMotion?{manifestationMotion:p.manifestationMotion}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
+ return {kind:'reposition',targetId:q.targetId,moved:true,from:p.from,to:{...to},distance:threshold&&!threshold.passThrough?distance(p.from,to):p.distance,arrivedAt:s.time,...(projectionLoss.length?{projectionLoss}:{}),...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.manifestationMotion?{manifestationMotion:p.manifestationMotion}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
 }
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
