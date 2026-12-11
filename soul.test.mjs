@@ -1321,9 +1321,10 @@ test('congenital Myriad Incarnation embodies a witnessed personal vessel before 
  assert.ok(p.ready,JSON.stringify(p));const proof=resolve(s,{...q(s,p.targetId,'attempt'),inputs:p.inputs},'player');assert.ok(proof.result.success,JSON.stringify(proof.result));s=fill(proof.state);
  if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
  s.souls.a.coherence=1;s=step(s,'spirit','practice');s=step(s,'stabilize');assert.ok(s.souls.a.integrity<100);
- if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ s.time=Math.max(s.time,s.souls.a.manifestations.projection.until);s=step(s,'project-soul');
  // No vessel target exists yet: an independently motivated practitioner
  // can originate a personal imprint through the ordinary paid action.
+ const {prepareSoul}=await import('./soul.mjs');const preview=t('manifest-soul-vessel',{subject:p.methodId,seconds:6,su:16,expression:{name:'Trial vessel',appearance:'Spiritual imprint'}});assert.equal(prepareSoul(s,{actorId:'a'},preview).reason,undefined,JSON.stringify(prepareSoul(s,{actorId:'a'},preview)));
  const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:95,diligence:95,caution:70,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
  let independent=npc,created,previous,turn;const decisions=[];
  for(let i=0;i<8&&!created;i++){
@@ -1336,9 +1337,9 @@ test('congenital Myriad Incarnation embodies a witnessed personal vessel before 
  const reg=gm(s,{targets:{'first-vessel':t('manifest-soul-vessel',{subject:p.methodId,seconds:6,su:16,expression:design}),'mobile-vessel':t('manifest-soul-vessel',{subject:p.methodId,seconds:6,su:20,expression:{...design,mode:'embodied'}}),'vessel-recovery':t('restore-soul-vessel',{subject:p.methodId,seconds:6,su:6}),'vessel-travel':{location:'yard',progress:0,travel:{to:'elsewhere',cost:0,seconds:2}},'vessel-away-hit':{...s.targets.spirit,progress:0,location:'elsewhere'},'vessel-away-stabilize':{...s.targets.stabilize,progress:0,location:'elsewhere'},'vessel-away-recovery':{...t('restore-soul-vessel',{subject:p.methodId,seconds:6,su:6}),location:'elsewhere'}}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'mobile-vessel');s=step(s,'first-vessel');const imprint=s.souls.a.integrity;
  s.souls.a.coherence=1;s=step(s,'spirit','practice');s=step(s,'stabilize');s=step(s,'vessel-recovery');assert.equal(s.souls.a.integrity,imprint);s=fill(s);
- if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ s.time=Math.max(s.time,s.souls.a.manifestations.projection.until);s=step(s,'project-soul');
  assert.equal(rank(s),9);assert.equal(s.souls.a.manifestations.incarnation,undefined);assert.equal(s.actors.a.living.development.constitutions[0].expression,'dormant');
- const legacy=structuredClone(s);delete legacy.embodiedAscension;const {prepareSoul}=await import('./soul.mjs');assert.equal(prepareSoul(legacy,{actorId:'a'},legacy.targets['mobile-vessel']).reason,'soul-capability');
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;assert.equal(prepareSoul(legacy,{actorId:'a'},legacy.targets['mobile-vessel']).reason,'soul-capability');
  const req=q(s,'mobile-vessel'),mobile=resolve(s,req,'player');assert.ok(mobile.result.success,JSON.stringify(mobile.result));assert.equal(mobile.state.souls.a.su,s.souls.a.su-20);assert.equal(mobile.state.souls.a.essence,s.souls.a.essence-7);assert.equal(mobile.state.souls.a.manifestations.vessel.embodied,true);assert.deepEqual(resolve(mobile.state,req,'player'),mobile);s=mobile.state;
  s=step(s,'vessel-travel','move');s.souls.a.coherence=1;s=step(s,'vessel-away-hit','practice');s=step(s,'vessel-away-stabilize');
  assert.ok(nativeProgressionOptions(s,'a','player').some(x=>x.kind==='restore-soul-vessel'));const before=s.actors.a.living.health,out=resolve(s,q(s,'vessel-away-recovery'),'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.state.souls.a.integrity,imprint);assert.equal(out.state.souls.a.manifestations.personalVessels[p.methodId].restorations,2);assert.deepEqual(out.state.actors.a.living.health,before);assert.equal(rank(out.state),9);assert.equal(Object.keys(out.state.actors).length,1);validate(out.state);
