@@ -1280,6 +1280,25 @@ test('a personally invented proven Arcane formula can be developed into a paid n
    assert.ok(cut.result.success,JSON.stringify(cut.result));duel=cut.state;assert.equal(duel.arcane.a.advanced.release.until,until);assert.deepEqual(duel.arcane.a.advanced.release.disabledOutlets,[0]);assert.deepEqual(duel.arcane.a.advanced.personalReleases,history);
    duel.actors.b.combatCoordinates.x=50;assert.equal(compose(duel,{relay:0}).ready,false);
    duel.actors.b.combatCoordinates.x=-30;assert.ok(compose(duel,{relay:1}).ready);assert.deepEqual(resolve(cut.state,request,'defender'),cut);
+   // The same damaged relay can be repaired by an independent caster.
+   {
+    let npc=structuredClone(duel);
+    for(const actor of Object.values(npc.actors)){const h=actor.living?.health;if(h){h.hp=h.maxHp;h.stamina=h.maxStamina;}}
+    npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+    npc.actors.b.combatCoordinates.x=2;
+    npc.targets['relay-repair-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+    validate(npc);const contact=resolve(npc,{...q(npc,'relay-repair-probe','attempt'),actorId:'b'},'defender');assert.equal(contact.result.status,'committed',JSON.stringify(contact.result));npc=contact.state;
+    npc.actors.b.combatCoordinates.x=50;npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);
+    const cast={arcaneCast:{spell:subject,application:'heat',opponent:'b',tempo:'quick',investment:1,manifestation:'release',relay:0}};
+    assert.equal(inspectCombatComposition(npc,'a','gm',cast).ready,false);
+    const plan=inspectArcaneManifestation(npc,'a','gm',{kind:'restore-release-outlet',subject,expression:{index:0}});assert.ok(plan.ready,JSON.stringify(plan));
+    const request=nextNpcTurn(npc,'world');assert.ok(request);
+    const result=resolve(npc,request,'world');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.arcaneCultivation?.kind,'restore-release-outlet',JSON.stringify(result.result));assert.ok(result.result.success,JSON.stringify(result.result));
+    assert.equal(result.result.manaDelta,-plan.manaCost);assert.equal(result.state.time,npc.time+6);
+    assert.equal(result.state.arcane.a.advanced.release.until,until);assert.equal(result.state.arcane.a.advanced.release.disabledOutlets,undefined);
+    assert.deepEqual(result.state.arcane.a.advanced.personalReleases,history);assert.equal(result.state.actors.b.living.health.hp,npc.actors.b.living.health.hp);
+    assert.ok(inspectCombatComposition(result.state,'a','gm',cast).ready);assert.deepEqual(resolve(result.state,request,'world'),result);validate(result.state);
+   }
    const repair={kind:'restore-release-outlet',subject,expression:{index:0}},preview=inspectArcaneManifestation(duel,'a','player',repair);assert.ok(preview.ready,JSON.stringify(preview));
    const repairOption=nativeProgressionOptions(duel,'a','player').find(x=>x.kind===repair.kind&&x.subject===subject&&x.expression?.index===0);assert.ok(repairOption,JSON.stringify(nativeProgressionOptions(duel,'a','player')));assert.equal(repairOption.manaCost,preview.manaCost);
    const mana=duel.actors.a.mana,restored=resolve(duel,{...q(duel,preview.targetId,preview.intent),inputs:preview.inputs},'player');assert.ok(restored.result.success,JSON.stringify(restored.result));duel=restored.state;assert.equal(duel.actors.a.mana,mana-preview.manaCost);assert.equal(duel.arcane.a.advanced.release.until,until);assert.equal(duel.arcane.a.advanced.release.disabledOutlets,undefined);
@@ -2062,8 +2081,8 @@ test('an individually authored early Arcane projection guides a real remote cast
    assert.deepEqual(out.state.arcane.a.middle.personalProjections,before.arcane.a.middle.personalProjections);
    assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);return out;
   };
-  const boundary=exercise(hit.state,0,-7);assert.equal(boundary.result.combat.projectionLoss,undefined);assert.equal(boundary.state.arcane.a.middle.sustained.until,expiry);
-  const broken=exercise(hit.state,0,-8);assert.deepEqual(broken.result.combat.projectionLoss,[{actorId:'a',spell:id,outlets:[0],reason:'tether-overextended'}]);assert.equal(broken.state.arcane.a.middle.sustained.until,broken.state.time);
+  const boundary=exercise(s,0,-7);assert.equal(boundary.result.combat.projectionLoss,undefined);assert.equal(boundary.state.arcane.a.middle.sustained.until,expiry);
+  const broken=exercise(s,0,-8);assert.deepEqual(broken.result.combat.projectionLoss,[{actorId:'a',spell:id,outlets:[0],reason:'tether-overextended'}]);assert.equal(broken.state.arcane.a.middle.sustained.until,broken.state.time);
   const returning=structuredClone(broken.state);const reg=gm(returning,{targets:{'return-to-tether':movement(-8,0)}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
   const back=resolve(reg.state,q(reg.state,'return-to-tether','attempt'),'player');assert.equal(back.result.status,'committed',JSON.stringify(back.result));assert.equal(av(back.state).intermediate.projections[0].active,false);
   const echo=exercise(rebuilt,0,8);assert.deepEqual(echo.result.combat.projectionLoss,[{actorId:'a',spell:id,outlets:[1],reason:'tether-overextended'}]);assert.equal(echo.state.arcane.a.middle.sustained.echo,null);assert.equal(echo.state.arcane.a.middle.sustained.until,rebuilt.arcane.a.middle.sustained.until);
