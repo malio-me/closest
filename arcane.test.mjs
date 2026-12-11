@@ -2000,6 +2000,25 @@ test('an individually authored early Arcane projection guides a real remote cast
   assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  }
  severed.time=originalUntil;const rebuilt=step(fill(severed),'puppet');assert.deepEqual(rebuilt.arcane.a.middle.sustained.echo,{x:-14,y:0});assert.equal(rebuilt.arcane.a.middle.personalProjections[id].applications['spell-1'],1);validate(rebuilt);
+ // A real bodily movement is capable of breaking a stretched magical
+ // tether. Test the paid shared movement path, not a manufactured hit.
+ {
+  const movement=(from,to)=>({location:'yard',progress:0,context:{actorId:'a',description:'Traverse the disclosed yard',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},repeatable:true}});
+  const exercise=(state,from,to)=>{const copy=structuredClone(state);copy.actors.a.living.health.stamina=copy.actors.a.living.health.maxStamina;
+   const registered=gm(copy,{targets:{'tether-movement':movement(from,to)}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+   const before=registered.state,req=q(before,'tether-movement','attempt'),out=resolve(before,req,'player');
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.moved,true);assert.deepEqual(out.state.actors.a.combatCoordinates,{location:'yard',x:to,y:0});
+   assert.equal(out.result.manaDelta,0);assert.ok(out.result.staminaDelta<0);assert.equal(out.state.actors.a.living.health.hp,before.actors.a.living.health.hp);
+   assert.deepEqual(out.state.arcane.a.middle.personalProjections,before.arcane.a.middle.personalProjections);
+   assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);return out;
+  };
+  const boundary=exercise(hit.state,0,-7);assert.equal(boundary.result.combat.projectionLoss,undefined);assert.equal(boundary.state.arcane.a.middle.sustained.until,expiry);
+  const broken=exercise(hit.state,0,-8);assert.deepEqual(broken.result.combat.projectionLoss,[{actorId:'a',spell:id,outlets:[0],reason:'tether-overextended'}]);assert.equal(broken.state.arcane.a.middle.sustained.until,broken.state.time);
+  const returning=structuredClone(broken.state);const reg=gm(returning,{targets:{'return-to-tether':movement(-8,0)}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+  const back=resolve(reg.state,q(reg.state,'return-to-tether','attempt'),'player');assert.equal(back.result.status,'committed',JSON.stringify(back.result));assert.equal(av(back.state).intermediate.projections[0].active,false);
+  const echo=exercise(rebuilt,0,8);assert.deepEqual(echo.result.combat.projectionLoss,[{actorId:'a',spell:id,outlets:[1],reason:'tether-overextended'}]);assert.equal(echo.state.arcane.a.middle.sustained.echo,null);assert.equal(echo.state.arcane.a.middle.sustained.until,rebuilt.arcane.a.middle.sustained.until);
+  assert.deepEqual(echo.state.arcane.a.middle.sustained.projection,rebuilt.arcane.a.middle.sustained.projection);
+ }
  // Coordinating two outlets is earned by real application through both,
  // not by naming the division or waiting for the next Circle.
  {
