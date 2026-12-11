@@ -351,7 +351,7 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
 
 
 test('a proven personal pocket becomes a portable aperture and later an independently paid Inner World opening',async()=>{
- const {currentFixture,resolve,validate,inspectSpatialMethod,nativeProgressionOptions}=await import('./engine.mjs');
+ const {currentFixture,resolve,validate,inspectSpatialMethod,nativeProgressionOptions,nextNpcTurn}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  // Earn the ordinary pocket and later World Boundary using the current native law.
  const trained=reachApex(apex(true),16);act(trained,exit(trained));refill(trained);delete trained.actors.b;
@@ -359,7 +359,7 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Pocket artisan'),...a.living};
  s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
  for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
- const known=use('fold','west');known.context.requiresKnowledge=['fact-west'];
+ const known=use('fold','west');known.context.description='Demonstrate an anchored fold';known.context.requiresKnowledge=['fact-west'];
  s.targets={fold:known,road:{location:'yard',progress:0,travel:{to:'unanchored',cost:1,seconds:2}},back:{location:'unanchored',progress:0,travel:{to:'yard',cost:1,seconds:2}},enter:enter(s),exit:{...t('leave-inner-world',{subject:'seed',seconds:6},'inner-entry')},worldWard:t('raise-world-boundary',{subject:'seed',seconds:6},'inner-entry'),boundary:t('raise-boundary',{subject:'west',seconds:4})};
  validate(s);
  const req=(n,id,intent,inputs)=>({requestId:'pocket-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
@@ -375,6 +375,20 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  // New authored targets are genuine native opportunities; no goods or proof are inserted.
  Object.assign(s.targets,{shape,inner,storeAway,retrieveAway,retrieveInside});validate(s);
  if(m(s).boundary?.until<=s.time)step('boundary');
+ // Independent origination uses the same personally proved fold and an actual
+ // known remote inventory goal. It cannot create or shuffle goods while idle.
+ {
+  let npc=structuredClone(s);delete npc.targets.shape;delete npc.targets.inner;
+  npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:30,compassion:50,sociability:20},relationships:{},goals:[{id:'carry-ore',targetId:'storeAway',intent:'cultivate-dimensional',motive:'growth',priority:95,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+  const idle=structuredClone(npc);idle.actors.a.agency.goals=[];const idleTurn=nextNpcTurn(idle,'world');if(idleTurn){const idleResult=resolve(idle,idleTurn,'world');assert.equal(idleResult.state.dimensional.a.pocketForm,undefined);}
+  const initial=npc.goods.stocks.a.ore;
+  for(let i=0;i<3;i++){
+   const turn=nextNpcTurn(npc,'world');assert.ok(turn,JSON.stringify({i,npc:npc.actors.a.agency}));const out=resolve(npc,turn,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,turn,'world'),out);npc=out.state;
+   if(i===0){assert.equal(m(npc).pocketForm.method,proof.methodId);assert.equal(m(npc).pocketAperture.remaining,3);assert.equal(npc.goods.stocks.a.ore,initial);}
+   if(i===1)assert.equal(npc.actors.a.location,'unanchored');
+  }
+  assert.equal(npc.goods.stocks.a.ore,initial-3);assert.equal(npc.goods.stocks.vault.ore,3);assert.equal(m(npc).pocketForm.transfers,1);assert.equal(m(npc).pocketAperture.remaining,2);validate(npc);
+ }
  const before=m(s).sru,stock=s.goods.stocks.a.ore;step('shape');assert.ok(m(s).sru<before);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(m(s).pocketForm.transfers,0);
  const early=structuredClone(s);early.actors.a.location='inner-entry';assert.equal(plan(early,inner).reason,'dimensional-capability');
  step('road','move');assert.equal(s.actors.a.location,'unanchored');
@@ -384,7 +398,7 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  const options=nativeProgressionOptions(s,'a','player');assert.ok(options.some(x=>x.kind==='retrieve-pocket'&&x.aperture&&x.item==='ore'));
  const dismiss=options.find(x=>x.kind==='dismiss-pocket-aperture');assert.ok(dismiss);step(dismiss.targetId);assert.equal(m(s).pocketAperture.remaining,0);
  step('back','move');step('enter');assert.equal(s.actors.a.location,'inner-entry');
- if(m(s).inner.boundary.until-s.time<10){s.time=m(s).inner.boundary.until;step('worldWard');}
+ if(m(s).inner.boundary.until-s.time<10){if(m(s).inner.boundary.until>s.time){s.targets.wait={location:'inner-entry',progress:0,context:{actorId:'a',description:'Allow the old World Boundary to expire',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]}};step('wait','attempt');}step('worldWard');}
  const ward=m(s).inner.boundary.remaining;step('inner');assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
  step('retrieveInside');assert.equal(s.goods.stocks.a.ore,stock-1);assert.equal(s.goods.stocks.vault.ore,1);assert.equal(m(s).pocketForm.transfers,2);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(v(s).attainment.number,16);
  step('exit');assert.equal(v(s).pocket.personalForm.presence.active,false);assert.equal(Object.keys(s.goods.stocks).filter(k=>k==='vault').length,1);validate(s);

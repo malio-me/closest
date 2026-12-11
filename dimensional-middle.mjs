@@ -26,7 +26,7 @@ const pocketDesign=x=>only(x,['name','appearance','method','mode'])&&textLabel(x
 const foldProof=(s,a,m,method)=>{const u=s.targets[method+'-prove']?.dimensionalUse;return u?.personal===a&&u.law===m.law&&u.application==='fold'&&u.routing.every(k=>m.open.includes(k))&&spatialMethodProven(s,a,method);};
 const insideOwnWorld=(s,a,m,loc)=>{const d=s.dimensionalWorldSeeds?.[m.inner?.seed];return d?.owner===a&&(loc===d.entry||m.inner.genesis&&loc===d.region);};
 const interiorReady=(s,a,m,loc,seconds)=>insideOwnWorld(s,a,m,loc)&&m.proofs.length>=16&&m.inner.boundary?.until>s.time&&m.inner.boundary.until-s.time>=seconds;
-const apertureReady=(s,a,m,loc,seconds)=>{const p=m.pocketAperture;return p?.remaining>0&&p.until>s.time&&p.until-s.time>=seconds&&(p.mode==='interior'?interiorReady(s,a,m,loc,seconds):!insideOwnWorld(s,a,m,loc))&&foldProof(s,a,m,m.pocketForm.method);};
+const apertureReady=(s,a,m,loc,seconds)=>{const p=m.pocketAperture;return p?.remaining>0&&p.until>s.time&&p.until-s.time>=seconds&&(p.mode==='interior'?interiorReady(s,a,m,loc,seconds)&&p.boundaryUntil===m.inner.boundary.until:!insideOwnWorld(s,a,m,loc))&&foldProof(s,a,m,m.pocketForm.method);};
 export const intermediateKinds=['raise-boundary','release-boundary','form-pocket','shape-pocket-aperture','dismiss-pocket-aperture','store-pocket','retrieve-pocket','navigate','cross-rift'];
 export function validateIntermediateRegistry(s){
  for(const k of ['dimensionalPockets','dimensionalRifts'])if(own(s,k)&&!rec(s[k]))throw Error('invalid dimensional intermediate registry');
@@ -55,7 +55,7 @@ export function validIntermediateActor(s,a,l,m){
  }
  if(own(m,'pocketAperture')){
   const p=m.pocketAperture;
-  if(!m.pocketForm||!only(p,['mode','until','remaining'])||!['mobile','interior'].includes(p.mode)||p.mode==='interior'&&!m.pocketForm.interior||!int(p.until,1,MAX)||p.until-s.time>180||!int(p.remaining,0,p.mode==='interior'?4:3))return false;
+  if(!m.pocketForm||!only(p,['mode','until','remaining','boundaryUntil'])||!['mobile','interior'].includes(p.mode)||p.mode==='interior'&&(!m.pocketForm.interior||!int(p.boundaryUntil,1,MAX)||p.until>p.boundaryUntil)||p.mode==='mobile'&&own(p,'boundaryUntil')||!int(p.until,1,MAX)||p.until-s.time>180||!int(p.remaining,0,p.mode==='interior'?4:3))return false;
  }
  return true;
 }
@@ -94,7 +94,7 @@ export function prepareIntermediate(s,q,t,l,m,plan,spend,ready,loadCapacity){con
   if(interior?(!f?.transfers||!interiorReady(s,a,m,loc,p.seconds)||m.inner.boundary.remaining<1):(!local(s,a,p.anchor,m,loc)||!activeBoundary(s,m,loc,p.seconds)||m.boundary.anchor!==p.anchor))return bad;
   const until=interior?Math.min(m.inner.boundary.until,s.time+p.seconds+180):s.time+p.seconds+120;
   if(until<=s.time+p.seconds)return bad;
-  return spend(interior?24:16,interior?6:4,{wear:2,pocketDesign:x,pocketAperture:{mode:x.mode,until,remaining:interior?4:3},...(interior?{consumePocketBoundary:true}:{})});
+  return spend(interior?24:16,interior?6:4,{wear:2,pocketDesign:x,pocketAperture:{mode:x.mode,until,remaining:interior?4:3,...(interior?{boundaryUntil:m.inner.boundary.until}:{})},...(interior?{consumePocketBoundary:true}:{})});
  }
  if(k==='dismiss-pocket-aperture')return m.pocket===p.subject&&m.pocketAperture?.remaining&&m.pocketAperture.until>s.time?spend(2,0,{dismissPocket:true,action:{...plan.action,dc:0}}):bad;
  if(['store-pocket','retrieve-pocket'].includes(k)){

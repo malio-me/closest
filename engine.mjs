@@ -4246,6 +4246,56 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-soul'},principal).reason)add('soul',target,id,'survival',75);
  };
  for(const [id,target] of localTargets)if(target.soul?.kind==='restore-soul-vessel')offerVesselRecovery(id,target);
+ // A purposeful inventory objective may motivate an independent spatial
+ // artisan to originate or reopen a personal aperture. The target itself
+ // establishes the intended goods and destination; no idle storage shuffle.
+ const space=s.dimensional?.[actorId];
+ if(space?.pocket&&s.embodiedAscension===true&&s.dimensionalLaws[space.law]?.refinementLaw){
+  const f=space.pocketForm,live=space.pocketAperture?.remaining&&space.pocketAperture.until>s.time;
+  if(!live)for(const goal of rankedGoals(s,actorId)){
+   const task=s.targets[goal.targetId],p=task?.dimensional;
+   if(goal.done||goal.intent!=='cultivate-dimensional'||goal.inputs||task?.secret||!p?.aperture||p.subject!==space.pocket||p.law!==space.law||!['store-pocket','retrieve-pocket'].includes(p.kind)||goal.requiresKnowledge&&!known.has(goal.requiresKnowledge))continue;
+   const from=p.kind==='store-pocket'?actorId:space.pocket,to=from===actorId?space.pocket:actorId,stocks=s.goods?.stocks;
+   if((stocks?.[from]?.[p.item]??0)<p.amount||!stocks?.[to])continue;
+   if(task.location!==a.location&&!routeToward(s,a,task.location).length)continue;
+   // Only a genuinely feasible paid formation is proposed. Preview the
+   // outcome on a disposable copy, including costs and the intended contact.
+   const offer=(id,target)=>{
+    if(!plainTraining(target,'dimensional')||target.secret||target.dimensional.kind!=='shape-pocket-aperture'||authored.has(id))return false;
+    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:target}};
+    const start=planAction(planning,{actorId,targetId:id,intent:'cultivate-dimensional'},principal);if(start.reason)return false;
+    const preview=structuredClone(s);preview.time+=start.action.seconds;preview.actors[actorId].mana-=start.action.cost;
+    applyDimensional(preview,{actorId},start.dimensional,true);
+    // A remote task requires a real disclosed first travel leg; ordinary
+    // route selection still owns actual travel and later feasibility.
+    if(task.location!==a.location){
+     const legs=routeToward(s,a,task.location),leg=legs.map(k=>planAction(preview,{actorId,targetId:k,intent:'move'},principal)).find(x=>!x.reason);
+     if(!leg)return false;preview.time+=leg.action.seconds;preview.actors[actorId].mana-=leg.action.cost;
+    }
+    preview.actors[actorId].location=task.location;
+    if(prepareDimensional(preview,{actorId},task).reason)return false;
+    add('dimensional',target,id,goal.motive,goal.priority);return true;
+   };
+   let offered=false;
+   for(const [id,target] of localTargets)if(target.dimensional?.kind==='shape-pocket-aperture'&&offer(id,target)){offered=true;break;}
+   if(offered)break;
+   const candidates=f?[{name:f.name,appearance:f.appearance,method:f.method}]:Object.entries(s.targets).flatMap(([id,t])=>{
+    if(!id.startsWith('original-spatial-')||!id.endsWith('-prove')||t.dimensionalUse?.personal!==actorId||t.dimensionalUse.application!=='fold')return [];
+    const method=id.slice(0,-6),name=s.world?.entities[method]?.name;
+    return name&&spatialMethodProven(s,actorId,method)?[{name:(name+' · Pocket').slice(0,80),appearance:('An individually shaped spatial aperture of '+a.living.name).slice(0,240),method}]:[];
+   });
+   for(const expression of candidates){
+    const forms=space.anchors.filter(k=>s.dimensionalAnchors[k]?.location===a.location).map(anchor=>({anchor,expression:{...expression,mode:'mobile'}}));
+    if(f?.transfers)forms.push({expression:{...expression,mode:'interior'}});
+    for(const fields of forms){
+     const target={location:a.location,progress:0,dimensional:{law:space.law,kind:'shape-pocket-aperture',subject:space.pocket,seconds:4,dc:8,...fields}};
+     if(offer('native-training-'+hash(['dimensional',target]).slice(0,32),target)){offered=true;break;}
+    }
+    if(offered)break;
+   }
+   if(offered)break;
+  }
+ }
  const portable=contextualTraining(s,actorId);
  for(const [id,x] of Object.entries(portable)){
   if(x.key==='soul'&&x.target.soul.kind==='restore-soul-vessel'){offerVesselRecovery(id,x.target);continue;}
