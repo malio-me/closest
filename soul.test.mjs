@@ -1227,7 +1227,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
     assert.equal(protectedPeer.state.souls.a.manifestations.personalChoruses[expression.id].transmissions,secondary.souls.a.manifestations.personalChoruses[expression.id].transmissions);
     const echoReplay=resolveEncounter(protectedPeer.state,echoRequest,'player');
     assert.deepEqual(echoReplay.state,protectedPeer.state);assert.deepEqual(echoReplay.result,protectedPeer.result);validate(protectedPeer.state);
-    // No secondary response is offered for a focused single-soul application.
+    // An unlearned application cannot expose another recipient.
     assert.deepEqual(chorusEchoRecipients(duel,'a','b',expression.id,'unknown-application',2),[]);
     validate(duel);const request=q(duel,'bell-c','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
     const response=out.result.combat.exchange?.reaction;assert.equal(response?.kind,'soul-ward',JSON.stringify(out.result));assert.equal(response.established,true);assert.equal(response.at,duel.time+ward.action.seconds);
@@ -1278,6 +1278,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  const root=s.souls.a.manifestations.personalChoruses[expression.id];assert.deepEqual(Object.keys(root.applications),['single-bell','scattered-bells']);
  const concentrated=planChorusContact(s,'a','b',expression.id,100,'single-bell'),scattered=planChorusContact(s,'a','b',expression.id,100,'scattered-bells');
  assert.equal(concentrated.primary,100);assert.deepEqual(concentrated.others,[]);assert.equal(scattered.primary,25);assert.deepEqual(scattered.others,[{actorId:'c',pressure:75}]);
+ const {chorusEchoRecipients}=await import('./soul-manifestation.mjs');assert.deepEqual(chorusEchoRecipients(s,'a','b',expression.id,'single-bell'),[]);assert.deepEqual(chorusEchoRecipients(s,'a','b',expression.id,'scattered-bells'),['c']);
  const active=soulManifestationPresence(s,'a');assert.equal(active.foundation,expression.id);const {manifestationResistance}=await import('./combat.mjs'),{intrinsicDurability}=await import('./native-durability.mjs');const soulWard=manifestationResistance(s,'a','spiritual');assert.ok(soulWard?.resistance>intrinsicDurability(s,'a').spiritual);assert.equal(manifestationResistance(s,'a','kinetic'),null);const noChorus=structuredClone(s);noChorus.time=noChorus.souls.a.manifestations.chorus.until;assert.equal(manifestationResistance(noChorus,'a','spiritual'),null);
  const focusedChoice={soulCast:{...choice.soulCast,chorusApplication:'single-bell'}};assert.ok(inspectCombatComposition(s,'a','player',focusedChoice).ready);
  const beforeFocus=s,focusedRequest=q(s,'bell-focus','attempt'),focused=resolve(s,focusedRequest,'player');assert.ok(focused.result.success,JSON.stringify(focused.result));assert.equal(focused.result.soulUse.suDelta,-26);assert.equal(focused.result.combat.soulChorus.application,'single-bell');assert.deepEqual(focused.result.combat.soulChorus.echoes,[]);assert.deepEqual(focused.state.souls.c,beforeFocus.souls.c);assert.equal(focused.state.souls.a.manifestations.personalChoruses[expression.id].applications['single-bell'].contacts,1);assert.deepEqual(resolve(focused.state,focusedRequest,'player'),focused);validate(focused.state);
