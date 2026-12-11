@@ -23,10 +23,10 @@ const naturalSanctuary=(s,a,l,m)=>grade(m)>=6&&innateMystic(s,a,l,'crown-of-the-
 const vesselAt=(s,a,l,m,site)=>m.vessel?.site===site||!!m.vessel&&grade(m)>=5&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
 // A personal embodiment is a specific patron-approved design, not a
 // general permission to invent a new capability after assent.
-const passageForm=x=>only(x,['owner','name','appearance','capability','evolves','route'])&&typeof x.owner==='string'&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240&&(['swim-current','climb-rock'].includes(x.capability)&&!own(x,'evolves')&&!own(x,'route')||x.capability==='bridge'&&typeof x.evolves==='string'&&typeof x.route==='string');
+const passageForm=x=>only(x,['owner','name','appearance','capability','evolves','route','channel'])&&typeof x.owner==='string'&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240&&(x.capability==='radiance'?['magical','spiritual'].includes(x.channel)&&!own(x,'evolves')&&!own(x,'route'):!own(x,'channel')&&(['swim-current','climb-rock'].includes(x.capability)&&!own(x,'evolves')&&!own(x,'route')||x.capability==='bridge'&&typeof x.evolves==='string'&&typeof x.route==='string'));
 function bridgeDesign(s,p){
  const x=p.expression,parent=s.targets[x.evolves]?.mysticism,t=s.targets[x.route],r=t?.travel;
- return parent?.kind==='manifest'&&parent.law===p.law&&parent.site===p.site&&passageForm(parent.expression)&&parent.expression.owner===x.owner&&parent.expression.capability!=='bridge'&&!!r?.requiresCompletion&&!r.natural&&!r.rift&&!t.secret&&!t.dimensionalGateAccess&&!t.opportunity&&Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&!!r.knowledge;
+ return parent?.kind==='manifest'&&parent.law===p.law&&parent.site===p.site&&passageForm(parent.expression)&&parent.expression.owner===x.owner&&['swim-current','climb-rock'].includes(parent.expression.capability)&&!!r?.requiresCompletion&&!r.natural&&!r.rift&&!t.secret&&!t.dimensionalGateAccess&&!t.opportunity&&Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&!!r.knowledge;
 }
 function bridgeReady(s,a,l,m,p){
  if(p.expression.capability!=='bridge')return true;
@@ -36,6 +36,18 @@ function bridgeReady(s,a,l,m,p){
 export function personalSacredMission(s,a,k,id){
  const t=s.targets[id],p=t?.mysticism,l=s.mysticismLaws?.[p?.law];
  return !!l?.refinementLaw&&s.embodiedAscension===true&&p.kind==='manifest'&&p.site===k&&passageForm(p.expression)&&p.expression.owner===a&&mFor(s,a)?.law===p.law&&!t.secret&&(p.expression.capability!=='bridge'||bridgeDesign(s,p));
+}
+// A personal radiance is a portable, channel-bound projected expression.
+ // It uses the ordinary strike owner and one existing manifestation use;
+ // neither an arbitrary authored reach nor a new resource is granted.
+export function sacredRadiance(s,a,mission,seconds=0){
+ const m=mFor(s,a),v=m?.manifestation,x=s.targets[mission]?.mysticism?.expression;
+ if(!v||v.mission!==mission||x?.capability!=='radiance'||grade(m)<6||!active(v,s,seconds)||!live(s,a)||!live(s,m.patron)||!personalSacredMission(s,a,v.site,mission))return null;
+ return {mission,name:x.name,channel:x.channel,reach:60,site:v.site};
+}
+export function validSacredRadianceUse(s,p,t){
+ const x=s.targets[p.embodiment]?.mysticism?.expression,c=t.combat,a=t.context?.actorId;
+ return s.embodiedAscension===true&&p.mode==='manifestation'&&typeof p.embodiment==='string'&&x?.capability==='radiance'&&personalSacredMission(s,a,p.site,p.embodiment)&&mFor(s,a)?.law===p.law&&c?.kind==='strike'&&c.damageKind===x.channel&&c.reach===60&&c.scaling==='native'&&!c.weapon&&!own(p,'focus')&&!t.secret&&!t.physical&&t.context.successFacts.length===0;
 }
 export function prepareSacredTraversal(s,a,t){
  const m=mFor(s,a),v=m?.manifestation,r=t.travel,x=s.targets[v?.mission]?.mysticism?.expression,actor=s.actors[a];
@@ -85,7 +97,7 @@ export function prepareMiddle(s,q,t,m,l,plan,spend,certain,approved){
  if(k==='manifest'){
   const request=s.mysticismRequests?.[a],personal=p.expression;
   if(n<5||!vesselAt(s,a,l,m,p.site)||!approved('manifestation')||active(m.manifestation,s)||s.time>MAX-seconds-l.middle.manifestSeconds)return bad;
-  if(personal){if(request.mission!==q.targetId||s.targets[q.targetId]!==t||!personalSacredMission(s,a,p.site,q.targetId)||!bridgeReady(s,a,l,m,p))return bad;return spend(personal.capability==='bridge'?20:12,{personalManifestation:q.targetId});}
+  if(personal){if(request.mission!==q.targetId||s.targets[q.targetId]!==t||!personalSacredMission(s,a,p.site,q.targetId)||!bridgeReady(s,a,l,m,p))return bad;return spend(personal.capability==='bridge'?20:personal.capability==='radiance'?16:12,{personalManifestation:q.targetId});}
   return own(request,'mission')?bad:spend(8);
  }
  if(k==='sanctify')return (n>=7||naturalSanctuary(s,a,l,m))&&approved('sanctification')&&active(m.manifestation,s,seconds)&&m.manifestation.site===p.site&&!field(s,p.site)&&!domainAt(s,p.site)&&!linkedSanctumAt(s,p.site)&&!active(m.sanctification,s)&&s.time<=MAX-seconds-l.middle.sanctifySeconds?spend(12):bad;
@@ -93,6 +105,7 @@ export function prepareMiddle(s,q,t,m,l,plan,spend,certain,approved){
   if(p.mode==='sanctified'){const f=field(s,p.site);return n>=2&&f&&live(s,f[0])&&active(f[1].sanctification,s,seconds)?{...plan,kind:'use-sanctified',source:f[0],modifier:3}:bad;}
   if(n<6||m.manifestation.site!==p.site||!active(m.manifestation,s,seconds))return bad;
   if(p.mode==='legate'){const r=s.mysticismRequests?.[a];return approved('legate')&&r.mission===q.targetId?{...plan,kind:'use-legate',modifier:5}:bad;}
+  if(own(p,'embodiment')){const radiance=sacredRadiance(s,a,p.embodiment,seconds);if(!radiance||!validSacredRadianceUse(s,p,t))return bad;return spend(3,{kind:'use-manifestation',modifier:4,radiance});}
   if(own(p,'focus'))return spend(p.focus,{kind:'use-manifestation',modifier:4+p.focus});
   return {...plan,kind:'use-manifestation',modifier:4};
  }

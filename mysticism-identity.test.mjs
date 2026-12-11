@@ -155,7 +155,7 @@ test('a personally shaped sacred passage embodiment requires its exact approved 
 });
 
 test('independent sacred petitioner and patron manifest, cross and evolve a witnessed personal route capability through actual transactions',async()=>{
- const {currentFixture,resolve,validate,nativeProgressionOptions}=await import('./engine.mjs');
+ const {currentFixture,resolve,validate,nativeProgressionOptions,inspectCombatComposition}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const trained=grant(setup('SS'),wings);trained.mysticismLaws.my=withMysticismRefinement(trained.mysticismLaws.my);trained.embodiedAscension=true;
  bless(trained);charge(trained);approve(trained,'intercession',b);act(trained,t('offer-intercession'));act(trained,t('accept-intercession'),b);rite(trained,'vessel','form-vessel');fill(trained);
@@ -198,4 +198,21 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  assert.ok(nativeProgressionOptions(s,a,'player').some(o=>o.targetId==='evolved'&&o.expression.capability==='bridge'));
  step(a,'cultivate-mysticism','evolved','player');const uses=m(s).manifestation.remaining;
  const bridged=step(a,'move','gap','player');assert.equal(bridged.movement.sacredTraversal.capability,'bridge');assert.equal(m(s).manifestation.remaining,uses-1);assert.equal(s.targets.obstruction.progress,0);assert.equal(s.actors.a.location,'bank');assert.equal(grade(s),6);
+ // An independently approved portable sacred radiance is a distinct
+ // combat expression, not a free extension of the traversal form.
+ step(a,'move','return','player');step(a,'cultivate-mysticism','dismiss','player');
+ s.targets.radiance=t('manifest',{dc:1,expression:{owner:a,name:'Sun of the silent choir',appearance:'A wreath of suspended golden bells emitting a single radiant note',capability:'radiance',channel:'spiritual'}});
+ s.targets.askRadiance=t('petition',{purpose:'manifestation',mission:'radiance',dc:1});
+ step(a,'cultivate-mysticism','askRadiance','player');step(g,'cultivate-mysticism','answer','gm');
+ step(a,'cultivate-mysticism','radiance','player');s.targets.road={location:'temple',progress:0,travel:{to:'bank',cost:1,seconds:4,knowledge:'fact-shrine'}};
+ step(a,'move','road','player');s.actors.b.location='bank';s.actors.a.combatCoordinates={location:'bank',x:0,y:0};s.actors.b.combatCoordinates={location:'bank',x:45,y:0};
+ s.targets.spar={location:'bank',progress:0,context:{actorId:a,description:'Known local sparring opponent',seconds:5,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:b,damage:1,damageKind:'kinetic'}};
+ validate(s);
+ const cast={sacredCast:{site,embodiment:'radiance',opponent:b,tempo:'quick',damageKind:'spiritual',investment:1}};
+ assert.equal(inspectCombatComposition(s,a,'player',{sacredCast:{...cast.sacredCast,embodiment:'form'}}).ready,false);
+ assert.equal(inspectCombatComposition(s,a,'player',{sacredCast:{...cast.sacredCast,damageKind:'magical'}}).ready,false);
+ const distant=structuredClone(s);distant.actors.b.combatCoordinates.x=61;assert.equal(inspectCombatComposition(distant,a,'player',cast).ready,false);
+ const revoked=structuredClone(s);revoked.mysticism.a.manifestation.remaining=0;assert.equal(inspectCombatComposition(revoked,a,'player',cast).ready,false);
+ const option=inspectCombatComposition(s,a,'player',cast);assert.ok(option.ready,JSON.stringify(option));const reserve=m(s).manifestation.remaining,chargeBefore=m(s).charge;
+ const q={...req(a,'attempt',option.targetId),inputs:option.inputs},out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.mysticism.radiance.name,'Sun of the silent choir');assert.equal(out.state.mysticism.a.manifestation.remaining,reserve-1);assert.equal(out.state.mysticism.a.charge,chargeBefore-out.result.mysticism.chargeSpent);assert.deepEqual(resolve(out.state,q,'player'),out);validate(out.state);
 });
