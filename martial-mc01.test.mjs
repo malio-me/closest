@@ -1102,6 +1102,6 @@ test('independent Martial courier originates a personal movement expression and 
  const plan=prepareCombat(s,{actorId:'a',intent:'attempt'},route,2);assert.equal(plan.manifestationMotion?.foundation,k,JSON.stringify(plan));
  const registered=gm(s,{targets:{'courier-road':route}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  add(s,'courier-road','attempt');const arrived=turn(s,'courier-road');s=arrived.state;
- assert.equal(arrived.result.combat.moved,true);assert.equal(arrived.result.combat.manifestationMotion?.foundation,k);assert.equal(s.actors.a.combatCoordinates.x,route.combat.to.x);
+ assert.equal(arrived.result.combat.moved,true);assert.equal(arrived.result.combat.targetId,'courier-road');assert.equal(arrived.result.combat.manifestationMotion?.foundation,k);assert.equal(s.actors.a.combatCoordinates.x,route.combat.to.x);
  assert.ok(bodyRoleWitness(s,'a',k,'Emerging',expiry));assert.equal(s.martial.a.personalBlades.remaining,3);assert.equal(s.martial.a.personalBlades.until,expiry);assert.equal(s.martial.a.depth.techniques[k].bladeRefined,undefined);validate(s);
 });

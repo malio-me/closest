@@ -203,7 +203,7 @@ export function applyReposition(s,q,p,success){
   b.combatCoordinates={location:b.location,...to};delete b.combatGuard;clearGroupMovement(s,m.beast);
   projectionLoss.push(...reconcileProjectionDisplacement(s,m.beast,from));
  }
- return {kind:'reposition',moved:true,from:p.from,to:{...to},distance:threshold?distance(p.from,to):p.distance,arrivedAt:s.time,...(projectionLoss.length?{projectionLoss}:{}),...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.manifestationMotion?{manifestationMotion:p.manifestationMotion}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
+ return {kind:'reposition',targetId:q.targetId,moved:true,from:p.from,to:{...to},distance:threshold?distance(p.from,to):p.distance,arrivedAt:s.time,...(projectionLoss.length?{projectionLoss}:{}),...(threshold?{threshold:{...threshold,intended:{...p.to}}}:{}),...(p.spatialExchange?{spatialExchange:p.spatialExchange}:{}),...(p.manifestationMotion?{manifestationMotion:p.manifestationMotion}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(m?{mount:{beast:m.beast,agreement:m.agreement,permission:m.permission,manaDelta:-m.cost,...(m.staminaCost?{staminaDelta:-m.staminaCost}:{})}}:{})};
 }
 // A short paid physical hold is a combat condition, not a new ownership
 // or imprisonment system. The held actor owns the optional receipt record.
