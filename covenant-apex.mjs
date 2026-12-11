@@ -1,4 +1,5 @@
 import {artifactSpiritActive} from './runic-host.mjs';
+import {personalGuardian} from './covenant-middle.mjs';
 import {covenantAuthorityResistance} from './covenant-identity.mjs';
 import {covenantAscension} from './covenant-refinement.mjs';
 // Native apex Covenant. Persistent regional resonance, shared world scopes, independent spirit consent.
@@ -141,7 +142,7 @@ function covenantProtection(s,a,channel,t={},seconds=0){
  const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow))*(presence?.ward===channel&&f.passage.crossings>0?2:1);
  return {m,f,efficiency,capacity:Math.min(Math.floor(links/4)*flow,available*2*efficiency,strain*12*efficiency)};
 }
-export function covenantProtectionCapacity(s,a,channel){return covenantProtection(s,a,channel)?.capacity??0;}
+export function covenantProtectionCapacity(s,a,channel){return covenantProtection(s,a,channel)?.capacity||(covenantField(s,s.actors[a]?.location)?.mode!=='silent'?personalGuardian(s,a,channel)?.capacity??0:0);}
 // The established jointly held field may contest spiritual delivery while
 // its actual pact network remains operational for the whole application.
 // Pressure is bounded like other native fields, not an additional ward or
@@ -155,6 +156,13 @@ export function protectCovenantExposure(s,a,t,physical,success){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==s.actors[a]?.location||!e?.damage)return {plan:physical};
  let p=covenantProtection(s,a,e.damageKind,t),protector=a;
+ // A prepaid local guardian is a single alternative to an unfunded
+ // sovereign ward, not an extra stacked shield or a second spirit action.
+ if(!p?.capacity&&covenantField(s,t.location)?.mode!=='silent'){
+  const g=personalGuardian(s,a,e.damageKind);
+  if(g){const absorbed=Math.min(e.damage,g.capacity);s.covenantPacts[g.pact].state.guardian.remaining=0;
+   return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,guardian:true,pact:g.pact,spirit:g.spirit,remaining:0}};}
+ }
  if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
  if(!p?.capacity)return {plan:physical};
  const {m,f,efficiency}=p,absorbed=Math.min(e.damage,p.capacity);

@@ -186,3 +186,28 @@ test('congenital harmonic heart controls four opened communion facets without bo
  const prior=m(s).cru,proofs=[...m(s).proofs];assert.equal(plan(s,x).cru,7);const failed=act(s,x,a,false);assert.equal(failed.learned,undefined);assert.equal(m(s).cru,prior-7);assert.ok(s.spiritMessages.a);
  const result=act(s,x);assert.equal(result.learned,'fact-private');assert.equal(result.personalCommunion.facets.length,4);assert.equal(m(s).cru,prior-14);assert.deepEqual(m(s).proofs,proofs);assert.equal(s.spiritMessages.a,undefined);
 });
+
+test('jointly authored spirit guardian requires exact independent grant and gives a single prepaid channel-matched contact',async()=>{
+ const {protectCovenantExposure,covenantProtectionCapacity}=await import('./covenant-apex.mjs');
+ const s=universe();s.covenantLaws.cv=withCovenantRefinement(s.covenantLaws.cv);s.embodiedAscension=true;validateCovenant(s);
+ readyVIII(s);s.actors.spirit.location='grove';refill(s);refill(s,b);
+ assert.equal(v(s).grade.number,7);
+ const target={...structuredClone(cooperative),covenantUse:{...cooperative.covenantUse,guardian:{name:'Lantern of the Wind Fox',appearance:'A translucent fox carrying a lantern of swirling air',channel:'kinetic'}}};
+ s.targets.guardian=target;validateCovenant(s);
+ const permit=auth('guardian'),dismiss=amend('dismiss-guardian');
+ assert.equal(getPlan(s,target,a,'guardian').reason,'covenant-capability');assert.equal(getPlan(s,permit,a).reason,'covenant-capability');
+ const beforeSpirit=m(s,b).cru,grant=getPlan(s,permit,b);act(s,permit,b);assert.equal(m(s,b).cru,beforeSpirit-grant.cru);
+ assert.equal(getPlan(s,{...target},a,'guardian').reason,'covenant-capability');
+ const paid=getPlan(s,target,a,'guardian'),failed=structuredClone(s);act(failed,failed.targets.guardian,a,false);
+ assert.equal(failed.covenantPacts.pact2.state.guardian,undefined);assert.equal(failed.covenantPacts.pact2.state.permission,undefined);assert.equal(m(failed).cru,m(s).cru-paid.cru);
+ const before=m(s).cru,receipt=act(s,target);assert.equal(receipt.guardian.name,'Lantern of the Wind Fox');assert.equal(m(s).cru,before-paid.cru);assert.equal(v(s).grade.number,7);
+ assert.equal(v(s).personalGuardians[0].active,true);assert.equal(v(s,b).personalGuardians[0].spirit,b);
+ const capacity=covenantProtectionCapacity(s,a,'kinetic');assert.ok(capacity>0);assert.equal(covenantProtectionCapacity(s,a,'magical'),0);
+ const physical={onSuccess:{damage:capacity+5,damageKind:'kinetic',injury:{site:'arm',description:'Actual wound'}}},scene={location:'grove',combatImpact:true};
+ const moved=structuredClone(s);moved.actors.spirit.location='hill';assert.equal(protectCovenantExposure(moved,a,scene,physical,true).report,undefined);
+ const cancelled=structuredClone(s);act(cancelled,dismiss,b);assert.equal(v(cancelled).personalGuardians.length,0);assert.equal(protectCovenantExposure(cancelled,a,scene,physical,true).report,undefined);
+ const expired=structuredClone(s);expired.time=expired.covenantPacts.pact2.state.guardian.until;assert.equal(protectCovenantExposure(expired,a,scene,physical,true).report,undefined);
+ const owner=m(s).cru,spiritReserve=m(s,b).cru;const protectedHit=protectCovenantExposure(s,a,scene,physical,true);
+ assert.equal(protectedHit.report.guardian,true);assert.equal(protectedHit.report.absorbed,capacity);assert.equal(protectedHit.plan.onSuccess.damage,5);assert.ok(protectedHit.plan.onSuccess.injury);assert.equal(m(s).cru,owner);assert.equal(m(s,b).cru,spiritReserve);
+ assert.equal(protectCovenantExposure(s,a,scene,physical,true).report,undefined);assert.equal(v(s).personalGuardians[0].active,false);validateCovenant(s);
+});
