@@ -160,7 +160,8 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  const trained=grant(setup('SS'),wings);trained.mysticismLaws.my=withMysticismRefinement(trained.mysticismLaws.my);trained.embodiedAscension=true;
  bless(trained);charge(trained);approve(trained,'intercession',b);act(trained,t('offer-intercession'));act(trained,t('accept-intercession'),b);rite(trained,'vessel','form-vessel');fill(trained);
  let s={...currentFixture('sacred-personal-journey'),...trained,revision:1,history:{},targets:{}};
- s.world={gm:'gm',entities:{shrine:{kind:'temple',name:'Pilgrim shrine',summary:'Known shrine',links:[],revision:1}},facts:{'shrine-fact':{entityId:'shrine',kind:'fact',text:'Known sacred shrine and local paths',discovery:'narrative',revision:1}}};
+ s.mysticismSites.shrine.fact='fact-shrine';for(const actor of Object.values(s.actors))actor.knowledge=actor.knowledge.map(k=>k==='shrine-fact'?'fact-shrine':k);
+ s.world={gm:'gm',entities:{shrine:{kind:'temple',name:'Pilgrim shrine',summary:'Known shrine',links:[],revision:1}},facts:{'fact-shrine':{entityId:'shrine',kind:'fact',text:'Known sacred shrine and local paths',discovery:'narrative',revision:1}}};
  s.divinities.god={origin:'traditional',dp:7,revision:1};
  for(const id of Object.keys(s.actors)){const x=s.actors[id];Object.assign(x,{controller:id===a?'world':id===g?'world':id,attribute:100,proficiency:0,living:{...ordinaryHuman(id),...x.living,...(id===g?{origin:'divine'}:{})}});}
  const agency=goals=>({personality:{ambition:100,diligence:100,caution:80,compassion:80,sociability:50},relationships:{},goals,memory:[],consents:[],shareable:[],carePolicy:'never'});
@@ -169,10 +170,10 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  const form=t('manifest',{dc:1,expression:{owner:a,name:'River petals',appearance:'Luminous petals beneath the feet',capability:'swim-current'}});
  s.targets.form=form;
  s.targets.answer=t('answer',{subject:a,dc:1},'heaven');s.targets.decline=t('decline',{subject:a,dc:1},'heaven');
- s.targets.river={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:4,requires:['movement'],natural:['swim-current'],knowledge:'shrine-fact'}};
- s.targets.return={location:'bank',progress:0,travel:{to:'temple',cost:1,seconds:4,knowledge:'shrine-fact'}};
- s.targets.obstruction={location:'temple',progress:0,context:{actorId:a,description:'Remove a fallen stone bridge',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:['shrine-fact'],successFacts:[]}};
- s.targets.gap={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:4,requiresCompletion:'obstruction',knowledge:'shrine-fact'}};
+ s.targets.river={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:4,requires:['movement'],natural:['swim-current'],knowledge:'fact-shrine'}};
+ s.targets.return={location:'bank',progress:0,travel:{to:'temple',cost:1,seconds:4,knowledge:'fact-shrine'}};
+ s.targets.obstruction={location:'temple',progress:0,context:{actorId:a,description:'Remove a fallen stone bridge',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:['fact-shrine'],successFacts:[]}};
+ s.targets.gap={location:'temple',progress:0,travel:{to:'bank',cost:2,seconds:4,requiresCompletion:'obstruction',knowledge:'fact-shrine'}};
  s.targets.evolved=t('manifest',{dc:1,expression:{owner:a,name:'Bridge of the pilgrim',appearance:'A translucent bridge woven from luminous petals',capability:'bridge',evolves:'form',route:'gap'}});
  s.targets.dismiss=t('dismiss-manifestation',{dc:1});
  validate(s);
