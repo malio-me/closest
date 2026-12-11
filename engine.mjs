@@ -4520,6 +4520,23 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    }
   }
  }
+ // A personally inscribed World may answer a recognized active magical
+ // layer. The cue comes from the opponent's observed cast, not inspection
+ // of their private circuits. Keep an already effective overwrite rather
+ // than repeatedly exchanging it for another target.
+ if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+  const actorId=q.actorId,m=s.arcane?.[actorId],w=m?.apex?.world,subject=w?.signature,rule=m?.apex?.personalWorlds?.[subject]?.layerLaw,old=w?.overwritten;
+  if(rule&&w.until>s.time+6&&!(old&&arcaneLayerOverwriter(s,old.owner,old.form,arcaneLayer(s,old.owner,old.form,old.spell),actorId))){
+   for(const [owner,cue] of awareness.threats){
+    const contact=cue.arcaneLayerContact;if(!contact||contact.form!==rule.form)continue;
+    const expression={owner,spell:contact.spell},t={location:a.location,progress:0,arcane:{law:m.law,kind:'overwrite-world-layer',subject,expression,seconds:6,dc:8}};
+    const id='native-training-'+hash(['arcane',t]).slice(0,32),planning={...s,targets:{...s.targets,[id]:t}},p=planAction(planning,{...q,targetId:id,intent:'cultivate-arcane'},principal);
+    if(p.reason)continue;
+    if(!s.targets[id])growth.targets[id]=t;
+    growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'world-layer-overwrite',motive:'survival',priority:20,repeat:true,done:false});
+   }
+  }
+ }
  // A suppressed mage may spend a turn contesting the specific known
  // inscription that blocks their own funded layer. No access to unknown
  // rival formulas or hypothetical future suppression is granted.
