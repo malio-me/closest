@@ -1281,6 +1281,7 @@ test('a personally invented proven Arcane formula can be developed into a paid n
    duel.actors.b.combatCoordinates.x=50;assert.equal(compose(duel,{relay:0}).ready,false);
    duel.actors.b.combatCoordinates.x=-30;assert.ok(compose(duel,{relay:1}).ready);assert.deepEqual(resolve(cut.state,request,'defender'),cut);
    const repair={kind:'restore-release-outlet',subject,expression:{index:0}},preview=inspectArcaneManifestation(duel,'a','player',repair);assert.ok(preview.ready,JSON.stringify(preview));
+   const repairOption=nativeProgressionOptions(duel,'a','player').find(x=>x.kind===repair.kind&&x.subject===subject&&x.expression?.index===0);assert.ok(repairOption,JSON.stringify(nativeProgressionOptions(duel,'a','player')));assert.equal(repairOption.manaCost,preview.manaCost);
    const mana=duel.actors.a.mana,restored=resolve(duel,{...q(duel,preview.targetId,preview.intent),inputs:preview.inputs},'player');assert.ok(restored.result.success,JSON.stringify(restored.result));duel=restored.state;assert.equal(duel.actors.a.mana,mana-preview.manaCost);assert.equal(duel.arcane.a.advanced.release.until,until);assert.equal(duel.arcane.a.advanced.release.disabledOutlets,undefined);
    const dismiss=nativeProgressionOptions(duel,'a','player').find(x=>x.kind==='dismiss-release'&&x.subject===subject);assert.ok(dismiss);const released=resolve(duel,q(duel,dismiss.targetId),'player');assert.ok(released.result.success,JSON.stringify(released.result));assert.equal(released.state.arcane.a.advanced.release.until,released.state.time);assert.deepEqual(released.state.arcane.a.advanced.personalReleases,history);validate(released.state);
   }
@@ -1581,6 +1582,26 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   const mundane={onSuccess:{damage:100,damageKind:'kinetic'}};assert.deepEqual(refractDomainContact(screen,'b','c',null,mundane),{physical:mundane});
   const dead=structuredClone(screen);dead.actors.a.living.health.hp=0;assert.deepEqual(refractDomainContact(dead,'b','c',null,impact),{physical:impact});
   const stale=structuredClone(screen);stale.time=remaining+1;assert.deepEqual(refractDomainContact(stale,'b','c',null,impact),{physical:impact});validate(screen);
+  // An experienced screen is fixed until its owner pays to redeploy.
+  // A fresh copy of the untested design cannot be moved mid-expression.
+  {
+   let moved=structuredClone(screen);moved.actors.a.combatCoordinates.x=2;
+   const untouched=structuredClone(moved);untouched.arcane.a.advanced.personalDomains[one].screen.contacts=0;
+   assert.equal(inspectArcaneManifestation(untouched,'a','player',screenDesign).ready,false);
+   moved=fill(moved);const history=structuredClone(moved.arcane.a.advanced.personalDomains),until=moved.arcane.a.advanced.domain.until;
+   const option=nativeProgressionOptions(moved,'a','player').find(x=>x.kind===screenDesign.kind&&x.subject===one);assert.ok(option,JSON.stringify(nativeProgressionOptions(moved,'a','player')));
+   const plan=inspectArcaneManifestation(moved,'a','player',screenDesign);assert.ok(plan.ready,JSON.stringify(plan));assert.equal(plan.manaCost,moved.arcaneLaws.ac.advanced.integrationCost+av(moved).spells[one].mu);
+   const different={...screenDesign,expression:{...expression,to:{x:5,y:9}}};assert.equal(inspectArcaneManifestation(moved,'a','player',different).ready,false);
+   const dry=structuredClone(moved);dry.actors.a.mana=plan.manaCost-1;assert.equal(inspectArcaneManifestation(dry,'a','player',screenDesign).ready,false);
+   const late=structuredClone(moved);late.time=until-5;assert.equal(inspectArcaneManifestation(late,'a','player',screenDesign).ready,false);
+   const req={...q(moved,plan.targetId,plan.intent),inputs:plan.inputs},redeployed=resolve(moved,req,'player');assert.ok(redeployed.result.success,JSON.stringify(redeployed.result));
+   assert.equal(redeployed.result.manaDelta,-plan.manaCost);assert.equal(redeployed.state.time,moved.time+6);assert.equal(redeployed.state.arcane.a.advanced.domain.until,until);
+   assert.deepEqual(redeployed.state.arcane.a.advanced.domain.screenOrigin,{x:2,y:0});assert.deepEqual(redeployed.state.arcane.a.advanced.personalDomains,history);
+   assert.equal(inspectArcaneManifestation(redeployed.state,'a','player',screenDesign).ready,false);assert.deepEqual(resolve(redeployed.state,req,'player'),redeployed);validate(redeployed.state);
+   const contact=structuredClone(redeployed.state);contact.actors.b.combatCoordinates.x=6;
+   assert.deepEqual(refractDomainContact(contact,'b','c',null,impact),{physical:impact});
+   contact.actors.b.combatCoordinates.x=8;const blocked=refractDomainContact(contact,'b','c',null,impact);assert.equal(blocked.screens[0].from.x,7);assert.equal(blocked.physical.onSuccess.damage,40);validate(contact);
+  }
   screen.time=remaining;screen=step(fill(screen),'lattice-domain');assert.equal(screen.arcane.a.advanced.domain.screenOrigin,undefined);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,2);
   screen=step(screen,'glass-orchard');assert.equal(refractDomainContact(screen,'b','c',null,impact).physical.onSuccess.damage,40);validate(screen);
   // An independently attained mage can disrupt the boundary through a
@@ -1603,7 +1624,8 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
   assert.equal(counter.arcane.a.advanced.domain.until,until);assert.equal(counter.arcane.a.advanced.domain.screenOrigin,undefined);assert.deepEqual(counter.arcane.a.advanced.personalDomains,known);
   assert.deepEqual(outcome.result.arcaneCultivation.severedDomainScreen,{owner:'a',foundation:one,point:{x:5,y:0}});
   assert.deepEqual(resolve(counter,req,'defender'),outcome);assert.deepEqual(refractDomainContact(counter,'b','c',null,impact),{physical:impact});assert.equal(prepareArcane(counter,req,target).reason,'arcane-capability');
-  counter=step(fill(counter),'glass-orchard');assert.equal(counter.arcane.a.advanced.domain.until,until);assert.equal(refractDomainContact(counter,'b','c',null,impact).physical.onSuccess.damage,40);validate(counter);
+  counter=fill(counter);const reweave=nativeProgressionOptions(counter,'a','player').find(x=>x.kind==='develop-domain-screen'&&x.subject===one);assert.ok(reweave);assert.deepEqual(reweave.expression,expression);
+  counter=step(counter,reweave.targetId);assert.equal(counter.arcane.a.advanced.domain.until,until);assert.equal(refractDomainContact(counter,'b','c',null,impact).physical.onSuccess.damage,40);validate(counter);
  }
  const expired=structuredClone(s);expired.time=expired.arcane.a.advanced.domain.until;assert.equal(av(expired).advanced.domain.active,false);assert.deepEqual(av(expired).advanced.personalDomains[one].witnessed,[one,two]);validate(expired);
  s=expired;
