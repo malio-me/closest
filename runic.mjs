@@ -178,11 +178,13 @@ export function interceptRunicThreshold(s,a,from,to){
  }
  return signals.length?{...signals[0],passThrough:true,signals}:null;
 }
+// Congenital resonance coordinates proven cores at the first stored-energy Order.
+export function personalLatticeAccess(s,a,l){const m=s.runic?.[a];return s.embodiedAscension===true&&!!l?.refinementLaw&&!!m&&(m.order>=7||m.order>=4&&innateRunicGift(s,a,l,'network'));}
 // One personal core coordinates separately learned, physical inscriptions.
 // Their own charge, wear, local permissions and grammar remain authoritative.
 function validPersonalLattice(s,k,v,p,l){
  const f=v.personalLattice,z=s.runicSites[k];
- return s.embodiedAscension===true&&!!l.refinementLaw&&s.runic[v.owner]?.order>=7&&p.personal===v.owner&&!!p.core&&!z.portable&&!z.host&&v.proven&&only(f,['members','until','demonstrated','conduit','witnessedApplications','reserve'])&&(!own(f,'reserve')||f.conduit===true&&f.witnessedApplications?.[f.reserve]?.length>0&&f.members.includes(f.reserve))&&unique(f.members)&&(!own(f,'demonstrated')||unique(f.demonstrated)&&f.demonstrated.every(key=>f.members.includes(key)))&&(!own(f,'witnessedApplications')||rec(f.witnessedApplications)&&Object.keys(f.witnessedApplications).length>0&&Object.entries(f.witnessedApplications).every(([key,apps])=>f.demonstrated?.includes(key)&&unique(apps)&&apps.length>0&&!!s.runicSites[key]&&apps.every(x=>metrics(l,s.runicPatterns[s.runicSites[key].pattern]).applications.includes(x))))&&(!own(f,'conduit')||f.conduit===true&&!!v.calibration&&f.demonstrated?.length>0)&&f.members.every(key=>{const q=s.runicSites[key],sp=q&&s.runicPatterns[q.pattern];return key!==k&&!!sp?.core&&sp.law===p.law&&!q.portable&&!q.host&&q.location===z.location;})&&(!own(f,'until')||int(f.until,1,Number.MAX_SAFE_INTEGER)&&f.until-s.time<=120);
+ return personalLatticeAccess(s,v.owner,l)&&p.personal===v.owner&&!!p.core&&!z.portable&&!z.host&&v.proven&&only(f,['members','until','demonstrated','conduit','witnessedApplications','reserve'])&&(!own(f,'reserve')||f.conduit===true&&f.witnessedApplications?.[f.reserve]?.length>0&&f.members.includes(f.reserve))&&unique(f.members)&&(!own(f,'demonstrated')||unique(f.demonstrated)&&f.demonstrated.every(key=>f.members.includes(key)))&&(!own(f,'witnessedApplications')||rec(f.witnessedApplications)&&Object.keys(f.witnessedApplications).length>0&&Object.entries(f.witnessedApplications).every(([key,apps])=>f.demonstrated?.includes(key)&&unique(apps)&&apps.length>0&&!!s.runicSites[key]&&apps.every(x=>metrics(l,s.runicPatterns[s.runicSites[key].pattern]).applications.includes(x))))&&(!own(f,'conduit')||f.conduit===true&&!!v.calibration&&f.demonstrated?.length>0)&&f.members.every(key=>{const q=s.runicSites[key],sp=q&&s.runicPatterns[q.pattern];return key!==k&&!!sp?.core&&sp.law===p.law&&!q.portable&&!q.host&&q.location===z.location;})&&(!own(f,'until')||int(f.until,1,Number.MAX_SAFE_INTEGER)&&f.until-s.time<=120);
 }
 function activePersonalLattice(s,a,k,v,seconds=0){
  const z=s.runicSites[k],f=v.personalLattice;
@@ -204,9 +206,15 @@ export function runicManifestationPresence(s,a,site,seconds=0,funding=0,applicat
    const root=s.runicPatterns[s.runicSites[k].pattern],scale=Math.ceil(seconds/2);
    if(!member||!f.conduit)continue;
    if(k!==site&&v.charge>=funding&&l.cores[root.core].throughput*scale>=funding)supplySite=k;
-   else if(f.reserve&&f.reserve!==site&&witnessed&&specific){
-    const reserve=s.runicArtifacts[f.reserve],z=s.runicSites[f.reserve],pattern=z&&s.runicPatterns[z.pattern];
-    if(reserve?.owner===a&&reserve.creator===a&&reserve.proven&&reserve.integrity>0&&reserve.charge>=funding&&pattern?.core&&z.location===s.actors[a].location&&l.cores[pattern.core].throughput*scale>=funding&&l.cores[root.core].throughput*scale>=funding)supplySite=f.reserve;
+   else if(witnessed&&specific){
+    // Congenital resonance perceives alternate paths through witnessed
+    // members. No automatic connection, proof or pooled charge.
+    const routes=[...new Set([...(f.reserve?[f.reserve]:[]),...(innateRunicGift(s,a,l,'network')?Object.keys(f.witnessedApplications??{}).sort():[])])];
+    for(const candidate of routes){
+     if(candidate===site||candidate===k)continue;
+     const reserve=s.runicArtifacts[candidate],z=s.runicSites[candidate],pattern=z&&s.runicPatterns[z.pattern];
+     if(reserve?.owner===a&&reserve.creator===a&&reserve.proven&&reserve.integrity>0&&reserve.charge>=funding&&pattern?.core&&z.location===s.actors[a].location&&l.cores[pattern.core].throughput*scale>=funding&&l.cores[root.core].throughput*scale>=funding){supplySite=candidate;break;}
+    }
    }
    if(!supplySite)continue;
   }
@@ -219,13 +227,13 @@ function prepareRunicBase(s,q,t){const a=q.actorId,m=s.runic?.[a],p=t.runic,bad=
  if(signature&&(signature!==a||!['inscribe','charge-core','repair-artifact','calibrate-artifact','link-core','transfer-charge','arm-personal-formation','inscribe-personal-threshold','develop-personal-lattice','raise-personal-lattice','evolve-personal-lattice','develop-lattice-reserve'].includes(k)))return bad;
  if(k==='develop-lattice-reserve'){
   const v=s.runicArtifacts?.[p.subject],f=v?.personalLattice,other=s.runicArtifacts?.[p.other];
-  if(!m||m.law!==p.law||m.order<7||signature!==a||v?.owner!==a||!f?.conduit||f.reserve===p.other||!f.witnessedApplications?.[p.other]?.length||other?.owner!==a||other.creator!==a||!other.proven||!other.integrity||v.charge<4||v.integrity<=1||s.actors[a].location!==hostSite.location||!thresholdLive(s,a))return bad;
+  if(!personalLatticeAccess(s,a,l)||m.law!==p.law||signature!==a||v?.owner!==a||!f?.conduit||f.reserve===p.other||!f.witnessedApplications?.[p.other]?.length||other?.owner!==a||other.creator!==a||!other.proven||!other.integrity||v.charge<4||v.integrity<=1||s.actors[a].location!==hostSite.location||!thresholdLive(s,a))return bad;
   return {p,consume:[],latticeDebit:{charge:4,wear:1},action:{cost:6,seconds:p.seconds,dc:p.dc},modifier:0};
  }
- if(k==='evolve-personal-lattice'){const v=s.runicArtifacts?.[p.subject],f=v?.personalLattice;if(!m||m.law!==p.law||m.order<7||signature!==a||v?.owner!==a||!v.calibration||!f?.demonstrated?.length||f.conduit||v.charge<6||v.integrity<=2||s.actors[a].location!==hostSite.location||!thresholdLive(s,a))return bad;return {p,consume:[],latticeDebit:{charge:6,wear:2},action:{cost:8,seconds:p.seconds,dc:p.dc},modifier:0};}
+ if(k==='evolve-personal-lattice'){const v=s.runicArtifacts?.[p.subject],f=v?.personalLattice;if(!personalLatticeAccess(s,a,l)||m.law!==p.law||signature!==a||v?.owner!==a||!v.calibration||!f?.demonstrated?.length||f.conduit||v.charge<6||v.integrity<=2||s.actors[a].location!==hostSite.location||!thresholdLive(s,a))return bad;return {p,consume:[],latticeDebit:{charge:6,wear:2},action:{cost:8,seconds:p.seconds,dc:p.dc},modifier:0};}
  if(['develop-personal-lattice','raise-personal-lattice'].includes(k)){
  const v=s.runicArtifacts?.[p.subject],sp=hostSite&&s.runicPatterns[hostSite.pattern],f=v?.personalLattice,develop=k==='develop-personal-lattice',other=s.runicArtifacts?.[p.other];
- if(s.embodiedAscension!==true||!l.refinementLaw||m?.law!==p.law||m.order<7||sp?.personal!==a||!v?.proven||v.owner!==a||!thresholdLive(s,a)||s.actors[a].location!==hostSite.location||v.integrity<=1||v.charge<(develop?2:4)||develop&&(!other?.proven||other.owner!==a||other.creator!==a||!other.integrity||f?.members.includes(p.other))||!develop&&(f?.until>s.time||s.time>Number.MAX_SAFE_INTEGER-p.seconds-120))return bad;
+ if(!personalLatticeAccess(s,a,l)||m.law!==p.law||sp?.personal!==a||!v?.proven||v.owner!==a||!thresholdLive(s,a)||s.actors[a].location!==hostSite.location||v.integrity<=1||v.charge<(develop?2:4)||develop&&(!other?.proven||other.owner!==a||other.creator!==a||!other.integrity||f?.members.includes(p.other))||!develop&&(f?.until>s.time||s.time>Number.MAX_SAFE_INTEGER-p.seconds-120))return bad;
  return {p,consume:[],latticeDebit:{charge:develop?2:4,wear:1},action:{cost:develop?6:4,seconds:p.seconds,dc:p.dc},modifier:0};
  }if(k==='inscribe-personal-threshold'){const v=s.runicArtifacts?.[p.subject],sp=hostSite&&s.runicPatterns[hostSite.pattern],pos=s.actors[a].combatCoordinates,prior=v?.personalThreshold;if(s.embodiedAscension!==true||!l.refinementLaw||m?.law!==p.law||m.order<7||sp?.personal!==a||!v?.proven||!v.personalApplications?.includes('bind')||!thresholdLive(s,a)||pos?.location!==t.location||pos.x!==p.point.x||pos.y!==p.point.y||s.actors[a].location!==hostSite.location||prior&&(prior.appearance!==p.appearance||prior.until>s.time&&prior.remaining)||s.time>Number.MAX_SAFE_INTEGER-p.seconds-180)return bad;
  const use=prepareRunicUse(s,q,{location:t.location,context:{actorId:a,seconds:2,cost:0,requiresKnowledge:[]},runicUse:{site:p.subject,application:'bind'}});if(use.reason)return use;const charge=use.charge*p.amount,wear=use.wear*p.amount;if(p.direction&&!prior?.contacts)return bad;if(p.relay&&(!prior?.contacts||!thresholdRelayPlan(s,p.subject,p.relay)||v.charge<charge+p.relay.amount))return bad;if(use.cost||use.donor||use.latticeSupply||!charge||v.charge<charge||v.integrity<=wear)return {reason:'runic-capability'};return {p,consume:[],thresholdUse:{...use,charge,wear},personalThreshold:{appearance:p.appearance,point:{...p.point},until:s.time+p.seconds+180,remaining:p.amount,contacts:prior?.contacts??0,...(p.relay?{relay:structuredClone(p.relay)}:{}),...(p.direction?{direction:{...p.direction}}:{}),...(p.mode?{mode:p.mode}:{})},action:{cost:p.relay||p.direction?6:4,seconds:p.seconds,dc:p.dc},modifier:use.modifier};}

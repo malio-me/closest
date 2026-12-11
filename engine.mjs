@@ -69,7 +69,7 @@ import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
 import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
-import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,personalPortableRunic,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel,mobileChargeForTravel} from './runic.mjs';
+import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,personalPortableRunic,personalLatticeAccess,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel,mobileChargeForTravel} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
 import {activeSustainedCircuits,projectionLimits,seedFormula} from './arcane-middle.mjs';
 import {arcaneLayer,arcaneLayerOverwriter} from './arcane-world-layer.mjs';
@@ -460,7 +460,7 @@ function contextualTraining(s,actorId){
   const arc=s.arcane?.[actorId],martial=s.martial?.[actorId],soul=s.souls?.[actorId];
   const order=contextualRunicOrder(s,actorId);if(order)add('runic',order);
   const rune=s.runic?.[actorId];
-  if(rune?.order>=7&&s.runicLaws[rune.law]?.refinementLaw){
+  if(rune&&personalLatticeAccess(s,actorId,s.runicLaws[rune.law])){
    const local=Object.entries(s.runicArtifacts??{}).filter(([id,v])=>{const z=s.runicSites[id],p=s.runicPatterns[z.pattern];return v.owner===actorId&&v.creator===actorId&&v.proven&&v.integrity>0&&z.location===actor.location&&!z.portable&&!z.host&&p.law===rune.law&&p.core;});
    for(const [subject,v] of local){
     if(s.runicPatterns[s.runicSites[subject].pattern].personal!==actorId)continue;
@@ -4176,6 +4176,24 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  const portable=contextualTraining(s,actorId);
  for(const [id,x] of Object.entries(portable)){
   if(knownManualPractice(s,actorId,x.key,x.target))add(x.key,x.target,id);
+  // A dormant conduit may make an already chosen local duty feasible.
+  // Preview only paid activation; actual selection and resolution still roll.
+  else if(x.key==='runic'&&x.target.runic.kind==='raise-personal-lattice'){
+   const subject=x.target.runic.subject,v=s.runicArtifacts[subject],field=v?.personalLattice;
+   if(!field?.conduit)continue;
+   const planning={...s,targets:{...s.targets,[id]:x.target}};
+   const activation=planAction(planning,{actorId,targetId:id,intent:'cultivate-runic'},principal);
+   if(activation.reason)continue;
+   const end=s.time+activation.action.seconds,debit=activation.runic.latticeDebit;
+   const preview={...s,time:end,actors:{...s.actors,[actorId]:{...a,mana:a.mana-activation.action.cost}},runicArtifacts:{...s.runicArtifacts,[subject]:{...v,charge:v.charge-debit.charge,integrity:v.integrity-debit.wear,personalLattice:{...field,until:end+120}}}};
+   for(const goal of n.goals){
+    const task=s.targets[goal.targetId];
+    if(goal.done||goal.intent!=='attempt'||goal.inputs||task?.secret||task?.combat||task?.location!==a.location||task.context?.actorId!==actorId||!field.members.includes(task.runicUse?.site))continue;
+    const request={actorId,targetId:goal.targetId,intent:'attempt'};
+    if(planAction(s,request,principal).reason!=='runic-capability'||planAction(preview,request,principal).reason)continue;
+    add('runic',x.target,id,goal.motive,goal.priority);break;
+   }
+  }
   // An independently developed conduit may designate its first witnessed reserve.
   // Do not repeatedly switch reserves or activate a timed lattice merely to idle.
   else if(x.key==='runic'&&x.target.runic.kind==='develop-lattice-reserve'&&!s.runicArtifacts[x.target.runic.subject]?.personalLattice?.reserve){
