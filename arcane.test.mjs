@@ -1264,7 +1264,7 @@ test('a personally invented proven Arcane formula can be developed into a paid n
    const reg=gm(evolved.state,{facts:{'fact-evolved-gate':{entityId:'mechanism',text:'The distant furnace gate warms',kind:'fact',discovery:'resolved'}},targets:{'evolved-gate':ordinary}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));state=reg.state;
    const selection={spell:subject,manifestation:'release',relay:0},p=inspectSpellApplication(state,'a','player','evolved-gate',selection);assert.ok(p.ready,JSON.stringify(p));assert.equal(inspectSpellApplication(state,'a','player','evolved-gate',subject).ready,false);
    const used=resolve(state,{...q(state,'evolved-gate','attempt'),inputs:p.inputs},'player');assert.ok(used.result.success,JSON.stringify(used.result));assert.deepEqual(used.result.spellUse.relay,{index:0,origin:{x:24,y:0}});assert.deepEqual(used.state.arcane.a.advanced.personalReleases[subject].relayWitnesses,[0]);
-   const moved=structuredClone(used.state);moved.actors.a.location='astral';assert.equal(av(moved).advanced.release.active,false);
+   const moved=structuredClone(used.state);moved.actors.a.location='astral';delete moved.actors.a.combatCoordinates;assert.equal(av(moved).advanced.release.active,false);
    validate(used.state);
   }
  }
@@ -1769,6 +1769,22 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
  const compatibleDomain=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='develop-application'&&x.subject===member&&x.expression?.form==='domain'&&x.expression.parent===domain);
  assert.ok(compatibleDomain,JSON.stringify(nativeProgressionOptions(s,'a','player')));assert.equal(compatibleDomain.source,'contextual');
  const domainBranch=step(s,compatibleDomain.targetId);assert.deepEqual(av(domainBranch).advanced.personalDomains[domain].applications,[member]);assert.equal(av(domainBranch).advanced.domain.until,av(s).advanced.domain.until);validate(domainBranch);
+ // Recompose the existing Domain using an actually demonstrated
+ // member; the old secondary remains a learned application.
+ {
+  const {inspectArcaneManifestation}=await import('./engine.mjs');
+  const design={kind:'evolve-domain',subject:domain,expression:{mode:'lattice',secondary:member}};
+  const registered=gm(domainBranch,{targets:{'domain-evolution-proof':task(member,'illuminate','domain')}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+  let state=registered.state;const unwitnessed=structuredClone(state);unwitnessed.time=unwitnessed.arcane.a.advanced.domain.until;
+  assert.equal(inspectArcaneManifestation(unwitnessed,'a','player',design).ready,false);
+  state=step(state,'domain-evolution-proof','attempt');assert.equal(inspectArcaneManifestation(state,'a','player',design).ready,false);
+  state.time=state.arcane.a.advanced.domain.until;state=fill(state);
+  const old=structuredClone(state.arcane.a.advanced.personalDomains[domain]),p=inspectArcaneManifestation(state,'a','player',design);assert.ok(p.ready,JSON.stringify(p));assert.equal(p.seconds,8);
+  const law=state.arcaneLaws.ac;assert.equal(p.manaCost,law.advanced.domainCost+av(state).spells[domain].mu+av(state).spells[member].mu+law.advanced.integrationCost);
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(out.result.arcaneCultivation.evolvedDomain,{foundation:domain,secondary:member});
+  const learned=out.state.arcane.a.advanced.personalDomains[domain];assert.equal(learned.secondary,member);assert.deepEqual(learned.applications,[secondary]);assert.deepEqual(learned.witnessed,old.witnessed);assert.equal(out.state.arcane.a.advanced.domain.until,out.state.time+law.advanced.domainDuration);assert.equal(out.state.arcane.a.circle,state.arcane.a.circle);
+  assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ }
  // The GM registers a practical problem once, not once per expression.
  // The personally chosen architecture determines the actual spell route.
  {
@@ -1810,8 +1826,11 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
   assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  }
  assert.ok(!av(s).spells[root].applications.includes('illuminate'));assert.ok(av(s).spells[member].applications.includes('illuminate'));
+ const {arcaneManifestationPresence}=await import('./arcane-advanced.mjs');
+ const worldLight=state=>arcaneManifestationPresence(state,'a',state.arcane.a,0,{components:['light']},false,'world');
+ assert.equal(worldLight(s),null);
  const prepared=inspectSpellApplication(s,'a','player','personal-world-member',member);assert.ok(prepared.ready,JSON.stringify(prepared));const use=q(s,prepared.targetId,prepared.intent),used=resolve(s,{...use,inputs:prepared.inputs},'player');assert.equal(used.result.success,true,JSON.stringify(used.result));assert.equal(used.result.spellUse.personalWorld,root);assert.equal(used.state.actors.a.mana,s.actors.a.mana-prepared.manaCost);s=used.state;
- assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root,member]);validate(s);
+ assert.deepEqual(av(s).apex.personalWorlds[root].witnessed,[root,member]);assert.equal(worldLight(s)?.matched,true);assert.ok(worldLight(s).essences.includes('light'));validate(s);
  // Local World authority is usable through the same freeform combat
  // composition as Release and Domain, with real contact and expenditure.
  {
