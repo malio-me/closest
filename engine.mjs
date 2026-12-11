@@ -280,7 +280,7 @@ const conventionalTraining={
  arcane:new Set(['ignite','assess','open-structure','study-principle','circulate','stabilize','weave-spell','practice-spell','prove-spell','advance-circle','refine-spell','integrate-circuit','attune-field','sustain-spell','raise-release','raise-domain','develop-application','mature-manifestation','raise-world','dismiss-world','dismiss-release','dismiss-domain','dismiss-sustained','trace-astral','bind-realm','forge-personal-law','unify-law','form-mana-barrier','dismiss-mana-barrier','renew-manifestation','develop-projection','guide-projection','coordinate-projection','temper-projection','restore-projection-outlet','develop-domain-screen','restore-release-outlet','resist-world-layer','lower-domain-screen','release-world-layer','transmit-circuit','study-constellation','read-formula','reclaim-field','recenter-origin','flow-study','attune-essence','restore-circuit','evolve-arcane-trait']),
  runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','draft-pattern','practice-pattern','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe','raise-personal-lattice','develop-personal-lattice','evolve-personal-lattice','develop-lattice-reserve']),
  dimensional:new Set(['awaken','assess','open-position','open-lattice-batch','study','recover','stabilize','attune-anchor','harmonize-resonance','raise-boundary','release-boundary','establish-sanctuary','release-sanctuary','assert-spatial-authority','release-spatial-authority','establish-dominion','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune','restore-lattice','evolve-dimensional-trait','manifest-spatial-mark','dismiss-spatial-mark','shape-pocket-aperture','dismiss-pocket-aperture','store-pocket','retrieve-pocket']),
- transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','reconstruct-tissue','renew-tissue','activate-adaptation','activate-metamorphosis','grow-renewal-form','shape-living-nursery','dismiss-personal-form','replace-organ','regrow-organ','use-personal-form','align-genesis-pair','restore-genesis-core','evolve-genesis-trait']),
+ transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','reconstruct-tissue','renew-tissue','activate-adaptation','activate-metamorphosis','grow-renewal-form','shape-living-nursery','discard-genesis-reserve','dismiss-personal-form','replace-organ','regrow-organ','use-personal-form','align-genesis-pair','restore-genesis-core','evolve-genesis-trait']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','open-nexus-batch','study','resonate','regulate','propose-renewal','accept-renewal','reject-renewal','seal-renewal','align-nexus-pair','evolve-covenant-trait']),
  mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','study-liturgy','discern-sanctum','manifest','sanctify','establish-domain','incarnate','dismiss-manifestation','dismiss-incarnation','evolve-mysticism-trait']),
  godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','evolve-divine-trait','manifest-personal-edict','invoke-personal-edict','restore-edict-rule','dismiss-personal-edict'])
@@ -432,6 +432,12 @@ function contextualTraining(s,actorId){
  // Keep the candidate modest and time-consuming; existing native
  // planners own capacity, learned architecture, costs and conditions.
  if(s.embodiedAscension===true){
+  // Recipient-owned anatomy can be discarded without cultivation or donor proximity.
+  const implanted=s.genesisImplants?.[actorId],origin=s.targets[implanted?.target]?.transmutation;
+  if(implanted?.status==='active'&&origin){
+   const fields={law:origin.law,kind:'discard-genesis-reserve',subject:implanted.target,healer:implanted.healer,seconds:2,dc:0};
+   if(!Object.values(s.targets).some(t=>t.location===actor.location&&t.transmutation?.kind===fields.kind&&t.transmutation.subject===fields.subject&&t.transmutation.healer===fields.healer))add('transmutation',{location:actor.location,progress:0,transmutation:fields});
+  }
   const offer=(key,kind,fields,seconds=30)=>{
    const m=s[trainingOwners[key]]?.[actorId];if(!m)return;
    if(Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind&&(fields.subject===undefined||t[key].subject===fields.subject)&&(fields.site===undefined||t[key].site===fields.site)))return;
@@ -875,7 +881,7 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  const inspect=(id,key,t,source)=>{
   if(t.location!==actor.location||!t.cultivationAid&&!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t,id)||source==='registered'&&(key==='soul'&&registeredSoulTraining(s,actorId,t)||['mysticism','godhood'].includes(key)&&registeredDivineTraining(s,actorId,key,t)||scheduledNativeTraining(s,actorId,key,t))))return;
   if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t,id))return;
-  const m=s[trainingOwners[key]]?.[actorId],enrollment=!m&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!m&&!enrollment||m&&t[key].law!==m.law)return;
+  const m=s[trainingOwners[key]]?.[actorId],discard=key==='transmutation'&&t.transmutation.kind==='discard-genesis-reserve',enrollment=!m&&!discard&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!discard&&(!m&&!enrollment||m&&t[key].law!==m.law))return;
   const p=t[key];
   if(key==='runic'&&p.kind==='evolve-runic-trait'&&!runicProofs.some(x=>x.runic.subject===p.subject&&x.runic.other===p.other&&x.runic.amount===p.amount))return;
   if(key==='martial'&&p.subject&&s.martialLaws[p.law].pathways[p.subject]?.trait)return;
@@ -4326,11 +4332,12 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   // an outward personal nursery. Never request or infer patient assent.
   for(const goal of rankedGoals(s,actorId)){
    const task=s.targets[goal.targetId],p=task?.transmutation,c=s.genesisCare?.[p?.patient];
-   if(goal.done||goal.intent!=='cultivate-transmutation'||goal.inputs||goal.requiresKnowledge&&!known.has(goal.requiresKnowledge)||task?.secret||task?.location!==a.location||p?.kind!=='implant-genesis-grafts'||!p.site||p.law!==biology.law||c?.healer!==actorId||c.target!==goal.targetId||c.until<s.time+p.seconds)continue;
+   if(goal.done||goal.intent!=='cultivate-transmutation'||goal.inputs||goal.requiresKnowledge&&!known.has(goal.requiresKnowledge)||task?.secret||task?.location!==a.location||!['implant-genesis-grafts','implant-genesis-reserve'].includes(p?.kind)||!p.site||p.law!==biology.law||c?.healer!==actorId||c.target!==goal.targetId||c.until<s.time+p.seconds)continue;
    const site=s.genesisSites?.[p.site],form=forms[p.subject],patient=s.actors[p.patient],prior=site?.nursery;
    if(site?.owner!==actorId||site.location!==a.location||!form?.evolves||!form.grafts||prior&&prior.foundation!==p.subject||patient?.location!==a.location||!patient.living?.health.hp)continue;
-   const needed=p.injuries.map(x=>x.organ),available=[...(prior?.spares??[])],possible=[...form.organs];
-   if(!p.injuries.every(x=>patient.living.health.injuries.some(y=>y.id===x.id&&y.site===x.organ))||!needed.every(k=>{const j=possible.indexOf(k);if(j<0)return false;possible.splice(j,1);return true;}))continue;
+   const reserve=p.kind==='implant-genesis-reserve',needed=reserve?[p.organ]:p.injuries.map(x=>x.organ),available=[...(prior?.spares??[])],possible=[...form.organs];
+   if(reserve?(s.genesisImplants?.[p.patient]?.status==='active'||patient.living.health.injuries.some(y=>y.site===p.organ)):!p.injuries.every(x=>patient.living.health.injuries.some(y=>y.id===x.id&&y.site===x.organ)))continue;
+   if(!needed.every(k=>{const j=possible.indexOf(k);if(j<0)return false;possible.splice(j,1);return true;}))continue;
    if(needed.every(k=>{const j=available.indexOf(k);if(j<0)return false;available.splice(j,1);return true;}))continue;
    const expression=prior?{foundation:prior.foundation,name:prior.name,appearance:prior.appearance}:{foundation:p.subject,name:(form.name+' · Living nursery').slice(0,80),appearance:('Living architecture shaped from '+form.appearance).slice(0,240)};
    const candidates=localTargets.filter(([,t])=>t.transmutation?.kind==='shape-living-nursery'&&t.transmutation.subject===p.site&&t.transmutation.expression?.foundation===p.subject);

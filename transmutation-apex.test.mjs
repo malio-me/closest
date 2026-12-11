@@ -245,6 +245,7 @@ test('a witnessed reserve-organ form can evolve into a living nursery that gives
  const req=(id,actor,target)=>({requestId:id+'-'+npc.revision,campaignId:npc.campaignId,expectedRevision:npc.revision,rulesVersion:npc.rulesVersion,intent:'cultivate-transmutation',actorId:actor,targetId:target});
  const commit=(request,principal)=>{const result=resolve(npc,request,principal);assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.ok(result.result.success,JSON.stringify(result.result));assert.deepEqual(resolve(result.state,request,principal),result);npc=result.state;validate(npc);return result.result;};
  const turn=()=>{npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);const request=nextNpcTurn(npc,'world');assert.ok(request);return commit(request,'world');};
+ const implantScenario=structuredClone(npc);
  const idle=nextNpcTurn(npc,'world');if(idle){const result=resolve(npc,idle,'world');assert.equal(result.state.genesisSites.grove.nursery,undefined);}
  commit(req('patient-choice','b','authorize'),'patient');
  const short=structuredClone(npc);short.genesisCare.b.until=short.time+6;
@@ -273,11 +274,32 @@ test('a witnessed reserve-organ form can evolve into a living nursery that gives
  const failedReceipt=applyTransmutation(failedReserve,requestReserve,paid,false);assert.equal(failedReceipt.implantedReserve,undefined);assert.equal(failedReserve.genesisImplants,undefined);assert.deepEqual(failedReserve.genesisSites.grove.nursery.spares,['heart']);assert.equal(failedReserve.genesisCare.b,undefined);validateTransmutation(failedReserve);
  const patientHp=s.actors.b.living.health.hp,patientRank=s.transmutation.b.proofs.length,beforeStock=s.goods.stocks.a.biomass;
  s.time+=paid.action.seconds;const receipt=applyTransmutation(s,requestReserve,paid,true);assert.equal(receipt.implantedReserve.patient,'b');assert.equal(receipt.implantedReserve.organ,'lung');assert.equal(s.goods.stocks.a.biomass,beforeStock-paid.consume.amount);assert.equal(s.genesisCare.b,undefined);assert.deepEqual(s.genesisSites.grove.nursery.spares,['heart']);assert.equal(s.actors.b.living.health.hp,patientHp);assert.equal(s.transmutation.b.proofs.length,patientRank);validateTransmutation(s);
- const withdrawn=structuredClone(s);assert.equal(prepareTransmutation(withdrawn,{actorId:'a'},discard).reason,'patient-consent-required');other(withdrawn,discard);assert.equal(withdrawn.genesisImplants.b.status,'discarded');
+ const discardedImplant=structuredClone(s);assert.equal(prepareTransmutation(discardedImplant,{actorId:'a'},discard).reason,'patient-consent-required');other(discardedImplant,discard);assert.equal(discardedImplant.genesisImplants.b.status,'discarded');
  s.actors.b.location='far';s.time+=10000;assert.equal(transmutationView(s,'b').genesisImplant.status,'active');
  const contact={onSuccess:{damage:4,damageKind:'kinetic',injury:{site:'lung',description:'Lung injury'}}};
  assert.equal(replaceInjuredOrgan(s,'b',{onSuccess:{...contact.onSuccess,fatal:true}},true).report,undefined);
  assert.equal(replaceInjuredOrgan(s,'b',{onSuccess:{...contact.onSuccess,damageKind:'spiritual'}},true).report,undefined);
  const protection=replaceInjuredOrgan(s,'b',contact,true);assert.equal(protection.report.implanted,true);assert.equal(s.genesisImplants.b.status,'spent');applyPhysical(s.actors.b,protection.plan,true);assert.equal(s.actors.b.living.health.hp,patientHp-4);assert.ok(!s.actors.b.living.health.injuries.some(x=>x.site==='lung'));assert.equal(replaceInjuredOrgan(s,'b',contact,true).report,undefined);assert.deepEqual(s.genesisSites.grove.nursery.spares,['heart']);validateTransmutation(s);
+
+ // Independent practitioner and an ordinary noncultivating recipient.
+ npc=implantScenario;
+ npc.actors.c={controller:'recipient',location:'garden',attribute:100,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Ordinary recipient')};npc.goods.stocks.c={};
+ npc.targets.reserveC=t('implant-genesis-reserve',{subject:'nursery',site:'grove',patient:'c',organ:'heart',seconds:12});
+ npc.targets.authorizeC=t('authorize-genesis-care',{subject:'reserveC',healer:'a',seconds:2});
+ npc.actors.a.agency.goals=[{id:'reserve-care',targetId:'reserveC',intent:'cultivate-transmutation',motive:'aid',priority:100,repeat:false,done:false}];validate(npc);
+ const initialHp=npc.actors.c.living.health.hp;
+ const withoutConsent=nextNpcTurn(npc,'world');if(withoutConsent){const result=resolve(npc,withoutConsent,'world');assert.equal(result.state.genesisSites.grove.nursery,undefined);}
+ commit(req('recipient-consent','c','authorizeC'),'recipient');
+ const cultivated=turn();assert.ok(cultivated.transmutation.livingNursery);assert.equal(npc.genesisCare.c.target,'reserveC');
+ const installed=turn();assert.equal(installed.transmutation.implantedReserve.patient,'c');assert.equal(npc.genesisImplants.c.status,'active');assert.equal(npc.transmutation.c,undefined);assert.equal(npc.actors.c.living.health.hp,initialHp);assert.deepEqual(npc.genesisSites.grove.nursery.spares,['lung']);assert.equal(npc.genesisCare.c,undefined);assert.equal(npc.actors.a.agency.goals[0].done,true);
+ npc.targets.impactC={location:'garden',progress:0,context:{actorId:'c',description:'Sustain an actual hazardous contact',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},physical:{onSuccess:{damage:4,damageKind:'kinetic',injury:{site:'heart',description:'Heart trauma'}}}};
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ const opts=nativeProgressionOptions(npc,'c','recipient');assert.ok(opts.some(x=>x.kind==='discard-genesis-reserve'));
+ const saved=structuredClone(npc);
+ const actual=commit({...req('actual-contact','c','impactC'),intent:'attempt'},'recipient');
+ assert.equal(actual.health.metamorphicRenewal.implanted,true);assert.equal(npc.genesisImplants.c.status,'spent');assert.equal(npc.actors.c.living.health.hp,initialHp-4);assert.equal(npc.transmutation.c,undefined);assert.ok(!npc.actors.c.living.health.injuries.some(x=>x.site==='heart'));
+ npc=saved;npc.actors.c.location='far';
+ npc.targets.discardC={location:'far',progress:0,transmutation:{law:'lt',kind:'discard-genesis-reserve',subject:'reserveC',healer:'a',seconds:2,dc:0}};
+ const removed=commit(req('discard-own','c','discardC'),'recipient');assert.equal(removed.transmutation.discardedReserve,true);assert.equal(npc.genesisImplants.c.status,'discarded');assert.equal(npc.actors.c.living.health.hp,initialHp);assert.equal(npc.transmutation.c,undefined);
 
 });
