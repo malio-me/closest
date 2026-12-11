@@ -1258,7 +1258,7 @@ test('a personally invented proven Arcane formula can be developed into a paid n
     validate(state);
     const request={...q(state,preview.targetId,'attempt'),inputs:preview.inputs},out=resolveEncounter(state,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
     const ex=out.result.combat.exchange;assert.equal(ex?.reaction.kind,mode==='guard'?'guard':'strike',JSON.stringify(out.result));assert.equal(!!ex.simultaneous,mode==='reciprocal');assert.equal(out.state.time,state.time+preview.seconds);
-    assert.equal(out.result.spellUse.personalRelease,subject);assert.equal(out.result.manaDelta,-preview.expenditure.find(x=>x.resource==='mana').amount);assert.deepEqual(resolveEncounter(out.state,request,'player'),out);validate(out.state);
+    assert.equal(out.result.spellUse.personalRelease,subject);assert.equal(out.result.manaDelta,-preview.expenditure.find(x=>x.resource==='mana').amount);assert.deepEqual(resolveEncounter(out.state,request,'player'),{state:out.state,result:out.result});validate(out.state);
    }
   }
   const moved=structuredClone(n);moved.actors.a.location='astral';assert.equal(av(moved).advanced.release.active,true);const conventional=structuredClone(moved);delete conventional.arcane.a.advanced.release.signature;assert.equal(av(conventional).advanced.release.active,false);
@@ -2252,6 +2252,9 @@ test('an individually authored early Arcane projection guides a real remote cast
   // failed-cast cost but has no contact, proof, or extra damage.
   {
    const battle=structuredClone(duel);
+   // Allow the previous real contact's tempo recovery to finish; retain
+   // the observed tether, its original expiry and the opponent's agency.
+   battle.time=Math.max(battle.time,battle.actors.a.combatRecovery?.until??0);
    const spec={arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'heavy',investment:1,projection:true}};
    const preview=inspectCombatComposition(battle,'a','player',spec);assert.ok(preview.ready,JSON.stringify(preview));assert.ok(preview.seconds>plan.action.seconds);
    const history=structuredClone(battle.arcane.a.middle.personalProjections),hp=battle.actors.b.living.health.hp;
@@ -2261,7 +2264,7 @@ test('an individually authored early Arcane projection guides a real remote cast
    assert.equal(out.result.combat.interrupted,'arcane-capability');assert.equal(out.result.combat.damage,0);assert.equal(out.state.actors.b.living.health.hp,hp);
    assert.equal(out.state.time,battle.time+plan.action.seconds);assert.equal(out.state.arcane.a.middle.sustained.until,out.state.time);
    assert.equal(out.state.actors.b.mana,battle.actors.b.mana-plan.action.cost);assert.equal(out.result.manaDelta,-preview.expenditure.find(x=>x.resource==='mana').amount);
-   assert.deepEqual(out.state.arcane.a.middle.personalProjections,history);assert.deepEqual(resolveEncounter(out.state,req,'player'),out);validate(out.state);
+   assert.deepEqual(out.state.arcane.a.middle.personalProjections,history);assert.deepEqual(resolveEncounter(out.state,req,'player'),{state:out.state,result:out.result});validate(out.state);
   }
   const request=nextNpcTurn(duel,'world');assert.ok(request);
   const cut=resolve(duel,request,'world');assert.equal(cut.result.status,'committed',JSON.stringify(cut.result));

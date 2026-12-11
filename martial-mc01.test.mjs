@@ -786,7 +786,7 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
   if(!record(duel).active){duel=step(duel,'fill');duel=step(duel,raise(duel).targetId);}
   duel=step(duel,'fill');
   duel.targets['blade-mage-probe']={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent through a probing contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};
-  duel=step(duel,'blade-mage-probe','attempt');
+  const observed=act(duel,'blade-mage-probe','attempt');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
   const preview=cast(duel,{tempo:'committed'});assert.ok(preview.ready,JSON.stringify(preview));
   duel.targets['blade-mage-response']={location:'yard',progress:0,context:{actorId:'b',description:'Respond with a proven flame circuit',dc:1,cost:0,seconds:preview.seconds,uses:1,requiresKnowledge:['fact-manual'],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:2},arcaneUse:{spell:'spell-1',application:'heat'}};
   duel.actors.b.agency.goals=[{id:'blade-mage-response',intent:'attempt',targetId:'blade-mage-response',motive:'survival',priority:100,repeat:true,done:false}];
@@ -796,7 +796,7 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
   assert.equal(exchange?.simultaneous,true,JSON.stringify(clash.result));assert.equal(exchange.reaction.kind,'strike');assert.equal(clash.state.time,duel.time+preview.seconds);assert.equal(clash.state.revision,duel.revision+2);
   assert.equal(clash.state.martial.a.vital,vital+clash.result.techniqueUse.vitalDelta);assert.equal(record(clash.state).remaining,remaining-1);
   assert.ok(clash.state.actors.b.mana<mu);assert.equal(clash.state.actors.a.living.health.hp,duel.actors.a.living.health.hp-exchange.reaction.damage);
-  assert.deepEqual(resolveEncounter(clash.state,request,'player'),clash);validate(clash.state);
+  assert.deepEqual(resolveEncounter(clash.state,request,'player'),{state:clash.state,result:clash.result});validate(clash.state);
  }
  assert.equal(cast(s,{investment:2}).ready,false);assert.equal(cast(s,{application:'projection'}).ready,false);assert.equal(cast(s,{weapon:true}).ready,false);
  const distant=structuredClone(s);distant.actors.b.combatCoordinates.x=20;assert.equal(cast(distant).ready,false);
