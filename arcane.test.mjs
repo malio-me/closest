@@ -2320,3 +2320,86 @@ test('an individually authored early Arcane projection guides a real remote cast
  const broken=structuredClone(hit.state);broken.actors.a.combatCoordinates.x=-10;assert.equal(cast(broken).ready,false);
  const expired=structuredClone(hit.state);expired.time=expiry;assert.equal(cast(expired).ready,false);assert.equal(av(expired).intermediate.projections[0].active,false);assert.equal(expired.arcane.a.middle.personalProjections[id].uses,1);
 });
+
+/* Independent concept-first trajectories: neither inheritance supplies
+   a formula, a manifestation, or a witnessed application by itself. */
+async function personalManifestationFormula(s,name,components){
+ const {inspectOriginalFormula}=await import('./engine.mjs');
+ const p=inspectOriginalFormula(s,'a','player',{name,components});assert.ok(p.ready,JSON.stringify(p));
+ const request={...q(s,p.targetId,p.intent),inputs:p.inputs},out=resolve(s,request,'player');
+ assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);
+ s=out.state;const id=p.spellId;
+ while(s.arcane.a.spells[id].practice<av(s).spells[id].requiredPractice)s=step(fill(s),id+'-practice');
+ s=step(fill(s),id+'-prove');
+ const reg=gm(s,{targets:{[id+'-personal-refine']:t('refine-spell',{subject:id}),[id+'-personal-integrate']:t('integrate-circuit',{subject:id})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+ s=step(fill(reg.state),id+'-personal-refine');s=step(fill(s),id+'-personal-integrate');
+ return [s,id];
+}
+test('a rescue Arcanist with an evolved Astral Heart earns and maintains a mobile cooling Release',async()=>{
+ const {inspectArcaneManifestation,inspectSpellApplication}=await import('./engine.mjs');
+ const trait='infinite-astral-mana-heart';
+ let s=advancedReady(13,currentApexSetup(evolutionSetup(trait)));
+ s=fill(evolveBoth(evolutionTargets(s,trait)));
+ for(const essence of ['water','wind'])s=step(fill(s),'study-'+essence);
+ s=fill(s);
+ let subject;[s,subject]=await personalManifestationFormula(s,'Undertow Rescue Mantle',s.arcaneSpells['spell-13'].components.map(k=>k==='flame'?'water':k==='light'?'wind':k));
+ assert.ok(av(s).spells[subject].applications.includes('cool'));assert.ok(av(s).spells[subject].applications.includes('ventilate'));
+ assert.equal(av(s).constitutions.find(x=>x.id===trait).architecture.stage,2);
+ assert.equal(s.arcane.a.advanced.personalReleases?.[subject],undefined);
+ const task={...structuredClone(s.targets['cast-13']),progress:0,context:{...structuredClone(s.targets['cast-13'].context),description:'Cool the overheated rescue winch',uses:1},arcaneUse:{spell:subject,application:'cool',manifestation:'release'}};
+ const reg=gm(s,{targets:{'undertow-work':task,'undertow-renew':t('renew-manifestation',{subject:'release'})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=fill(reg.state);
+ if(av(s).advanced.release?.active)s.time=s.arcane.a.advanced.release.until;
+ const design={kind:'raise-release',subject,expression:{mode:'mantle'}};
+ const raised=inspectArcaneManifestation(s,'a','player',design);assert.ok(raised.ready,JSON.stringify(raised));
+ const request={...q(s,raised.targetId,raised.intent),inputs:raised.inputs},out=resolve(s,request,'player');
+ assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-raised.manaCost);s=out.state;
+ const p=inspectSpellApplication(s,'a','player','undertow-work',subject);assert.ok(p.ready,JSON.stringify(p));
+ const use={...q(s,p.targetId,p.intent),inputs:p.inputs},used=resolve(s,use,'player');assert.ok(used.result.success,JSON.stringify(used.result));
+ assert.equal(used.result.manaDelta,-p.manaCost);assert.deepEqual(used.state.arcane.a.advanced.personalReleases[subject].witnessed,[subject]);
+ assert.deepEqual(resolve(used.state,use,'player'),used);s=used.state;
+ const old=structuredClone(s.arcane.a.advanced.release),identity=structuredClone(s.arcane.a.advanced.personalReleases[subject]);
+ const expired=structuredClone(s);expired.time=old.until;reject(expired,'undertow-renew');
+ s.time=old.until-10;const mana=s.actors.a.mana;s=step(s,'undertow-renew');
+ assert.ok(s.arcane.a.advanced.release.until>old.until);assert.equal(s.actors.a.mana,mana-8);assert.deepEqual(s.arcane.a.advanced.personalReleases[subject],identity);
+ const dismissal=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='dismiss-release'&&x.subject===subject);assert.ok(dismissal);
+ s=step(s,dismissal.targetId);assert.equal(av(s).advanced.release.active,false);assert.deepEqual(s.arcane.a.advanced.personalReleases[subject],identity);
+ const again=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-release'&&x.subject===subject);assert.ok(again);
+ s=step(s,again.targetId);assert.equal(av(s).advanced.release.signature,subject);assert.deepEqual(s.arcane.a.advanced.personalReleases[subject],identity);validate(s);
+});
+test('a Myriad Element Origin Arcanist builds a non-flame observatory Domain and World through actual applications',async()=>{
+ const {inspectSpellApplication}=await import('./engine.mjs');
+ const trait='myriad-element-origin';
+ let s=apexReady(16,currentApexSetup(evolutionSetup(trait)));
+ s=step(fill(s),'express');
+ for(const essence of ['vigor','wind'])s=step(fill(s),'study-'+essence);
+ let domain,secondary,root,member;
+ const base=s.arcaneSpells['spell-15'].components,apex=s.arcaneSpells['spell-16'].components;
+ [s,domain]=await personalManifestationFormula(s,'Living Observatory Lattice',base.map(k=>k==='flame'?'vigor':k));
+ [s,secondary]=await personalManifestationFormula(s,'Observatory Breathing Windows',base.map(k=>k==='flame'?'wind':k));
+ [s,root]=await personalManifestationFormula(s,'World of the Breathing Observatory',apex.map(k=>k==='flame'?'vigor':k));
+ [s,member]=await personalManifestationFormula(s,'World of the Open Sky',apex.map(k=>k==='flame'?'wind':k));
+ const task=(spell,application,manifestation,description)=>({...structuredClone(s.targets['cast-16']),progress:0,context:{...structuredClone(s.targets['cast-16'].context),description,uses:1},arcaneUse:{spell,application,manifestation}});
+ const reg=gm(s,{targets:{'observatory-domain':t('raise-domain',{subject:domain,expression:{mode:'lattice',secondary}}),'observatory-domain-use':task(domain,'illuminate','domain','Illuminate a delicate astronomical scale'),'observatory-world':t('raise-world',{subject:root,expression:{mode:'world',domain}}),'observatory-root-use':task(root,'illuminate','world','Read the light on the meridian instrument'),'observatory-member':t('develop-application',{subject:member,expression:{mode:'application',form:'world',parent:root}}),'observatory-air':task(member,'ventilate','world','Ventilate the occupied observing chamber')}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=fill(reg.state);
+ if(av(s).advanced.domain?.active)s.time=s.arcane.a.advanced.domain.until;
+ reject(s,'observatory-world');s=step(s,'observatory-domain');reject(s,'observatory-world');
+ const use=(state,target,spell)=>{
+  const p=inspectSpellApplication(state,'a','player',target,spell);assert.ok(p.ready,JSON.stringify(p));
+  const request={...q(state,p.targetId,p.intent),inputs:p.inputs},out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.equal(out.result.manaDelta,-p.manaCost);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);return out.state;
+ };
+ s=use(s,'observatory-domain-use',domain);s=step(s,'observatory-world');
+ reject(s,'observatory-member');s=use(s,'observatory-root-use',root);s=step(s,'observatory-member');
+ assert.deepEqual(s.arcane.a.apex.personalWorlds[root].witnessed,[root]);
+ s=use(s,'observatory-air',member);const history=structuredClone(s.arcane.a.apex.personalWorlds[root]);
+ assert.deepEqual(history.witnessed,[root,member]);assert.equal(history.domain,domain);
+ assert.equal(av(s).constitutions.find(x=>x.id===trait).gift,'elements');
+ const dismiss=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='dismiss-world'&&x.subject===root);assert.ok(dismiss);
+ s=step(s,dismiss.targetId);assert.equal(av(s).apex.world.active,false);assert.deepEqual(s.arcane.a.apex.personalWorlds[root],history);
+ const expiredDomain=structuredClone(s);expiredDomain.time=Math.max(s.time,s.arcane.a.advanced.domain.until);
+ expiredDomain.actors.a.mana=av(expiredDomain).capacity;validate(expiredDomain);
+ const again=nativeProgressionOptions(expiredDomain,'a','player').find(x=>x.kind==='raise-world'&&x.subject===root);assert.ok(again);
+ const restored=step(expiredDomain,again.targetId);assert.deepEqual(restored.arcane.a.apex.personalWorlds[root],history);validate(restored);
+});
