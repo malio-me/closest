@@ -214,6 +214,7 @@ test('a witnessed reserve-organ form can evolve into a living nursery that gives
  const design={foundation:'nursery',name:'Orchard of the Quiet Heart',appearance:'Living branches encasing translucent organ buds'};
  const shape=t('shape-living-nursery',{subject:'grove',expression:design}),siteTarget=t('implant-genesis-grafts',{subject:'nursery',site:'grove',patient:'b',seconds:6,injuries:[{id:'second-heart-b',organ:'heart'}]});
  s.time=Math.max(s.time,m(s).form.until);refill(s);
+ const independentOrigin=structuredClone(s);
  const food=s.goods.stocks.grove.fruit,material=s.goods.stocks.a.biomass,formation=plan(s,shape);
  assert.ok(!formation.reason,JSON.stringify(formation));const unsuccessful=structuredClone(s);act(unsuccessful,shape,false);assert.equal(unsuccessful.genesisSites.grove.nursery,undefined);
  const grown=act(s,shape);assert.equal(grown.livingNursery.site,'grove');assert.equal(s.goods.stocks.a.biomass,material-formation.consume.amount);assert.equal(s.goods.stocks.grove.fruit,food);assert.deepEqual(s.genesisSites.grove.nursery.spares,['heart','lung']);assert.deepEqual(m(s).form.spares,[]);assert.equal(plan(s,shape).reason,'genesis-capability');
@@ -226,5 +227,39 @@ test('a witnessed reserve-organ form can evolve into a living nursery that gives
  const fail=structuredClone(s);fail.time+=planned.action.seconds;const missed=applyTransmutation(fail,siteRequest,planned,false);assert.equal(missed.treatment.graft.site,'grove');assert.deepEqual(fail.genesisSites.grove.nursery.spares,['lung']);assert.ok(fail.actors.b.living.health.injuries.some(x=>x.id==='second-heart-b'));assert.equal(fail.genesisCare.b,undefined);validateTransmutation(fail);
  s.time+=planned.action.seconds;const grafted=applyTransmutation(s,siteRequest,planned,true);assert.equal(grafted.treatment.graft.site,'grove');assert.deepEqual(grafted.treatment.restoredInjuries,['second-heart-b']);assert.deepEqual(s.genesisSites.grove.nursery.spares,['lung']);assert.equal(s.actors.b.living.health.hp,50);assert.equal(m(s).personalForms.nursery.grafts,3);assert.equal(s.genesisCare.b,undefined);validateTransmutation(s);
  refill(s);const refillPlan=plan(s,shape),beforeRefill=s.goods.stocks.a.biomass;assert.equal(refillPlan.consume.amount,6);act(s,shape);assert.equal(s.goods.stocks.a.biomass,beforeRefill-6);assert.equal(s.genesisSites.grove.nursery.cycles,2);assert.deepEqual(s.genesisSites.grove.nursery.spares,['heart','lung']);assert.equal(s.goods.stocks.grove.fruit,food);assert.equal(v(s).livingStructures[0].nursery.name,design.name);assert.equal(v(s).stage.number,13);
+
+ // Full-engine independent clinician: the patient grants exact consent
+ // independently, and the healer chooses paid preparation and treatment.
+ const {currentFixture,validate,resolve,nextNpcTurn}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {emptyWorld}=await import('./world-registry.mjs');
+ let npc={...currentFixture('independent-living-nursery'),...independentOrigin,revision:0,history:{},world:emptyWorld('gm'),targets:{}};
+ for(const [id,x] of Object.entries(independentOrigin.world.entities))npc.world.entities[id]={name:id,summary:id,links:[],...x,revision:0};
+ for(const [id,x] of Object.entries(independentOrigin.world.facts))npc.world.facts[id]={text:id,discovery:'narrative',...x,revision:0};
+ for(const [id,x] of Object.entries(npc.actors)){x.controller=id==='a'?'world':'patient';x.attribute=100;x.proficiency=0;x.living={...ordinaryHuman(id),...x.living};}
+ npc.actors.a.agency={personality:{ambition:10,diligence:100,caution:20,compassion:100,sociability:20},relationships:{},goals:[{id:'graft-duty',targetId:'siteGraft',intent:'cultivate-transmutation',motive:'aid',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ npc.actors.b.living.health.injuries.push({id:'second-heart-b',site:'heart',description:'Fresh heart injury'});
+ npc.targets.siteGraft=siteTarget;
+ npc.targets.authorize=t('authorize-genesis-care',{subject:'siteGraft',healer:'a',seconds:2});
+ validate(npc);
+ const req=(id,actor,target)=>({requestId:id+'-'+npc.revision,campaignId:npc.campaignId,expectedRevision:npc.revision,rulesVersion:npc.rulesVersion,intent:'cultivate-transmutation',actorId:actor,targetId:target});
+ const commit=(request,principal)=>{const result=resolve(npc,request,principal);assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.ok(result.result.success,JSON.stringify(result.result));assert.deepEqual(resolve(result.state,request,principal),result);npc=result.state;validate(npc);return result.result;};
+ const turn=()=>{npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);const request=nextNpcTurn(npc,'world');assert.ok(request);return commit(request,'world');};
+ const idle=nextNpcTurn(npc,'world');if(idle){const result=resolve(npc,idle,'world');assert.equal(result.state.genesisSites.grove.nursery,undefined);}
+ commit(req('patient-choice','b','authorize'),'patient');
+ const short=structuredClone(npc);short.genesisCare.b.until=short.time+6;
+ const premature=nextNpcTurn(short,'world');if(premature){const result=resolve(short,premature,'world');assert.equal(result.state.genesisSites.grove.nursery,undefined);}
+ const originalStock=npc.goods.stocks.a.biomass,initialFood=npc.goods.stocks.grove.fruit;
+ const originated=turn();assert.equal(originated.transmutation.livingNursery.site,'grove');assert.equal(npc.goods.stocks.a.biomass,originalStock-originated.transmutation.consumed.amount);assert.ok(npc.genesisCare.b);assert.deepEqual(npc.genesisSites.grove.nursery.spares,['heart','lung']);
+ const treated=turn();assert.deepEqual(treated.transmutation.treatment.restoredInjuries,['second-heart-b']);assert.equal(npc.genesisCare.b,undefined);assert.deepEqual(npc.genesisSites.grove.nursery.spares,['lung']);assert.equal(npc.actors.a.agency.goals[0].done,true);
+ // A second explicitly authored case, with fresh independent permission,
+ // motivates replenishment of only the missing anatomy.
+ npc.actors.b.living.health.injuries.push({id:'third-heart-b',site:'heart',description:'A new heart injury'});
+ npc.targets.third=t('implant-genesis-grafts',{subject:'nursery',site:'grove',patient:'b',seconds:6,injuries:[{id:'third-heart-b',organ:'heart'}]});
+ npc.targets.thirdAuth=t('authorize-genesis-care',{subject:'third',healer:'a',seconds:2});
+ npc.actors.a.agency.goals.push({id:'graft-third',targetId:'third',intent:'cultivate-transmutation',motive:'aid',priority:100,repeat:false,done:false});
+ commit(req('third-consent','b','thirdAuth'),'patient');
+ const regrown=turn();assert.equal(regrown.transmutation.livingNursery.cycles,2);assert.equal(regrown.transmutation.consumed.amount,6);
+ const completed=turn();assert.deepEqual(completed.transmutation.treatment.restoredInjuries,['third-heart-b']);assert.equal(npc.genesisCare.b,undefined);assert.equal(npc.goods.stocks.grove.fruit,initialFood);assert.deepEqual(npc.genesisSites.grove.nursery.spares,['lung']);assert.equal(v(npc).stage.number,13);
 
 });

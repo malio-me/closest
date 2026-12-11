@@ -4322,6 +4322,36 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(planAction(planning,{actorId,targetId:id,intent:'cultivate-transmutation'},principal).reason)return false;
    add('transmutation',target,id,motive,priority);return true;
   };
+  // A known, explicitly chosen medical objective may justify cultivating
+  // an outward personal nursery. Never request or infer patient assent.
+  for(const goal of rankedGoals(s,actorId)){
+   const task=s.targets[goal.targetId],p=task?.transmutation,c=s.genesisCare?.[p?.patient];
+   if(goal.done||goal.intent!=='cultivate-transmutation'||goal.inputs||goal.requiresKnowledge&&!known.has(goal.requiresKnowledge)||task?.secret||task?.location!==a.location||p?.kind!=='implant-genesis-grafts'||!p.site||p.law!==biology.law||c?.healer!==actorId||c.target!==goal.targetId||c.until<s.time+p.seconds)continue;
+   const site=s.genesisSites?.[p.site],form=forms[p.subject],patient=s.actors[p.patient],prior=site?.nursery;
+   if(site?.owner!==actorId||site.location!==a.location||!form?.evolves||!form.grafts||prior&&prior.foundation!==p.subject||patient?.location!==a.location||!patient.living?.health.hp)continue;
+   const needed=p.injuries.map(x=>x.organ),available=[...(prior?.spares??[])],possible=[...form.organs];
+   if(!p.injuries.every(x=>patient.living.health.injuries.some(y=>y.id===x.id&&y.site===x.organ))||!needed.every(k=>{const j=possible.indexOf(k);if(j<0)return false;possible.splice(j,1);return true;}))continue;
+   if(needed.every(k=>{const j=available.indexOf(k);if(j<0)return false;available.splice(j,1);return true;}))continue;
+   const expression=prior?{foundation:prior.foundation,name:prior.name,appearance:prior.appearance}:{foundation:p.subject,name:(form.name+' · Living nursery').slice(0,80),appearance:('Living architecture shaped from '+form.appearance).slice(0,240)};
+   const candidates=localTargets.filter(([,t])=>t.transmutation?.kind==='shape-living-nursery'&&t.transmutation.subject===p.site&&t.transmutation.expression?.foundation===p.subject);
+   const proposed={location:a.location,progress:0,transmutation:{law:biology.law,kind:'shape-living-nursery',subject:p.site,expression,seconds:8,dc:8}};
+   candidates.push(['native-training-'+hash(['transmutation',proposed]).slice(0,32),proposed]);
+   for(const [id,target] of candidates){
+    if(authored.has(id)||!plainTraining(target,'transmutation')||target.secret)continue;
+    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:target}},start=planAction(planning,{actorId,targetId:id,intent:'cultivate-transmutation'},principal);
+    if(start.reason||!start.transmutation?.livingNursery||!routineFits(a,goal,s.time+start.action.seconds,false))continue;
+    // Feasibility only: the actual scheduler resolves growth and treatment
+    // separately, with their real costs and outcomes. Include the next
+    // routine interval and never treat an expired permission as usable.
+    const preview=structuredClone(planning);preview.time+=start.action.seconds;preview.actors[actorId].mana-=start.action.cost;
+    applyTransmutation(preview,{actorId},start.transmutation,true);
+    preview.time+=n.routine?.interval??0;
+    const treatment=planAction(preview,{actorId,targetId:goal.targetId,intent:goal.intent},principal);
+    if(treatment.reason||!routineFits(a,goal,preview.time+treatment.action.seconds,false))continue;
+    add('transmutation',target,id,goal.motive,goal.priority);break;
+   }
+   break;
+  }
   if(!Object.keys(forms).length&&!active){
    const organs=[...new Set(n.memory.filter(x=>x.actorId===actorId&&x.outcome==='success'&&x.intent==='cultivate-transmutation'&&s.targets[x.targetId]?.transmutation?.kind==='restore-organ').map(x=>s.targets[x.targetId].transmutation.organ))].filter(k=>biology.integrated?.includes(k));
    let offered=false;
