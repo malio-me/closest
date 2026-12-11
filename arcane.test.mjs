@@ -1621,6 +1621,19 @@ test('an original Lattice Domain is actually raised, funded and witnessed throug
    assert.deepEqual(refractDomainContact(contact,'b','c',null,impact),{physical:impact});
    contact.actors.b.combatCoordinates.x=8;const blocked=refractDomainContact(contact,'b','c',null,impact);assert.equal(blocked.screens[0].from.x,7);assert.equal(blocked.physical.onSuccess.damage,40);validate(contact);
   }
+  // The owner can lower the boundary independently of their Domain.
+  {
+   const state=fill(structuredClone(screen)),history=structuredClone(state.arcane.a.advanced.personalDomains);
+   const option=nativeProgressionOptions(state,'a','player').find(x=>x.kind==='lower-domain-screen'&&x.subject===one);assert.ok(option);assert.equal(option.manaCost,2);
+   const request=q(state,option.targetId),out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+   assert.equal(out.result.manaDelta,-2);assert.equal(out.state.time,state.time+3);assert.deepEqual(out.result.arcaneCultivation.loweredDomainScreen,{foundation:one});
+   assert.equal(out.state.arcane.a.advanced.domain.screenOrigin,undefined);assert.equal(out.state.arcane.a.advanced.domain.until,remaining);assert.deepEqual(out.state.arcane.a.advanced.personalDomains,history);
+   assert.deepEqual(refractDomainContact(out.state,'b','c',null,impact),{physical:impact});assert.ok(!nativeProgressionOptions(out.state,'a','player').some(x=>x.kind==='lower-domain-screen'));
+   assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+   const redeploy=nativeProgressionOptions(out.state,'a','player').find(x=>x.kind==='develop-domain-screen'&&x.subject===one);assert.ok(redeploy);
+   const raised=step(out.state,redeploy.targetId);assert.equal(raised.arcane.a.advanced.domain.until,remaining);assert.deepEqual(raised.arcane.a.advanced.personalDomains,history);
+   assert.equal(refractDomainContact(raised,'b','c',null,impact).physical.onSuccess.damage,40);validate(raised);
+  }
   screen.time=remaining;screen=step(fill(screen),'lattice-domain');assert.equal(screen.arcane.a.advanced.domain.screenOrigin,undefined);assert.equal(screen.arcane.a.advanced.personalDomains[one].screen.contacts,2);
   screen=step(screen,'glass-orchard');assert.equal(refractDomainContact(screen,'b','c',null,impact).physical.onSuccess.damage,40);validate(screen);
   // An independently attained mage can disrupt the boundary through a
@@ -1791,6 +1804,16 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
   assert.deepEqual(out.result.arcaneCultivation.overwrittenLayer,{owner:'b',form:'sustained',spell:'spell-8',until:original.until});
   assert.ok(arcaneLayerSuppressed(n,'b','sustained',n.arcane.b.middle.sustained));assert.deepEqual(activeSustainedCircuits(n,'b',n.arcane.b),[]);assert.equal(prepareArcaneUse(n,{actorId:'b'},spellTask).reason,'arcane-capability');
   assert.equal(n.arcane.a.apex.personalWorlds[root].layerLaw.uses,1);assert.deepEqual(resolve(n,req,'player'),out);reject(n,'overwrite-layer');validate(n);
+  // Voluntary release restores the other mage's still-funded circuit
+  // without dismissing the World or erasing the inscription's mastery.
+  {
+   const state=fill(structuredClone(n)),history=structuredClone(state.arcane.a.apex.personalWorlds),world=structuredClone(state.arcane.a.apex.world);delete world.overwritten;
+   const option=nativeProgressionOptions(state,'a','player').find(x=>x.kind==='release-world-layer'&&x.subject===root);assert.ok(option);assert.equal(option.manaCost,2);
+   const request=q(state,option.targetId),out=resolve(state,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));assert.equal(out.result.manaDelta,-2);assert.equal(out.state.time,state.time+3);
+   assert.deepEqual(out.result.arcaneCultivation.releasedOwnWorldLayer,{foundation:root});assert.deepEqual(out.state.arcane.a.apex.world,world);assert.deepEqual(out.state.arcane.a.apex.personalWorlds,history);
+   assert.deepEqual(out.state.arcane.b,originalPeer);assert.equal(out.state.actors.b.mana,peerMana);assert.ok(!prepareArcaneUse(out.state,{actorId:'b'},spellTask).reason);
+   assert.ok(!nativeProgressionOptions(out.state,'a','player').some(x=>x.kind==='release-world-layer'));assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+  }
   // Renewal retains the exact suppression identity, including when the
   // opposing World is temporarily absent. A new activation is distinct.
   {
