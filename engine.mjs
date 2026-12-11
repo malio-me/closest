@@ -1743,13 +1743,24 @@ function practicalNativeTask(t,ordinary){
 }
 // A manifestation is a way to perform an existing task, not another
 // task or a new source of permissions. Keep the legacy spell-id input.
-const validSpellApplication=x=>validId(x)||record(x)&&Object.keys(x).length===2&&validId(x.spell)&&['release','domain','world'].includes(x.manifestation);
+const validSpellApplication=x=>validId(x)||record(x)&&validId(x.spell)&&(
+ ['release','domain','world'].includes(x.manifestation)&&Object.keys(x).every(k=>['spell','manifestation','relay'].includes(k))&&(!Object.hasOwn(x,'relay')||x.manifestation==='release'&&Number.isInteger(x.relay)&&x.relay>=0&&x.relay<=5)||
+ Object.keys(x).every(k=>['spell','projection','outlet'].includes(k))&&(x.projection===true||validId(x.projection))&&(!Object.hasOwn(x,'outlet')||x.outlet===1)
+);
 const applicationSpell=x=>typeof x==='string'?x:x.spell;
 function spellApplicationMethods(s,a,id){
  const m=s.arcane?.[a],options=[id];
  for(const manifestation of ['release','domain','world']){
   const v=manifestation==='world'?m?.apex?.world:m?.advanced?.[manifestation],records=manifestation==='world'?m?.apex?.personalWorlds:manifestation==='release'?m?.advanced?.personalReleases:m?.advanced?.personalDomains,x=records?.[v?.signature];
-  if(x&&v.until>s.time&&(v.signature===id||x.secondary===id||x.applications?.includes(id)))options.push({spell:id,manifestation});
+  if(x&&v.until>s.time&&(v.signature===id||x.secondary===id||x.applications?.includes(id))){
+   options.push({spell:id,manifestation});
+   if(manifestation==='release'&&x.mode==='relay')for(let relay=0;relay<x.anchors.length;relay++)if(!v.disabledOutlets?.includes(relay))options.push({spell:id,manifestation,relay});
+  }
+ }
+ for(const v of activeSustainedCircuits(s,a,m??{})){
+  const x=m?.middle?.personalProjections?.[v.spell];
+  if(!v.projection||!x||v.spell!==id&&!Object.hasOwn(x.applications??{},id))continue;
+  const choice={spell:id,projection:v.spell===id?true:v.spell};options.push(choice);if(v.echo)options.push({...choice,outlet:1});
  }
  return options;
 }
@@ -1757,8 +1768,9 @@ function planSpellApplication(s,q,principal){
  const selection=q.inputs?.spellApplication;
  if(!validSpellApplication(selection))return {reason:'spell-application-capability'};
  const a=q.actorId,spell=applicationSpell(selection),actor=s.actors[a],t=s.targets[q.targetId],m=s.arcane?.[a],p=s.arcaneSpells?.[spell],bad={reason:'spell-application-capability'};
- if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||!Object.keys(t.arcaneUse).every(k=>['spell','application','manifestation'].includes(k))||s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
- const manifestation=typeof selection==='string'?undefined:selection.manifestation;
+ if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||!Object.keys(t.arcaneUse).every(k=>['spell','application','manifestation','point'].includes(k))||s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ const manifestation=typeof selection==='string'?undefined:selection.manifestation,projection=typeof selection==='string'?undefined:selection.projection,relay=typeof selection==='string'?undefined:selection.relay,outlet=typeof selection==='string'?undefined:selection.outlet;
+ if((projection||relay!==undefined)&&(!t.arcaneUse.point||t.physical||projection&&t.arcaneUse.manifestation))return bad;
  // An authored manifestation requirement is not optional. A chosen
  // personal mode may supplement an ordinary disclosed task only.
  if(manifestation){
@@ -1766,7 +1778,7 @@ function planSpellApplication(s,q,principal){
   const v=manifestation==='world'?m.apex?.world:m.advanced?.[manifestation],records=manifestation==='world'?m.apex?.personalWorlds:manifestation==='release'?m.advanced?.personalReleases:m.advanced?.personalDomains;
   if(!v?.signature||!records?.[v.signature])return bad;
  }
- const target={...t,context:{...t.context,seconds:Math.max(t.context.seconds,p.seconds)},arcaneUse:{...t.arcaneUse,spell,...(manifestation?{manifestation}:{})}};
+ const target={...t,context:{...t.context,seconds:Math.max(t.context.seconds,p.seconds)},arcaneUse:{...t.arcaneUse,spell,...(manifestation?{manifestation}:{}),...(projection?{projection}:{}),...(relay!==undefined?{relay}:{}),...(outlet!==undefined?{outlet}:{})}};
  const planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateArcane(planning);}catch{return bad;}
  const planned=planAction(planning,q,principal);
@@ -1792,10 +1804,10 @@ export function inspectSpellApplications(s,actorId,principal){
  for(const [targetId,t] of Object.entries(s.targets)){
   if(t.secret||!t.arcaneUse||t.context?.actorId!==actorId||t.location!==actor.location||!t.context.requiresKnowledge.length||!t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k)))continue;
   for(const spell of spells)for(const selection of spellApplicationMethods(s,actorId,spell)){
-   if(typeof selection!=='string'&&t.arcaneUse.manifestation===selection.manifestation)continue;
+   if(typeof selection!=='string'&&selection.manifestation&&t.arcaneUse.manifestation===selection.manifestation&&selection.relay===undefined)continue;
    const inputs={spellApplication:selection},p=planSpellApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
    if(p.reason)continue;
-   options.push({targetId,intent:'attempt',inputs,description:t.context.description,spell:s.arcaneSpells[spell].name,application:t.arcaneUse.application,seconds:p.action.seconds,manaCost:p.action.cost,...(typeof selection!=='string'?{manifestation:selection.manifestation}:{})});
+   options.push({targetId,intent:'attempt',inputs,description:t.context.description,spell:s.arcaneSpells[spell].name,application:t.arcaneUse.application,seconds:p.action.seconds,manaCost:p.action.cost,...(typeof selection!=='string'?{...(selection.manifestation?{manifestation:selection.manifestation}:{}),...(selection.projection?{projection:selection.projection}:{}),...(selection.relay!==undefined?{relay:selection.relay}:{}),...(selection.outlet!==undefined?{outlet:selection.outlet}:{})}:{})});
   }
  }
  return {revision:s.revision,time:s.time,options};
@@ -1859,10 +1871,10 @@ export function inspectNativeApplications(s,actorId,principal){
   for(const [discipline,key,input,ids,plan,name,cost] of definitions){
    if(!t[key])continue;
    for(const id of ids)for(const selection of discipline==='arcane'?spellApplicationMethods(s,actorId,id):[id]){
-    if(discipline==='arcane'&&typeof selection!=='string'&&t.arcaneUse.manifestation===selection.manifestation)continue;
+    if(discipline==='arcane'&&typeof selection!=='string'&&selection.manifestation&&t.arcaneUse.manifestation===selection.manifestation&&selection.relay===undefined)continue;
     const inputs={[input]:selection},p=plan(s,{actorId,targetId,intent:'attempt',inputs},principal);
     if(p.reason)continue;
-    options.push({discipline,targetId,intent:'attempt',inputs,name:name(id)??id,description:t.context.description,seconds:p.action.seconds,...cost(p),...(discipline==='arcane'&&typeof selection!=='string'?{manifestation:selection.manifestation}:{})});
+    options.push({discipline,targetId,intent:'attempt',inputs,name:name(id)??id,description:t.context.description,seconds:p.action.seconds,...cost(p),...(discipline==='arcane'&&typeof selection!=='string'?{...(selection.manifestation?{manifestation:selection.manifestation}:{}),...(selection.projection?{projection:selection.projection}:{}),...(selection.relay!==undefined?{relay:selection.relay}:{}),...(selection.outlet!==undefined?{outlet:selection.outlet}:{})}:{})});
    }
   }
  }
