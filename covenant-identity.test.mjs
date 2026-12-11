@@ -14,7 +14,7 @@ const p=(kind,subject='pact')=>t(kind,{subject});
 const use={location:'grove',progress:0,context:{actorId:a,seconds:4,cost:2,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},covenantUse:{law:'cv',pact:'pact'}};
 const m=(s,x=a)=>s.covenant[x],v=(s,x=a)=>covenantView(s,x).covenant,plan=(s,x,who=a)=>prepareCovenant(s,{actorId:who},x);
 function act(s,x,who=a,success=true){validateCovenantTarget(s,x);const q={actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p=prepareCovenant(s,q,x);assert.equal(p.reason,undefined,JSON.stringify({target:x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyCovenant(s,q,p,success);if(success&&p.travel)s.actors[who].location=p.travel.to;if(x.context&&q.targetId&&!x.covenantUse?.guardian)s.targets[q.targetId]={...x,context:{...x.context,uses:x.context.uses-1}};validateCovenant(s);return r;}
-function refill(s,who=a){while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);while(m(s,who).cru<v(s,who).resonance.capacity)act(s,t('resonate',{amount:4}),who);while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);}
+function refill(s,who=a){const local=(kind,amount)=>({...t(kind,{amount}),location:s.actors[who].location});while(m(s,who).strain)act(s,local('regulate',Math.min(4,Math.ceil(m(s,who).strain/3))),who);while(m(s,who).cru<v(s,who).resonance.capacity)act(s,local('resonate',4),who);while(m(s,who).strain)act(s,local('regulate',Math.min(4,Math.ceil(m(s,who).strain/3))),who);}
 function open(s,k){refill(s);act(s,t('open-position',{subject:k}));}
 function learn(s,k){refill(s);act(s,t('study',{subject:k,effort:6}));}
 function perception(s){act(s,p('perceive-spirit',b));act(s,p('perceive-spirit',b),b);return s;}
@@ -240,4 +240,35 @@ test('remote guardian projection and enduring harmonic heart use separate fresh 
  const first=protectCovenantExposure(h,a,scene,impact,true);assert.equal(first.report.remaining,1);assert.equal(v(h).personalGuardians[0].active,true);
  const second=protectCovenantExposure(h,a,scene,impact,true);assert.equal(second.report.remaining,0);assert.equal(protectCovenantExposure(h,a,scene,impact,true).report,undefined);
  validateCovenant(s);validateCovenant(h);
+});
+
+
+test('a spirit and practitioner independently authorize and manifest a renewable guardian through actual engine turns and combat',async()=>{
+ const {currentFixture,validate,resolve,nativeProgressionOptions}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const trained=ext();trained.covenantLaws.cv=withCovenantRefinement(trained.covenantLaws.cv);trained.embodiedAscension=true;readyVIII(trained);
+ trained.actors.spirit.location='grove';refill(trained);refill(trained,b);
+ let s={...currentFixture('joint-guardian-transaction'),...trained,revision:0,history:{},targets:{}};
+ s.world.gm='gm';
+ for(const [id,e] of Object.entries(s.world.entities))Object.assign(e,{name:id,summary:'Known local '+id,links:e.links??[],revision:0});
+ for(const [id,f] of Object.entries(s.world.facts))Object.assign(f,{text:'Known teaching or terms '+id,discovery:'narrative',revision:0});
+ const agency=goals=>({personality:{ambition:100,diligence:100,caution:80,compassion:80,sociability:50},relationships:{},goals,memory:[],consents:[],shareable:[],carePolicy:'never'});
+ for(const id of [a,b]){const x=s.actors[id];Object.assign(x,{controller:'world',attribute:100,proficiency:0,living:{...ordinaryHuman(id==='a'?'Wind practitioner':'Independent wind spirit'),...x.living},agency:agency([])});}
+ s.actors.attacker={controller:'attacker',location:'grove',attribute:1000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Sparring partner')};
+ const context=(actorId,description)=>({actorId,description,dc:1,cost:2,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]});
+ s.targets.guardian={location:'grove',progress:0,context:context(a,'Form the living veil'),covenantUse:{law:'cv',pact:'pact2',mode:'cooperative',guardian:{name:'Living veil',appearance:'An embroidered curtain of luminous wind',channel:'kinetic'}}};
+ s.targets.grant=auth('guardian');s.targets.grant.covenant.dc=1;
+ s.targets.strike={location:'grove',progress:0,context:context('attacker','Make a controlled impact'),combat:{kind:'strike',opponent:a,damage:12,damageKind:'kinetic'}};
+ const req=(state,who,intent,targetId)=>({requestId:'guardian-'+state.revision+'-'+who+'-'+intent,campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,actorId:who,intent,targetId});
+ validate(s);
+ // No generic NPC growth preference or existing pact is a grant.
+ const no=resolve(s,req(s,a,'npc-turn',a),'world');assert.equal(no.state.covenantPacts.pact2.state.guardian,undefined);assert.equal(no.state.covenantPacts.pact2.state.permission,undefined);
+ const controlled=structuredClone(s);delete controlled.actors.spirit.agency;controlled.actors.spirit.controller='spirit-owner';
+ assert.ok(nativeProgressionOptions(controlled,b,'spirit-owner').some(x=>x.targetId==='grant'));
+ s.actors.spirit.agency.goals.push({id:'grant-chosen',targetId:'grant',intent:'cultivate-covenant',motive:'aid',priority:100,repeat:false,done:false});
+ const step=(who,intent,targetId,principal='world')=>{const q=req(s,who,intent,targetId),out=resolve(s,q,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,principal),out);return out.result;};
+ const grant=step(b,'npc-turn',b);assert.equal(grant.npcAction.targetId,'grant');assert.equal(s.covenantPacts.pact2.state.permission.target,'guardian');assert.equal(s.covenantPacts.pact2.state.guardian,undefined);
+ const formation=step(a,'npc-turn',a);assert.equal(formation.npcAction.targetId,'guardian');assert.equal(formation.covenant.guardian.name,'Living veil');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(s.targets.guardian.context.uses,1);
+ const hit=step('attacker','attempt','strike','attacker');assert.equal(hit.combat.covenantProtection.guardian,true);assert.equal(s.covenantPacts.pact2.state.guardian.remaining,0);
+ assert.equal(s.targets.guardian.context.uses,1);assert.equal(s.covenantPacts.pact2.state.permission,undefined);
 });
